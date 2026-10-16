@@ -511,3 +511,6 @@ Thumbs.db
 # ChRM
 # Build Reactu se kopíruje do wwwroot jen při publikaci (Dockerfile)
 src/ChRM.Api/wwwroot/
+
+# Osobní poznámky pro Claude
+CLAUDE.local.md
