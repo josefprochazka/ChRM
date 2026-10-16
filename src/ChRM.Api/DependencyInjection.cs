@@ -21,7 +21,7 @@ public static class DependencyInjection
     public const string AuthRateLimitPolicy = "auth";
     public const string AntiforgeryHeader = "X-XSRF-TOKEN";
 
-    public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services
             .AddControllers(options => options.Filters.Add<AntiforgeryFilter>())
@@ -34,15 +34,18 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
+        // Mimo vývoj jen přes HTTPS. Lokálně (docker compose na http://localhost) podle požadavku.
+        var cookieSecurity = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+
         services.AddAntiforgery(options =>
         {
             options.HeaderName = AntiforgeryHeader;
             options.Cookie.Name = "chrm.af";
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = cookieSecurity;
             options.Cookie.SameSite = SameSiteMode.Strict;
         });
 
-        services.AddChrmAuthentication(configuration);
+        services.AddChrmAuthentication(configuration, cookieSecurity);
         services.AddChrmAuthorization();
         services.AddRateLimiting(configuration);
 
@@ -71,13 +74,13 @@ public static class DependencyInjection
     }
 
     // Ukázka: cookie autentizace pro SPA na stejné doméně – HttpOnly cookie, žádný token v JavaScriptu.
-    private static void AddChrmAuthentication(this IServiceCollection services, IConfiguration configuration)
+    private static void AddChrmAuthentication(this IServiceCollection services, IConfiguration configuration, CookieSecurePolicy cookieSecurity)
     {
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "chrm.auth";
             options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = cookieSecurity;
             options.Cookie.SameSite = SameSiteMode.Lax; // Lax kvůli návratu z Google OAuth (top-level redirect).
             options.ExpireTimeSpan = TimeSpan.FromHours(12);
             options.SlidingExpiration = true;
@@ -97,7 +100,7 @@ public static class DependencyInjection
 
         services.ConfigureExternalCookie(options =>
         {
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = cookieSecurity;
             options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
         });
 

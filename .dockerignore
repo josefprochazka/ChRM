@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.vs/
+**/.vscode/
+**/TestResults/
+.git/
+.env
+tests/
+docs/
+src/ChRM.Api/wwwroot/

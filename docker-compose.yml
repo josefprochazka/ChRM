@@ -1,5 +1,5 @@
 # Ukázka: lokální vývoj jedním příkazem – `docker compose up --build`
-#   aplikace (API + React):  http://localhost:8080
+#   aplikace (API + React):  http://localhost:8090
 #   e-maily (Mailpit):       http://localhost:8025
 #   SQL Server:              localhost,1433 (sa / heslo z .env)
 
@@ -39,12 +39,12 @@ services:
       mailpit:
         condition: service_started
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8090}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: "Server=db,1433;Database=ChRM;User Id=sa;Password=${SQL_SA_PASSWORD:-ChRM_dev_Passw0rd!};TrustServerCertificate=True"
       Database__ApplyMigrationsOnStartup: "true"
-      App__PublicBaseUrl: "http://localhost:8080"
+      App__PublicBaseUrl: "http://localhost:${APP_PORT:-8090}"
       Bootstrap__AdminEmail: ${ADMIN_EMAIL:-admin@chrm.local}
       Bootstrap__DevelopmentPassword: ${DEV_PASSWORD:-Demo-heslo-123}
       Bootstrap__DevelopmentDemoData: "true"

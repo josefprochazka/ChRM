@@ -10,7 +10,7 @@ builder.Services
     .AddSingleton(TimeProvider.System)
     .AddApplication(builder.Configuration)
     .AddInfrastructure(builder.Configuration)
-    .AddPresentation(builder.Configuration);
+    .AddPresentation(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
