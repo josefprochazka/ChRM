@@ -20,7 +20,7 @@ public sealed class AppOptions
     public string TimeZone { get; set; } = "Europe/Prague";
 }
 
-// Ukázka: TimeProvider (.NET 8+) místo DateTime.Now – v testech se čas dá nastavit (FakeTimeProvider).
+// Ukázka: TimeProvider (.NET 8+) místo DateTime.Now – čas je závislost, v testech se podstrčí pevné datum.
 internal sealed class AppClock(TimeProvider timeProvider, IOptions<AppOptions> options) : IAppClock
 {
     private readonly TimeZoneInfo _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);

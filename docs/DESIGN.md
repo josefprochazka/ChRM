@@ -1,6 +1,6 @@
 # ChRM – návrh (V1)
 
-> Stav: **návrh ke schválení**. Po schválení se podle něj staví backend → frontend → testy → Docker.
+> Stav: **schváleno 16. 10. 2026, implementováno ve V1.** Aktuální popis spuštění a technologií je v [README](../README.md).
 
 ## 1. Struktura projektu
 

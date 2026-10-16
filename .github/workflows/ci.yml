@@ -1,0 +1,89 @@
+# Ukázka: CI v GitHub Actions – každý push a pull request se sestaví a otestuje,
+# včetně integračních testů proti SQL Serveru (Testcontainers) a Docker image.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Backend – build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore ChRM.slnx
+
+      - name: Build
+        run: dotnet build ChRM.slnx --configuration Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test tests/ChRM.UnitTests --configuration Release --no-build --logger trx --results-directory TestResults
+
+      # GitHub runnery mají Docker → Testcontainers spustí SQL Server.
+      - name: Integration tests
+        run: dotnet test tests/ChRM.IntegrationTests --configuration Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+
+  frontend:
+    name: Frontend – lint & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build app image (API + React)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/ChRM.Api/Dockerfile
+          tags: chrm:${{ github.sha }}
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
