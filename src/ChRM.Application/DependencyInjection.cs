@@ -1,0 +1,36 @@
+using ChRM.Application.Admin;
+using ChRM.Application.Common;
+using ChRM.Application.Groups;
+using ChRM.Application.Import;
+using ChRM.Application.Notes;
+using ChRM.Application.People;
+using ChRM.Application.Profile;
+using ChRM.Application.ServiceTypes;
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ChRM.Application;
+
+// Ukázka: každá vrstva registruje své služby sama – Program.cs zůstává krátký.
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
+        services.AddSingleton<IAppClock, AppClock>();
+
+        services.AddScoped<IPeopleService, PeopleService>();
+        services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IAttendanceService, AttendanceService>();
+        services.AddScoped<IServiceTypeService, ServiceTypeService>();
+        services.AddScoped<INoteService, NoteService>();
+        services.AddScoped<IAccessService, AccessService>();
+        services.AddScoped<IImportService, ImportService>();
+        services.AddScoped<IMeService, MeService>();
+
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
+
+        return services;
+    }
+}

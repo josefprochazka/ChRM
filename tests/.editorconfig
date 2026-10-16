@@ -1,0 +1,6 @@
+# Testy: názvy metod jako věty s podtržítky, test třídy musí být public (xUnit)
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA2007.severity = none

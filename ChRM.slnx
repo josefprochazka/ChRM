@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChRM.Api/ChRM.Api.csproj" />
+    <Project Path="src/ChRM.Application/ChRM.Application.csproj" />
+    <Project Path="src/ChRM.Domain/ChRM.Domain.csproj" />
+    <Project Path="src/ChRM.Infrastructure/ChRM.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChRM.IntegrationTests/ChRM.IntegrationTests.csproj" />
+    <Project Path="tests/ChRM.UnitTests/ChRM.UnitTests.csproj" />
+  </Folder>
+</Solution>

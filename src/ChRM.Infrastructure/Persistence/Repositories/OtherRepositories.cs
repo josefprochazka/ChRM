@@ -1,0 +1,133 @@
+using ChRM.Application.Abstractions;
+using ChRM.Application.Admin;
+using ChRM.Application.Common;
+using ChRM.Application.Groups;
+using ChRM.Application.Notes;
+using ChRM.Application.People;
+using ChRM.Application.ServiceTypes;
+using ChRM.Domain.Audit;
+using ChRM.Domain.Groups;
+using ChRM.Domain.Notes;
+using ChRM.Domain.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace ChRM.Infrastructure.Persistence.Repositories;
+
+internal sealed class AttendanceRepository(ChrmDbContext db) : IAttendanceRepository
+{
+    public async Task<IReadOnlyList<AttendanceRecord>> GetForWeekAsync(Guid groupId, DateOnly weekStart, CancellationToken cancellationToken) =>
+        await db.Attendance.Where(a => a.GroupId == groupId && a.WeekStart == weekStart).ToListAsync(cancellationToken);
+
+    public void Add(AttendanceRecord record) => db.Attendance.Add(record);
+
+    public async Task<IReadOnlyList<AttendanceEntryDto>> GetRangeAsync(Guid groupId, DateOnly fromWeek, DateOnly toWeek, CancellationToken cancellationToken) =>
+        await db.Attendance.AsNoTracking()
+            .Where(a => a.GroupId == groupId && a.WeekStart >= fromWeek && a.WeekStart <= toWeek)
+            .Select(a => new AttendanceEntryDto(a.PersonId, a.WeekStart, a.Present))
+            .ToListAsync(cancellationToken);
+}
+
+internal sealed class ServiceTypeRepository(ChrmDbContext db) : IServiceTypeRepository
+{
+    public Task<ServiceType?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
+        db.ServiceTypes.AnyAsync(s => s.Code == code, cancellationToken);
+
+    public void Add(ServiceType serviceType) => db.ServiceTypes.Add(serviceType);
+
+    public async Task<IReadOnlyList<ServiceTypeDto>> ListAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        await db.ServiceTypes.AsNoTracking()
+            .Where(s => includeInactive || s.IsActive)
+            .OrderBy(s => s.Name)
+            .Select(s => new ServiceTypeDto(
+                s.Id,
+                s.Code,
+                s.Name,
+                s.Description,
+                s.IsActive,
+                db.PersonServices.Count(ps => ps.ServiceTypeId == s.Id)))
+            .ToListAsync(cancellationToken);
+}
+
+internal sealed class NoteRepository(ChrmDbContext db) : INoteRepository
+{
+    public Task<PersonNote?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Notes.FirstOrDefaultAsync(n => n.Id == id, cancellationToken);
+
+    public void Add(PersonNote note) => db.Notes.Add(note);
+
+    public void Remove(PersonNote note) => db.Notes.Remove(note);
+
+    public async Task<IReadOnlyList<NoteDto>> ListAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.Notes.AsNoTracking()
+            .Where(n => n.PersonId == personId)
+            .OrderByDescending(n => n.CreatedAt)
+            .Join(db.People, n => n.AuthorPersonId, a => a.Id, (n, a) => new NoteDto(
+                n.Id,
+                n.PersonId,
+                n.Text,
+                new PersonRefDto(a.Id, a.FirstName, a.LastName),
+                n.CreatedAt,
+                n.UpdatedAt,
+                false))
+            .ToListAsync(cancellationToken);
+}
+
+internal sealed class CareAssignmentRepository(ChrmDbContext db) : ICareAssignmentRepository
+{
+    public Task<CareAssignment?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.CareAssignments.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public void Add(CareAssignment assignment) => db.CareAssignments.Add(assignment);
+
+    public Task<bool> IsActiveCaregiverAsync(Guid caregiverPersonId, Guid personId, CancellationToken cancellationToken) =>
+        db.CareAssignments.AnyAsync(
+            c => c.CaregiverPersonId == caregiverPersonId && c.PersonId == personId && c.EndedOn == null,
+            cancellationToken);
+
+    public async Task<IReadOnlyList<CareAssignmentDto>> ListForPersonAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.CareAssignments.AsNoTracking()
+            .Where(c => c.PersonId == personId)
+            .OrderBy(c => c.EndedOn != null).ThenByDescending(c => c.AssignedOn)
+            .Select(c => new CareAssignmentDto(
+                c.Id,
+                c.PersonId,
+                new PersonRefDto(c.Caregiver.Id, c.Caregiver.FirstName, c.Caregiver.LastName),
+                c.AssignedOn,
+                c.EndedOn))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PersonRefDto>> ListCaredPeopleAsync(Guid caregiverPersonId, CancellationToken cancellationToken) =>
+        await db.CareAssignments.AsNoTracking()
+            .Where(c => c.CaregiverPersonId == caregiverPersonId && c.EndedOn == null)
+            .Join(db.People.Where(p => p.ArchivedAt == null), c => c.PersonId, p => p.Id, (c, p) => p)
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName))
+            .ToListAsync(cancellationToken);
+}
+
+internal sealed class AuditLogRepository(ChrmDbContext db) : IAuditLog
+{
+    public void Add(AuditLogEntry entry) => db.AuditLog.Add(entry);
+
+    public async Task<PagedResult<AuditEntryDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var total = await db.AuditLog.CountAsync(cancellationToken);
+        var items = await db.AuditLog.AsNoTracking()
+            .OrderByDescending(a => a.OccurredAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(a => new AuditEntryDto(
+                a.Id,
+                a.OccurredAt,
+                a.Action,
+                db.People.Where(p => p.Id == a.ActorPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName)).FirstOrDefault(),
+                db.People.Where(p => p.Id == a.TargetPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName)).FirstOrDefault(),
+                a.Details))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<AuditEntryDto>(items, page, pageSize, total);
+    }
+}

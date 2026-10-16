@@ -1,0 +1,30 @@
+using ChRM.Application.Abstractions;
+using ChRM.Application.Common;
+using RoleNames = ChRM.Domain.Access.Roles;
+
+namespace ChRM.UnitTests;
+
+internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : ICurrentUser
+{
+    public bool IsAuthenticated => true;
+
+    public Guid PersonId { get; } = personId;
+
+    public Guid OrganizationId { get; } = Guid.CreateVersion7();
+
+    public IReadOnlyCollection<string> Roles { get; } = roles;
+
+    public static FakeCurrentUser Admin() => new(Guid.CreateVersion7(), RoleNames.Member, RoleNames.Admin);
+
+    public static FakeCurrentUser Leader(Guid? personId = null) =>
+        new(personId ?? Guid.CreateVersion7(), RoleNames.Member, RoleNames.Leader);
+
+    public static FakeCurrentUser Member(Guid? personId = null) => new(personId ?? Guid.CreateVersion7(), RoleNames.Member);
+}
+
+internal sealed class FakeClock(DateOnly today) : IAppClock
+{
+    public DateTimeOffset Now { get; } = new(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+
+    public DateOnly Today { get; } = today;
+}

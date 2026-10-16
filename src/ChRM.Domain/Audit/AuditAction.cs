@@ -1,0 +1,18 @@
+namespace ChRM.Domain.Audit;
+
+public enum AuditAction
+{
+    AccessGranted = 1,
+    AccessRevoked = 2,
+    RoleAdded = 3,
+    RoleRemoved = 4,
+    PersonArchived = 5,
+    PersonRestored = 6,
+    ServiceAssigned = 7,
+    ServiceRemoved = 8,
+    ServiceTypeCreated = 9,
+    ServiceTypeChanged = 10,
+    PeopleImported = 11,
+    InvitationSent = 12,
+    BootstrapAdminCreated = 13,
+}
