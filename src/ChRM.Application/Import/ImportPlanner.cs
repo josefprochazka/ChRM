@@ -64,7 +64,7 @@ public static class ImportPlanner
 
             if (duplicateInFile)
             {
-                result.Add(new PlannedRow(row.RowNumber, ImportRowStatus.DuplicateInFile, "Stejný člověk je v souboru vícekrát.", data, null));
+                result.Add(new PlannedRow(row.RowNumber, ImportRowStatus.DuplicateInFile, L.T("Stejný člověk je v souboru vícekrát.", "The same person appears in the file more than once."), data, null));
                 continue;
             }
 
@@ -74,7 +74,7 @@ public static class ImportPlanner
                 result.Add(new PlannedRow(
                     row.RowNumber,
                     fillsSomething ? ImportRowStatus.Update : ImportRowStatus.Unchanged,
-                    fillsSomething ? "Doplní se datum prvního příchodu." : null,
+                    fillsSomething ? L.T("Doplní se datum prvního příchodu.", "The first visit date will be filled in.") : null,
                     data,
                     existing));
                 continue;
@@ -85,7 +85,7 @@ public static class ImportPlanner
                 result.Add(new PlannedRow(
                     row.RowNumber,
                     ImportRowStatus.PossibleDuplicate,
-                    "Člověk se stejným jménem už existuje – přeskočeno, zkontrolujte ručně.",
+                    L.T("Člověk se stejným jménem už existuje – přeskočeno, zkontrolujte ručně.", "A person with the same name already exists – skipped, please check manually."),
                     data,
                     null));
                 continue;
@@ -110,19 +110,19 @@ public static class ImportPlanner
 
         if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(lastName))
         {
-            error = "Chybí jméno nebo příjmení.";
+            error = L.T("Chybí jméno.", "The first name is missing.");
             return false;
         }
 
         if (firstName.Length > Person.NameMaxLength || lastName.Length > Person.NameMaxLength)
         {
-            error = "Jméno nebo příjmení je příliš dlouhé.";
+            error = L.T("Jméno nebo příjmení je příliš dlouhé.", "The first or last name is too long.");
             return false;
         }
 
         if (email is not null && (email.Length > Person.EmailMaxLength || !MailAddress.TryCreate(email, out _)))
         {
-            error = "Neplatný e-mail.";
+            error = L.T("Neplatný e-mail.", "Invalid e-mail.");
             return false;
         }
 
@@ -135,7 +135,7 @@ public static class ImportPlanner
                 : null;
             if (membership is null)
             {
-                error = "Neznámá hodnota členství (použijte člen / nečlen).";
+                error = L.T("Neznámá hodnota členství (použijte člen / nečlen).", "Unknown membership value (use member / non-member).");
                 return false;
             }
         }
@@ -145,7 +145,7 @@ public static class ImportPlanner
         {
             if (!DateOnly.TryParseExact(row.FirstVisit.Trim(), DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
             {
-                error = "Neplatné datum prvního příchodu (použijte např. 15.3.2025).";
+                error = L.T("Neplatné datum prvního příchodu (použijte např. 15.3.2025).", "Invalid first visit date (use e.g. 2025-03-15).");
                 return false;
             }
 

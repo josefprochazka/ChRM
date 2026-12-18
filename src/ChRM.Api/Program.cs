@@ -24,6 +24,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseSecurityHeaders();
+app.UseRequestLocalization();
 
 // Ukázka: OpenAPI + Swagger UI jen ve vývoji – v produkci se struktura API nezveřejňuje.
 if (app.Environment.IsDevelopment())

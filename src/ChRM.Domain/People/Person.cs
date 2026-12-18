@@ -1,16 +1,20 @@
+using ChRM.Domain.Access;
 using ChRM.Domain.Common;
 using ChRM.Domain.Services;
 
 namespace ChRM.Domain.People;
 
 /// <summary>
-/// Člověk ve společenství – člen i nečlen. Osoba s <see cref="HasAccess"/> je na seznamu
-/// povolených a může se přihlásit (Google nebo heslo jen ověřují totožnost).
+/// Člověk v kostele – člen i nečlen, s účtem i bez (třeba dítě nebo host v rozpisu).
+/// Osoba s <see cref="HasAccess"/> je na seznamu povolených; jejím účtem je <see cref="UserId"/>
+/// (propojí se sám, když se člověk přihlásí ověřeným e-mailem). Role platí jen v tomto kostele.
 /// </summary>
 public sealed class Person : OrganizationScopedEntity
 {
     public const int NameMaxLength = 100;
     public const int EmailMaxLength = 256;
+    public const int PhoneMaxLength = 40;
+    public const int CalendarTokenLength = 32;
 
     private readonly List<PersonService> _services = [];
 
@@ -20,12 +24,15 @@ public sealed class Person : OrganizationScopedEntity
 
     public string FirstName { get; private set; } = null!;
 
-    public string LastName { get; private set; } = null!;
+    /// <summary>Příjmení může chybět – ve sboru se lidé často znají jen křestním jménem (import ze sheetu).</summary>
+    public string LastName { get; private set; } = string.Empty;
 
     public string? Email { get; private set; }
 
-    /// <summary>E-mail pro porovnávání (bez mezer, velkými písmeny) – unikátní v rámci organizace.</summary>
+    /// <summary>E-mail pro porovnávání (bez mezer, velkými písmeny) – unikátní v rámci kostela.</summary>
     public string? NormalizedEmail { get; private set; }
+
+    public string? Phone { get; private set; }
 
     public MembershipStatus MembershipStatus { get; private set; }
 
@@ -34,31 +41,44 @@ public sealed class Person : OrganizationScopedEntity
 
     public bool HasAccess { get; private set; }
 
+    /// <summary>Přihlašovací účet propojený s touto osobou (jeden účet = nejvýš jedna osoba v kostele).</summary>
+    public Guid? UserId { get; private set; }
+
+    /// <summary>Role v tomto kostele. Kdo má přístup, je vždy minimálně člen.</summary>
+    public List<string> Roles { get; private set; } = [];
+
+    /// <summary>Kdy člověk odklikl informaci o tom, jaké údaje o něm kostel vede (GDPR).</summary>
+    public DateTimeOffset? PrivacyNoticeSeenAt { get; private set; }
+
+    /// <summary>Tajný kód do odkazu na kalendář (iCal) se službami člověka.</summary>
+    public string? CalendarToken { get; private set; }
+
     public DateTimeOffset? ArchivedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset? UpdatedAt { get; private set; }
 
-    /// <summary>Optimistická souběžnost – dva admini si nepřepíšou změny.</summary>
-    public byte[] RowVersion { get; private set; } = [];
+    /// <summary>Optimistická souběžnost – dva admini si nepřepíšou změny (v PostgreSQL systémový sloupec xmin).</summary>
+    public uint Version { get; private set; }
 
     public IReadOnlyCollection<PersonService> Services => _services;
 
     public bool IsArchived => ArchivedAt is not null;
 
-    public string FullName => $"{FirstName} {LastName}";
+    public string FullName => string.IsNullOrEmpty(LastName) ? FirstName : $"{FirstName} {LastName}";
 
     public static Person Create(
         string firstName,
-        string lastName,
+        string? lastName,
         string? email,
         MembershipStatus membershipStatus,
         DateOnly? firstVisitOn,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? phone = null)
     {
         var person = new Person { CreatedAt = now };
-        person.SetDetails(firstName, lastName, email, membershipStatus, firstVisitOn);
+        person.SetDetails(firstName, lastName, email, phone, membershipStatus, firstVisitOn);
         return person;
     }
 
@@ -70,19 +90,22 @@ public sealed class Person : OrganizationScopedEntity
 
     public void Update(
         string firstName,
-        string lastName,
+        string? lastName,
         string? email,
+        string? phone,
         MembershipStatus membershipStatus,
         DateOnly? firstVisitOn,
         DateTimeOffset now)
     {
         EnsureNotArchived();
-        if (HasAccess && NormalizeEmail(email) != NormalizedEmail)
+        if (UserId is not null && NormalizeEmail(email) != NormalizedEmail)
         {
-            throw new DomainException("E-mail člověka s přístupem nelze změnit. Nejdřív mu odeberte přístup.");
+            throw new DomainException(L.T(
+                "E-mail člověka s propojeným účtem nelze změnit. Nejdřív mu odeberte přístup.",
+                "The e-mail of a person with a linked account cannot be changed. Revoke their access first."));
         }
 
-        SetDetails(firstName, lastName, email, membershipStatus, firstVisitOn);
+        SetDetails(firstName, lastName, email, phone, membershipStatus, firstVisitOn);
         UpdatedAt = now;
     }
 
@@ -114,25 +137,82 @@ public sealed class Person : OrganizationScopedEntity
     public void GrantAccess(DateTimeOffset now)
     {
         EnsureNotArchived();
-        if (NormalizedEmail is null)
+        if (NormalizedEmail is null && UserId is null)
         {
-            throw new DomainException("Přístup lze dát jen člověku s e-mailem.");
+            throw new DomainException(L.T("Přístup lze dát jen člověku s e-mailem.", "Access can only be granted to a person with an e-mail."));
         }
 
         HasAccess = true;
+        if (!Roles.Contains(Access.Roles.Member))
+        {
+            Roles = [.. Roles, Access.Roles.Member];
+        }
+
         UpdatedAt = now;
     }
 
+    /// <summary>Odebrání přístupu – zruší role i propojení s účtem; další požadavek člověka už do kostela neprojde.</summary>
     public void RevokeAccess(DateTimeOffset now)
     {
         HasAccess = false;
+        Roles = [];
+        UserId = null;
         UpdatedAt = now;
     }
 
-    /// <summary>Odebrání člověka – zůstává v historii (docházka, poznámky), ale ztrácí přístup.</summary>
+    /// <summary>Propojí osobu s přihlašovacím účtem (ověřený e-mail nebo schválená žádost o vstup).</summary>
+    public void LinkUser(Guid userId, DateTimeOffset now)
+    {
+        EnsureNotArchived();
+        if (UserId is { } existing && existing != userId)
+        {
+            throw new DomainException(L.T("Člověk už je propojený s jiným účtem.", "This person is already linked to another account."));
+        }
+
+        UserId = userId;
+        UpdatedAt = now;
+    }
+
+    public bool HasRole(string role) => HasAccess && Roles.Contains(role, StringComparer.Ordinal);
+
+    /// <summary>Nastaví role v kostele. Člen je vždy (každý s přístupem).</summary>
+    public void SetRoles(IEnumerable<string> roles, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        if (!HasAccess)
+        {
+            throw new DomainException(L.T("Role lze přidělit jen člověku s přístupem.", "Roles can only be assigned to a person with access."));
+        }
+
+        var desired = roles.Append(Access.Roles.Member).Distinct(StringComparer.Ordinal).ToList();
+        if (desired.FirstOrDefault(r => !Access.Roles.IsKnown(r)) is { } unknown)
+        {
+            throw new DomainException(L.T($"Neznámá role {unknown}.", $"Unknown role {unknown}."));
+        }
+
+        // Stabilní pořadí kvůli porovnávání a zobrazení.
+        Roles = [.. Access.Roles.All.Where(desired.Contains)];
+        UpdatedAt = now;
+    }
+
+    public void MarkPrivacyNoticeSeen(DateTimeOffset now) => PrivacyNoticeSeenAt ??= now;
+
+    public string EnsureCalendarToken()
+    {
+        CalendarToken ??= SecureCode.Create(CalendarTokenLength);
+        return CalendarToken;
+    }
+
+    public string ResetCalendarToken()
+    {
+        CalendarToken = SecureCode.Create(CalendarTokenLength);
+        return CalendarToken;
+    }
+
+    /// <summary>Odebrání člověka – zůstává v historii (docházka, rozpis, poznámky), ale ztrácí přístup.</summary>
     public void Archive(DateTimeOffset now)
     {
-        HasAccess = false;
+        RevokeAccess(now);
         ArchivedAt = now;
         UpdatedAt = now;
     }
@@ -150,12 +230,12 @@ public sealed class Person : OrganizationScopedEntity
         EnsureNotArchived();
         if (!serviceType.IsActive)
         {
-            throw new DomainException("Služba není aktivní.");
+            throw new DomainException(L.T("Služba není aktivní.", "The service is not active."));
         }
 
         if (_services.Any(s => s.ServiceTypeId == serviceType.Id))
         {
-            throw new DomainException("Člověk už tuto službu má.");
+            throw new DomainException(L.T("Člověk už tuto službu má.", "The person already has this service."));
         }
 
         var assignment = PersonService.Create(Id, serviceType.Id, assignedOn, assignedByPersonId);
@@ -166,24 +246,26 @@ public sealed class Person : OrganizationScopedEntity
     public void RemoveService(Guid serviceTypeId)
     {
         var assignment = _services.FirstOrDefault(s => s.ServiceTypeId == serviceTypeId)
-            ?? throw new DomainException("Člověk tuto službu nemá.");
+            ?? throw new DomainException(L.T("Člověk tuto službu nemá.", "The person does not have this service."));
         _services.Remove(assignment);
     }
 
     private void SetDetails(
         string firstName,
-        string lastName,
+        string? lastName,
         string? email,
+        string? phone,
         MembershipStatus membershipStatus,
         DateOnly? firstVisitOn)
     {
-        FirstName = Guard.Required(firstName, NameMaxLength, "Jméno");
-        LastName = Guard.Required(lastName, NameMaxLength, "Příjmení");
+        FirstName = Guard.Required(firstName, NameMaxLength, L.T("Jméno", "First name"));
+        LastName = Guard.Optional(lastName, NameMaxLength, L.T("Příjmení", "Last name")) ?? string.Empty;
         Email = Guard.Optional(email, EmailMaxLength, "E-mail");
         NormalizedEmail = NormalizeEmail(Email);
+        Phone = Guard.Optional(phone, PhoneMaxLength, L.T("Telefon", "Phone"));
         MembershipStatus = Enum.IsDefined(membershipStatus)
             ? membershipStatus
-            : throw new DomainException("Neplatný štítek členství.");
+            : throw new DomainException(L.T("Neplatný štítek členství.", "Invalid membership status."));
         FirstVisitOn = firstVisitOn;
     }
 
@@ -191,7 +273,7 @@ public sealed class Person : OrganizationScopedEntity
     {
         if (IsArchived)
         {
-            throw new DomainException("Člověk je odebraný (archivovaný).");
+            throw new DomainException(L.T("Člověk je odebraný (archivovaný).", "The person has been removed (archived)."));
         }
     }
 }

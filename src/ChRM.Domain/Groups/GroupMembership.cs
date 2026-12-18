@@ -26,5 +26,5 @@ public sealed class GroupMembership : OrganizationScopedEntity
         new() { GroupId = groupId, PersonId = personId, JoinedOn = joinedOn };
 
     internal void End(DateOnly leftOn) =>
-        LeftOn = leftOn >= JoinedOn ? leftOn : throw new DomainException("Datum odchodu je před datem příchodu.");
+        LeftOn = leftOn >= JoinedOn ? leftOn : throw new DomainException(L.T("Datum odchodu je před datem příchodu.", "The leaving date is before the joining date."));
 }

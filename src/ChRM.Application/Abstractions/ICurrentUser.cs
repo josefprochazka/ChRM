@@ -4,16 +4,28 @@ using RoleNames = ChRM.Domain.Access.Roles;
 
 namespace ChRM.Application.Abstractions;
 
-/// <summary>Přihlášený uživatel – osoba, organizace a role (z claimů cookie).</summary>
+/// <summary>
+/// Přihlášený uživatel (z claimů cookie). Účet je jeden pro celou platformu; osoba, kostel a role
+/// platí pro kostel, který má uživatel právě otevřený.
+/// </summary>
 public interface ICurrentUser
 {
+    /// <summary>Přihlášený a má otevřený kostel (osoba + organizace). Většina endpointů to vyžaduje.</summary>
     bool IsAuthenticated { get; }
+
+    /// <summary>Přihlášený účet – i bez kostela (osobní část, založení kostela, žádost o vstup).</summary>
+    bool IsSignedIn { get; }
+
+    Guid UserId { get; }
 
     Guid PersonId { get; }
 
     Guid OrganizationId { get; }
 
+    /// <summary>Role v aktuálním kostele.</summary>
     IReadOnlyCollection<string> Roles { get; }
+
+    bool IsPlatformAdmin { get; }
 }
 
 public static class CurrentUserExtensions

@@ -13,7 +13,7 @@ public sealed class TenantIsolationTests(ChrmApiFactory factory)
     [Fact]
     public async Task Admin_never_sees_people_of_another_organization()
     {
-        var otherOrganization = Organization.Create("Jiné společenství", DateTimeOffset.UtcNow);
+        var otherOrganization = Organization.Create("Jiné společenství", null, null, DateTimeOffset.UtcNow);
         await factory.WithDbAsync(null, async (db, _) =>
         {
             db.Organizations.Add(otherOrganization);
@@ -39,7 +39,7 @@ public sealed class TenantIsolationTests(ChrmApiFactory factory)
     public async Task Writing_into_another_organization_is_refused_by_the_interceptor()
     {
         var myOrganizationId = await factory.GetOrganizationIdAsync();
-        var otherOrganization = Organization.Create("Třetí společenství", DateTimeOffset.UtcNow);
+        var otherOrganization = Organization.Create("Třetí společenství", null, null, DateTimeOffset.UtcNow);
         await factory.WithDbAsync(null, async (db, _) =>
         {
             db.Organizations.Add(otherOrganization);

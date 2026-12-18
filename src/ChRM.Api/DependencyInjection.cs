@@ -19,6 +19,11 @@ namespace ChRM.Api;
 public static class DependencyInjection
 {
     public const string AuthRateLimitPolicy = "auth";
+
+    /// <summary>Přihlášený účet – i bez kostela (onboarding, nastavení účtu, vstup do kostela).</summary>
+    public const string SignedInPolicy = "signed-in";
+
+    public const string PlatformAdminPolicy = "platform-admin";
     public const string AntiforgeryHeader = "X-XSRF-TOKEN";
 
     public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
@@ -48,6 +53,14 @@ public static class DependencyInjection
         services.AddChrmAuthentication(configuration, cookieSecurity);
         services.AddChrmAuthorization();
         services.AddRateLimiting(configuration);
+
+        // Jazyk odpovědí (hlášky chyb) podle hlavičky Accept-Language – frontend ji posílá podle přepínače CZ/EN.
+        services.Configure<RequestLocalizationOptions>(options =>
+        {
+            string[] cultures = ["cs", "en"];
+            options.SetDefaultCulture("cs").AddSupportedCultures(cultures).AddSupportedUICultures(cultures);
+            options.RequestCultureProviders = [new Microsoft.AspNetCore.Localization.AcceptLanguageHeaderRequestCultureProvider()];
+        });
 
         services.AddOpenApi();
         services.AddHealthChecks().AddDbContextCheck<ChrmDbContext>();
@@ -129,13 +142,15 @@ public static class DependencyInjection
     private static void AddChrmAuthorization(this IServiceCollection services)
     {
         // Ukázka: secure by default – FallbackPolicy zamkne každý endpoint bez [AllowAnonymous],
-        // takže zapomenutý endpoint nikdy není veřejný.
+        // takže zapomenutý endpoint nikdy není veřejný (a vyžaduje otevřený kostel).
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim(ChrmClaimTypes.PersonId)
                 .RequireClaim(ChrmClaimTypes.OrganizationId)
-                .Build());
+                .Build())
+            .AddPolicy(SignedInPolicy, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(PlatformAdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(ChRM.Domain.Access.PlatformRoles.Admin));
 
         services.AddSingleton<IAuthorizationPolicyProvider, ChrmPolicyProvider>();
         services.AddSingleton<IAuthorizationHandler, PermissionHandler>();

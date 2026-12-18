@@ -1,77 +1,162 @@
-using ChRM.Application.Abstractions;
 using ChRM.Domain.Access;
 using ChRM.Domain.Groups;
 using ChRM.Domain.Notes;
 using ChRM.Domain.People;
+using ChRM.Domain.Schedule;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
+using ChRM.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChRM.Infrastructure.Seeding;
 
 /// <summary>
-/// Smyšlená demo data pro lokální vývoj (jen Development): vedoucí, člen-hudebník, nečlenové,
-/// skupinka s docházkou. Všechny demo účty mají heslo z Bootstrap:DevelopmentPassword.
+/// Ukázkový kostel pro lokální vývoj (jen Development) – smyšlení lidé, vyplněný rozpis na pár týdnů dozadu
+/// i dopředu, volná místa, skupinka. Demo účty mají heslo z Bootstrap:DevelopmentPassword.
 /// </summary>
 internal static class DemoDataSeeder
 {
+    private static readonly string[] Songs =
+    [
+        "Svatý, svatý, svatý", "Velký Bůh", "Milost", "Pán je můj pastýř", "Jsi světlo", "Chvalte Hospodina",
+        "Má naděje", "Ty jsi Král", "Bůh je láska", "Kříž", "Vzkříšený", "Věrný",
+    ];
+
+    private static readonly string[] Stories =
+    [
+        "Noe a archa", "David a Goliáš", "Daniel v jámě lvové", "Jonáš", "Zacheus", "Dobrý Samaritán",
+        "Ztracená ovce", "Narození Ježíše", "Jákob a Ezau", "Josef v Egyptě", "Rút", "Gedeon",
+    ];
+
     public static async Task SeedAsync(
         ChrmDbContext db,
-        IAccountService accounts,
+        TenantContext tenant,
         UserManager<AppUser> userManager,
+        AppUser admin,
         string password,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var (_, founder) = ChurchSetup.Create(db, tenant, admin, "Kostel Ukázka", "Praha", now);
+        await db.SaveChangesAsync(cancellationToken);
+
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var services = await db.ServiceTypes.ToDictionaryAsync(s => s.Code, cancellationToken);
 
-        var leader = Person.Create("Petr", "Vedoucí", "vedouci@chrm.local", MembershipStatus.Member, today.AddYears(-5), now);
-        var musician = Person.Create("Marie", "Hudebníková", "hudebnik@chrm.local", MembershipStatus.Member, today.AddYears(-2), now);
-        var member = Person.Create("Jan", "Člen", "clen@chrm.local", MembershipStatus.Member, today.AddYears(-1), now);
-        var newcomer = Person.Create("Eva", "Nováčková", null, MembershipStatus.NonMember, today.AddDays(-20), now);
-        var visitor = Person.Create("Tomáš", "Host", null, MembershipStatus.NonMember, today.AddDays(-60), now);
-
-        foreach (var person in new[] { leader, musician, member })
+        Person Add(string first, string last, string? email, MembershipStatus status, params string[] serviceCodes)
         {
-            person.GrantAccess(now);
+            var person = Person.Create(first, last, email, status, today.AddYears(-2), now);
+            db.People.Add(person);
+            foreach (var code in serviceCodes)
+            {
+                person.AssignService(services[code], today.AddYears(-1), founder.Id);
+            }
+
+            return person;
         }
 
-        db.People.AddRange(leader, musician, member, newcomer, visitor);
-        musician.AssignService(services["hudebnik"], today.AddYears(-1), leader.Id);
-        leader.AssignService(services["kazatel"], today.AddYears(-3), leader.Id);
-        member.AssignService(services["vitac"], today.AddMonths(-6), leader.Id);
-        member.AssignService(services["kava"], today.AddMonths(-2), leader.Id);
+        founder.AssignService(services["kazatel"], today.AddYears(-1), founder.Id);
+        var jan = Add("Jan", "Novák", "vedouci@chrm.local", MembershipStatus.Member, "kazatel", "technika");
+        var marie = Add("Marie", "Dvořáková", "clen@chrm.local", MembershipStatus.Member, "hudebnik", "vyznavac");
+        var david = Add("David", "Černý", null, MembershipStatus.Member, "hudebnik");
+        var tomas = Add("Tomáš", "Král", null, MembershipStatus.Member, "technika");
+        var eva = Add("Eva", "Malá", null, MembershipStatus.Member, "detska-sluzba");
+        var lucie = Add("Lucie", "Horáková", null, MembershipStatus.Member, "detska-sluzba", "vitac");
+        var ondrej = Add("Ondřej", "Beneš", null, MembershipStatus.Member, "tlumocnik");
+        var anna = Add("Anna", "Veselá", null, MembershipStatus.Member, "vitac", "kava", "vyznavac");
+        var klara = Add("Klára", "Pokorná", null, MembershipStatus.Member, "vitac", "detska-sluzba");
+        var pavel = Add("Pavel", "Marek", null, MembershipStatus.Member, "kazatel", "tlumocnik");
+        var tereza = Add("Tereza", "Šťastná", null, MembershipStatus.NonMember);
+        tereza.FillMissing(null, today.AddDays(-20), now);
+
+        foreach (var (person, role) in new[] { (jan, Roles.Leader), (marie, Roles.Member) })
+        {
+            var user = new AppUser
+            {
+                Id = Guid.CreateVersion7(),
+                UserName = person.Email,
+                Email = person.Email,
+                EmailConfirmed = true,
+                FirstName = person.FirstName,
+                LastName = person.LastName,
+                LockoutEnabled = true,
+                CreatedAt = now,
+                CurrentOrganizationId = tenant.OrganizationId,
+            };
+            await userManager.CreateAsync(user, password);
+            person.LinkUser(user.Id, now);
+            person.GrantAccess(now);
+            person.SetRoles([role], now);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
-        foreach (var person in new[] { leader, musician, member })
+        // Rozpis: 4 neděle zpátky, 8 dopředu. Poslední tři neděle mají volná místa (samopřihlášení).
+        var columns = await db.ScheduleColumns.OrderBy(c => c.SortOrder).ToListAsync(cancellationToken);
+        var byService = columns.Where(c => c.ServiceTypeId is not null).ToDictionary(c => c.ServiceTypeId!.Value);
+        var textColumns = columns.Where(c => c.Kind == ScheduleColumnKind.Text).ToList();
+        var rotation = new Dictionary<string, Person[]>
         {
-            await accounts.EnsureAccountAsync(person, cancellationToken);
-            var user = await userManager.Users.FirstAsync(u => u.PersonId == person.Id, cancellationToken);
-            await userManager.AddPasswordAsync(user, password);
-            user.EmailConfirmed = true;
-            await userManager.UpdateAsync(user);
+            ["kazatel"] = [jan, pavel, founder],
+            ["hudebnik"] = [marie, david],
+            ["vyznavac"] = [anna, marie],
+            ["detska-sluzba"] = [eva, lucie, klara],
+            ["tlumocnik"] = [ondrej, pavel],
+            ["technika"] = [tomas, jan],
+            ["vitac"] = [anna, lucie, klara],
+        };
+
+        var firstSunday = today.AddDays(-(int)today.DayOfWeek - 28);
+        for (var week = 0; week < 12; week++)
+        {
+            var date = firstSunday.AddDays(7 * week);
+            var day = ScheduleDay.Create(date, false);
+            db.ScheduleDays.Add(day);
+            var sparse = week >= 9;
+
+            foreach (var (code, people) in rotation)
+            {
+                if (!byService.TryGetValue(services[code].Id, out var column) || (sparse && code is "vitac" or "technika" or "detska-sluzba"))
+                {
+                    continue;
+                }
+
+                var first = people[week % people.Length];
+                var ids = code is "vitac" or "detska-sluzba"
+                    ? new[] { first.Id, people[(week + 1) % people.Length].Id }
+                    : [first.Id];
+                day.GetOrAddEntry(column.Id).SetPeople(ids);
+            }
+
+            if (!sparse)
+            {
+                for (var i = 0; i < textColumns.Count; i++)
+                {
+                    var column = textColumns[i];
+                    var text = column.Name.Contains("Příběh", StringComparison.Ordinal)
+                        ? Stories[(week + i) % Stories.Length]
+                        : Songs[(week * 3 + i) % Songs.Length];
+                    day.GetOrAddEntry(column.Id).SetText(text);
+                }
+            }
+
+            if (week == 6)
+            {
+                day.SetInfo("Rodinná bohoslužba", "Po bohoslužbě společný oběd");
+            }
         }
 
-        await accounts.AddToRoleAsync(leader.Id, Roles.Leader, cancellationToken);
+        db.Unavailability.Add(Unavailability.Create(marie.Id, firstSunday.AddDays(7 * 7), "Dovolená"));
 
-        var group = SmallGroup.Create("Skupinka Vinohrady", "Čtvrteční večery u Petra", DayOfWeek.Thursday, leader.Id, now);
-        group.AddMember(musician.Id, today.AddMonths(-6));
-        group.AddMember(member.Id, today.AddMonths(-6));
-        group.AddMember(newcomer.Id, today.AddDays(-14));
+        var group = SmallGroup.Create("Skupinka Vinohrady", "Čtvrteční večery", DayOfWeek.Thursday, jan.Id, now);
+        group.AddMember(marie.Id, today.AddMonths(-6));
+        group.AddMember(david.Id, today.AddMonths(-6));
+        group.AddMember(tereza.Id, today.AddDays(-14));
         db.Groups.Add(group);
+        db.CareAssignments.Add(CareAssignment.Create(tereza.Id, marie.Id, today.AddDays(-14)));
+        db.Notes.Add(PersonNote.Create(tereza.Id, jan.Id, "Poprvé na skupince, zajímá se o kurz Alfa.", now));
 
-        var thisWeek = AttendanceRecord.WeekStartOf(today);
-        for (var week = 1; week <= 6; week++)
-        {
-            var weekStart = thisWeek.AddDays(-7 * week);
-            db.Attendance.Add(AttendanceRecord.Create(group.Id, musician.Id, weekStart, week != 3, leader.Id, now));
-            db.Attendance.Add(AttendanceRecord.Create(group.Id, member.Id, weekStart, week % 2 == 0, leader.Id, now));
-        }
-
-        db.CareAssignments.Add(CareAssignment.Create(newcomer.Id, member.Id, today.AddDays(-14)));
-        db.Notes.Add(PersonNote.Create(newcomer.Id, member.Id, "Poprvé na skupince, zajímá se o kurz Alfa.", now));
         await db.SaveChangesAsync(cancellationToken);
     }
 }

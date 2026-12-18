@@ -1,9 +1,4 @@
-using ChRM.Application.Abstractions;
 using ChRM.Domain.Access;
-using ChRM.Domain.Audit;
-using ChRM.Domain.Organizations;
-using ChRM.Domain.People;
-using ChRM.Domain.Services;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Tenancy;
@@ -19,124 +14,84 @@ public sealed class BootstrapOptions
 {
     public const string SectionName = "Bootstrap";
 
-    /// <summary>E-mail prvního admina – mimo zdrojový kód (user-secrets, .env, Key Vault).</summary>
-    public string? AdminEmail { get; set; }
+    /// <summary>
+    /// E-mail správce platformy – mimo zdrojový kód (user-secrets, .env). Jakmile se s ním někdo zaregistruje
+    /// (nebo přihlásí přes Google), dostane roli správce platformy.
+    /// </summary>
+    public string? PlatformAdminEmail { get; set; }
 
-    public string AdminFirstName { get; set; } = "Správce";
-
-    public string AdminLastName { get; set; } = "Aplikace";
-
-    public string OrganizationName { get; set; } = "Naše společenství";
-
-    public bool SendInvitation { get; set; } = true;
-
-    /// <summary>Jen pro lokální vývoj: heslo adminovi a demo data. V produkci se ignoruje.</summary>
+    /// <summary>Jen pro lokální vývoj: účet správce s heslem rovnou + ukázkový kostel. V produkci se ignoruje.</summary>
     public string? DevelopmentPassword { get; set; }
 
     public bool DevelopmentDemoData { get; set; }
 }
 
 /// <summary>
-/// Při prvním spuštění založí společenství, role, výchozí služby a prvního admina.
-/// Idempotentní: když už společenství existuje, nedělá nic (kromě zajištění rolí).
+/// Při startu zajistí roli správce platformy a jeho účet; ve vývoji navíc ukázkový kostel.
+/// Idempotentní – opakované spuštění nic nezdvojí.
 /// </summary>
 internal sealed partial class BootstrapSeeder(
     ChrmDbContext db,
     TenantContext tenant,
     RoleManager<IdentityRole<Guid>> roleManager,
     UserManager<AppUser> userManager,
-    IAccountService accounts,
-    IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     IHostEnvironment environment,
     IOptions<BootstrapOptions> options,
     ILogger<BootstrapSeeder> logger)
 {
-    private static readonly (string Code, string Name)[] DefaultServiceTypes =
-    [
-        ("kazatel", "Kazatel"),
-        ("vitac", "Vítač"),
-        ("kava", "Káva"),
-        ("hudebnik", "Hudebník"),
-        ("technika", "Technika"),
-        ("detska-sluzba", "Dětská služba"),
-    ];
-
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        foreach (var role in Roles.All)
+        if (!await roleManager.RoleExistsAsync(PlatformRoles.Admin))
         {
-            if (!await roleManager.RoleExistsAsync(role))
-            {
-                await roleManager.CreateAsync(new IdentityRole<Guid>(role) { Id = Guid.CreateVersion7() });
-            }
-        }
-
-        if (await db.Organizations.AnyAsync(cancellationToken))
-        {
-            return;
+            await roleManager.CreateAsync(new IdentityRole<Guid>(PlatformRoles.Admin) { Id = Guid.CreateVersion7() });
         }
 
         var settings = options.Value;
-        if (string.IsNullOrWhiteSpace(settings.AdminEmail))
+        if (string.IsNullOrWhiteSpace(settings.PlatformAdminEmail))
         {
             LogMissingAdmin(logger);
             return;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var organization = Organization.Create(settings.OrganizationName, now);
-        Person admin = null!;
-
-        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        var developmentPassword = environment.IsDevelopment() ? settings.DevelopmentPassword : null;
+        var admin = await userManager.FindByEmailAsync(settings.PlatformAdminEmail);
+        if (admin is null && !string.IsNullOrEmpty(developmentPassword))
         {
-            db.Organizations.Add(organization);
-            tenant.Use(organization.Id);
-
-            foreach (var (code, name) in DefaultServiceTypes)
+            admin = new AppUser
             {
-                db.ServiceTypes.Add(ServiceType.Create(code, name, null));
-            }
+                Id = Guid.CreateVersion7(),
+                UserName = settings.PlatformAdminEmail,
+                Email = settings.PlatformAdminEmail,
+                EmailConfirmed = true,
+                FirstName = "Adam",
+                LastName = "Kovář",
+                LockoutEnabled = true,
+                CreatedAt = timeProvider.GetUtcNow(),
+            };
+            await userManager.CreateAsync(admin, developmentPassword);
+        }
 
-            admin = Person.Create(settings.AdminFirstName, settings.AdminLastName, settings.AdminEmail, MembershipStatus.Member, null, now);
-            admin.GrantAccess(now);
-            db.People.Add(admin);
-            db.AuditLog.Add(AuditLogEntry.Create(AuditAction.BootstrapAdminCreated, null, admin.Id, null, now));
-            await db.SaveChangesAsync(ct);
-
-            await accounts.EnsureAccountAsync(admin, ct);
-            await accounts.AddToRoleAsync(admin.Id, Roles.Admin, ct);
-            await accounts.AddToRoleAsync(admin.Id, Roles.Leader, ct);
-
-            if (environment.IsDevelopment() && !string.IsNullOrEmpty(settings.DevelopmentPassword))
-            {
-                await SetDevelopmentPasswordAsync(admin.Id, settings.DevelopmentPassword);
-                if (settings.DevelopmentDemoData)
-                {
-                    await DemoDataSeeder.SeedAsync(db, accounts, userManager, settings.DevelopmentPassword, now, ct);
-                }
-            }
-        }, cancellationToken);
-
-        LogBootstrapped(logger, organization.Id, admin.Id);
-
-        if (settings.SendInvitation && string.IsNullOrEmpty(settings.DevelopmentPassword))
+        if (admin is not null && !await userManager.IsInRoleAsync(admin, PlatformRoles.Admin))
         {
-            await accounts.SendInvitationAsync(admin.Id, cancellationToken);
+            await userManager.AddToRoleAsync(admin, PlatformRoles.Admin);
+            LogPlatformAdmin(logger, admin.Id);
+        }
+
+        if (admin is not null && !string.IsNullOrEmpty(developmentPassword) && settings.DevelopmentDemoData
+            && !await db.Organizations.AnyAsync(cancellationToken))
+        {
+            await DemoDataSeeder.SeedAsync(db, tenant, userManager, admin, developmentPassword, timeProvider.GetUtcNow(), cancellationToken);
+            LogDemo(logger);
         }
     }
 
-    private async Task SetDevelopmentPasswordAsync(Guid personId, string password)
-    {
-        var user = await userManager.Users.FirstAsync(u => u.PersonId == personId);
-        await userManager.AddPasswordAsync(user, password);
-        user.EmailConfirmed = true;
-        await userManager.UpdateAsync(user);
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Bootstrap skipped: Bootstrap:AdminEmail is not configured")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap: Bootstrap:PlatformAdminEmail is not configured")]
     private static partial void LogMissingAdmin(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap created organization {OrganizationId} with admin person {PersonId}")]
-    private static partial void LogBootstrapped(ILogger logger, Guid organizationId, Guid personId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap: account {UserId} is platform admin")]
+    private static partial void LogPlatformAdmin(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap: demo church created")]
+    private static partial void LogDemo(ILogger logger);
 }

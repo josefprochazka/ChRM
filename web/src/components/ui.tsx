@@ -1,7 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { Check, Copy, X } from 'lucide-react'
+import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
+import { t } from '../i18n'
 
-const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ')
+export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ')
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
@@ -17,7 +20,11 @@ export function Button({ variant = 'primary', className, ...props }: ButtonHTMLA
     <button
       type="button"
       {...props}
-      className={cx('rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed', variants[variant], className)}
+      className={cx(
+        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed',
+        variants[variant],
+        className,
+      )}
     />
   )
 }
@@ -47,9 +54,9 @@ export function Field({ label, error, children }: { label: string; error?: strin
   )
 }
 
-export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx('rounded-xl border border-slate-200 bg-white p-4 shadow-sm', className)}>
+    <section className={cx('rounded-2xl border border-slate-200 bg-white p-4 shadow-sm', className)}>
       {(title || actions) && (
         <header className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="font-semibold text-slate-900">{title}</h2>}
@@ -61,14 +68,14 @@ export function Card({ title, actions, children, className }: { title?: string; 
   )
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   )
 }
@@ -85,11 +92,15 @@ export function Badge({ color = 'gray', children }: { color?: keyof typeof badge
   return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', badgeColors[color])}>{children}</span>
 }
 
-export const Spinner = () => <p className="p-6 text-center text-slate-500">Načítám…</p>
+export const Spinner = () => (
+  <div className="flex justify-center p-8" role="status" aria-label={t('common.loading')}>
+    <span className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+  </div>
+)
 
 export function ErrorMessage({ error }: { error: unknown }) {
   if (!error) return null
-  const messages = error instanceof ApiError ? (error.fieldErrors.length ? error.fieldErrors : [error.message]) : ['Něco se pokazilo.']
+  const messages = error instanceof ApiError ? (error.fieldErrors.length ? error.fieldErrors : [error.message]) : [t('common.somethingWrong')]
   return (
     <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">
       {messages.map((message) => (
@@ -100,3 +111,81 @@ export function ErrorMessage({ error }: { error: unknown }) {
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="py-4 text-center text-sm text-slate-500">{children}</p>
+
+/** Dialog: na mobilu vyjede zespodu, na počítači uprostřed. Esc a klik vedle zavře. */
+export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[1px] sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={cx('flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-xl sm:rounded-2xl', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0 font-semibold text-slate-900">{title}</div>
+          <button type="button" onClick={onClose} className="-m-1 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={t('common.close')}>
+            <X size={20} />
+          </button>
+        </header>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</footer>}
+      </div>
+    </div>
+  )
+}
+
+/** Tlačítko „Kopírovat“ se zpětnou vazbou „Zkopírováno“. */
+export function CopyButton({ text, label, variant = 'secondary', className }: { text: string; label?: string; variant?: Variant; className?: string }) {
+  const { t: tr } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    await navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1800)
+  }
+  return (
+    <Button variant={variant} onClick={copy} className={className}>
+      {copied ? <Check size={16} /> : <Copy size={16} />}
+      {copied ? tr('common.copied') : (label ?? tr('common.copy'))}
+    </Button>
+  )
+}
+
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: ReactNode; disabled?: boolean }) {
+  return (
+    <label className={cx('flex cursor-pointer items-center justify-between gap-3 py-1', disabled && 'cursor-not-allowed opacity-50')}>
+      <span className="text-sm text-slate-700">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cx('relative h-6 w-11 shrink-0 rounded-full transition', checked ? 'bg-indigo-600' : 'bg-slate-300')}
+      >
+        <span className={cx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition', checked ? 'left-[22px]' : 'left-0.5')} />
+      </button>
+    </label>
+  )
+}
+
+const avatarColors = ['bg-rose-100 text-rose-700', 'bg-amber-100 text-amber-800', 'bg-emerald-100 text-emerald-700', 'bg-sky-100 text-sky-700', 'bg-violet-100 text-violet-700', 'bg-pink-100 text-pink-700', 'bg-teal-100 text-teal-700']
+
+export function Avatar({ firstName, lastName, size = 'md' }: { firstName: string; lastName?: string | null; size?: 'sm' | 'md' | 'lg' }) {
+  const initials = `${firstName[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase()
+  const color = avatarColors[(firstName.charCodeAt(0) + (lastName?.charCodeAt(0) ?? 0)) % avatarColors.length]
+  const sizes = { sm: 'h-6 w-6 text-[10px]', md: 'h-8 w-8 text-xs', lg: 'h-12 w-12 text-base' }
+  return <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-semibold', color, sizes[size])}>{initials}</span>
+}

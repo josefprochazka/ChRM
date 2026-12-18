@@ -41,11 +41,10 @@ public sealed class AccessServiceTests
         new FakeClock(Today),
         new SetRolesRequestValidator());
 
-    private void GivenRoles(params string[] roles) =>
-        _accounts.Setup(a => a.GetRolesAsync(_person.Id, It.IsAny<CancellationToken>())).ReturnsAsync(roles);
+    private void GivenRoles(params string[] roles) => _person.SetRoles(roles, DateTimeOffset.UnixEpoch);
 
     private void GivenActiveAdmins(int count) =>
-        _accounts.Setup(a => a.CountActiveAdminsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(count);
+        _people.Setup(p => p.CountActiveAdminsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(count);
 
     [Fact]
     public async Task Last_admin_cannot_be_demoted()
@@ -56,7 +55,7 @@ public sealed class AccessServiceTests
         await Assert.ThrowsAsync<DomainException>(() =>
             CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Leader]), CancellationToken.None));
 
-        _accounts.Verify(a => a.RemoveFromRoleAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Contains(Roles.Admin, _person.Roles);
     }
 
     [Fact]
@@ -67,8 +66,8 @@ public sealed class AccessServiceTests
 
         await CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Leader]), CancellationToken.None);
 
-        _accounts.Verify(a => a.AddToRoleAsync(_person.Id, Roles.Leader, It.IsAny<CancellationToken>()), Times.Once);
-        _accounts.Verify(a => a.RemoveFromRoleAsync(_person.Id, Roles.Admin, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains(Roles.Leader, _person.Roles);
+        Assert.DoesNotContain(Roles.Admin, _person.Roles);
         _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.RoleRemoved && e.Details == Roles.Admin)), Times.Once);
         _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.RoleAdded && e.Details == Roles.Leader)), Times.Once);
     }
@@ -80,7 +79,7 @@ public sealed class AccessServiceTests
 
         await CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([]), CancellationToken.None);
 
-        _accounts.Verify(a => a.RemoveFromRoleAsync(_person.Id, Roles.Member, It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal([Roles.Member], _person.Roles);
     }
 
     [Fact]
@@ -91,14 +90,16 @@ public sealed class AccessServiceTests
     }
 
     [Fact]
-    public async Task Revoking_access_invalidates_sessions_immediately()
+    public async Task Revoking_access_unlinks_account_and_clears_roles()
     {
         GivenRoles(Roles.Member);
 
         await CreateService().RevokeAccessAsync(_person.Id, CancellationToken.None);
 
+        // Oprávnění se počítají při každém požadavku – bez propojení a rolí další požadavek do kostela neprojde.
         Assert.False(_person.HasAccess);
-        _accounts.Verify(a => a.InvalidateSessionsAsync(_person.Id, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Null(_person.UserId);
+        Assert.Empty(_person.Roles);
         _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.AccessRevoked)), Times.Once);
     }
 

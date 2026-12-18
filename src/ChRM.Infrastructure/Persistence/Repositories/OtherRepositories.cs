@@ -103,7 +103,7 @@ internal sealed class CareAssignmentRepository(ChrmDbContext db) : ICareAssignme
         await db.CareAssignments.AsNoTracking()
             .Where(c => c.CaregiverPersonId == caregiverPersonId && c.EndedOn == null)
             .Join(db.People.Where(p => p.ArchivedAt == null), c => c.PersonId, p => p.Id, (c, p) => p)
-            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
             .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName))
             .ToListAsync(cancellationToken);
 }

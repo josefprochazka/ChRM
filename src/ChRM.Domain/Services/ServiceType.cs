@@ -37,13 +37,13 @@ public sealed partial class ServiceType : OrganizationScopedEntity
         var normalized = code?.Trim().ToLowerInvariant() ?? string.Empty;
         return CodePattern().IsMatch(normalized) && normalized.Length <= CodeMaxLength
             ? normalized
-            : throw new DomainException("Kód služby smí obsahovat jen malá písmena bez diakritiky, číslice a pomlčky.");
+            : throw new DomainException(L.T("Kód služby smí obsahovat jen malá písmena bez diakritiky, číslice a pomlčky.", "The service code may only contain lowercase letters without diacritics, digits and dashes."));
     }
 
     public void Update(string name, string? description)
     {
-        Name = Guard.Required(name, NameMaxLength, "Název služby");
-        Description = Guard.Optional(description, DescriptionMaxLength, "Popis");
+        Name = Guard.Required(name, NameMaxLength, L.T("Název služby", "Service name"));
+        Description = Guard.Optional(description, DescriptionMaxLength, L.T("Popis", "Description"));
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

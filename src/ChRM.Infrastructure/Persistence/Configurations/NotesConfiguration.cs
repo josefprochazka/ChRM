@@ -26,7 +26,7 @@ internal sealed class CareAssignmentConfiguration : IEntityTypeConfiguration<Car
         builder.Property(c => c.Id).ValueGeneratedNever();
         builder.HasOne<Person>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(c => c.Caregiver).WithMany().HasForeignKey(c => c.CaregiverPersonId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(c => new { c.PersonId, c.CaregiverPersonId }).IsUnique().HasFilter("[EndedOn] IS NULL");
+        builder.HasIndex(c => new { c.PersonId, c.CaregiverPersonId }).IsUnique().HasFilter("\"EndedOn\" IS NULL");
         builder.HasIndex(c => c.CaregiverPersonId);
         builder.Ignore(c => c.IsActive);
     }

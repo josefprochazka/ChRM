@@ -8,6 +8,12 @@ internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : IC
 {
     public bool IsAuthenticated => true;
 
+    public bool IsSignedIn => true;
+
+    public Guid UserId { get; } = Guid.CreateVersion7();
+
+    public bool IsPlatformAdmin => false;
+
     public Guid PersonId { get; } = personId;
 
     public Guid OrganizationId { get; } = Guid.CreateVersion7();

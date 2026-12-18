@@ -10,8 +10,9 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<C
     public ChrmDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<ChrmDbContext>()
-            .UseSqlServer("Server=localhost;Database=ChRM;Trusted_Connection=True;TrustServerCertificate=True")
+            .UseNpgsql("Host=localhost;Database=chrm;Username=chrm;Password=design-time-only")
             .Options;
+
         return new ChrmDbContext(options, new NoTenant());
     }
 

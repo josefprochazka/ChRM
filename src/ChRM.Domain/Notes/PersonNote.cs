@@ -26,13 +26,13 @@ public sealed class PersonNote : OrganizationScopedEntity
         {
             PersonId = personId,
             AuthorPersonId = authorPersonId,
-            Text = Guard.Required(text, TextMaxLength, "Text poznámky"),
+            Text = Guard.Required(text, TextMaxLength, L.T("Text poznámky", "Note text")),
             CreatedAt = now,
         };
 
     public void Edit(string text, DateTimeOffset now)
     {
-        Text = Guard.Required(text, TextMaxLength, "Text poznámky");
+        Text = Guard.Required(text, TextMaxLength, L.T("Text poznámky", "Note text"));
         UpdatedAt = now;
     }
 }

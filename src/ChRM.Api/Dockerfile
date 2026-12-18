@@ -33,6 +33,9 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
+# Npgsql při startu hledá knihovnu GSSAPI (Kerberos) – bez ní jen zbytečně píše chybu do logu.
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/publish .
 COPY --from=web /web/dist ./wwwroot
 

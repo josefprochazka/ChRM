@@ -86,7 +86,8 @@ function InfoCard({ person }: { person: PersonDetail }) {
     resolver: zodResolver(personSchema),
     values: {
       firstName: person.firstName,
-      lastName: person.lastName,
+      lastName: person.lastName ?? '',
+      phone: person.phone ?? '',
       email: person.email ?? '',
       membershipStatus: person.membershipStatus,
       firstVisitOn: person.firstVisitOn ?? '',
@@ -135,6 +136,10 @@ function InfoCard({ person }: { person: PersonDetail }) {
         <div className="flex justify-between">
           <dt className="text-slate-500">E-mail</dt>
           <dd>{person.email ?? '—'}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-slate-500">Telefon</dt>
+          <dd>{person.phone ? <a href={`tel:${person.phone}`} className="text-indigo-700">{person.phone}</a> : "—"}</dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-slate-500">První návštěva</dt>

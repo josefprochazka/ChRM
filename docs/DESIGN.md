@@ -1,6 +1,50 @@
-# ChRM – návrh (V1)
+# ChRM – návrh
 
-> Stav: **schváleno 16. 10. 2026, implementováno ve V1.** Aktuální popis spuštění a technologií je v [README](../README.md).
+> **V2 (prosinec 2026)** – rozpis služeb, kostely jako skupiny na Facebooku, PostgreSQL, CZ/EN. Změny proti V1
+> shrnuje kapitola 0; kapitoly 1–11 popisují původní návrh V1 (16. 10. 2026) a platí, pokud je kapitola 0 nemění.
+> Aktuální spuštění a technologie jsou v [README](../README.md).
+
+## 0. Změny ve V2
+
+**Databáze: PostgreSQL místo SQL Serveru** – kvůli nasazení zdarma (Neon, Render, vlastní server).
+`xmin` místo `rowversion`, kolace `cs-x-icu`, hledání `ILIKE` + `unaccent`, filtrované indexy s uvozovkami,
+role osoby jako `text[]`. Lokálně Docker na portu 5433.
+
+**Účty a kostely (model „skupina na Facebooku“)**
+- Účet (`AspNetUsers`) je jen totožnost: jméno, jazyk, aktuální kostel, šifrovaný AI klíč.
+  Registrace e-mailem s potvrzením (token 2 dny) nebo Google (účet se založí sám).
+- **Organization** = kostel (Name, City, InviteCode, IsBlocked). Kdo kostel založí, je jeho správce
+  (`ChurchSetup` vytvoří výchozí služby a 12 sloupců rozpisu podle původního sheetu).
+- Členství = **Person** s `UserId` (osoba v kostele ↔ účet, v každém kostele jiná) a `Roles` (Admin, Vedouci, Clen).
+  Role, služby i přístup jsou per kostel; claimy `person_id`, `org_id`, `church_role` se počítají při každém
+  požadavku z aktuálního kostela účtu.
+- Vstup do kostela: **pozvánkový odkaz** `/join/{kód}` → **JoinRequest** (správce schválí a případně spáruje
+  s existující osobou z rozpisu), nebo **pozvání na e-mail** (osoba s e-mailem → vstup rovnou po potvrzení e-mailu).
+- **Správce platformy** (e-mail z konfigurace) vidí jen názvy kostelů a počty, může kostel zablokovat / smazat.
+
+**Rozpis služeb**
+
+| Tabulka | Hlavní sloupce | Poznámka |
+|---|---|---|
+| **ScheduleColumn** | Name, Hint?, Color, Kind (People/Text), ServiceTypeId?, AllowSelfSignup, SortOrder, IsActive | sloupce jako ve sheetu |
+| **ScheduleDay** | Date, Title?, Note?, IsExtra | neděle se zobrazují samy, řádek vzniká až s daty; mimořádné dny `IsExtra` |
+| **ScheduleEntry** | DayId, ColumnId, Text? | jedna buňka; unikátní (DayId, ColumnId) |
+| **ScheduleEntryPerson** | EntryId, PersonId, Declined | kdo slouží; „nemůžu“ = Declined |
+| **Unavailability** | PersonId, Date, Note? | „kdy nebudu“ – editor buňky na to upozorní |
+| Person.CalendarToken | | soukromý odkaz `/cal/{token}.ics` pro kalendář v telefonu |
+
+Oprávnění: `schedule.read` (všichni), `schedule.edit` (Vedoucí, Admin), `schedule.setup` (sloupce, import – Admin).
+Na volné místo se člen zapíše sám, jen pokud má službu sloupce a sloupec má `AllowSelfSignup`.
+
+**Import ze sheetu** – vložená tabulka (TSV z Ctrl+C) nebo CSV: první sloupec datum (různé formáty),
+hlavičky se mapují na sloupce i se zkratkami („Příběh St“ → „Příběh – starší“), jména na osoby
+(„Pavel M.“, „Pavel“ jen když je jednoznačný), nepoznaná jména zůstanou textem. Náhled → import, nic nepřepíše.
+
+**Jazyky** – frontend react-i18next (cs/en), backend `RequestLocalization` podle `Accept-Language`,
+e-maily v jazyce příjemce.
+
+**GDPR** – při prvním vstupu do kostela krátké poučení (co se vede, kdo to vidí, práva); potvrzení se ukládá.
+
 
 ## 1. Struktura projektu
 

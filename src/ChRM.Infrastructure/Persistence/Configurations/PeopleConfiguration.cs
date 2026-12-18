@@ -12,7 +12,29 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
     public void Configure(EntityTypeBuilder<Organization> builder)
     {
         builder.Property(o => o.Id).ValueGeneratedNever();
-        builder.Property(o => o.Name).HasMaxLength(Organization.NameMaxLength);
+        builder.Property(o => o.Name).HasMaxLength(Organization.NameMaxLength).UseCollation(ChrmCollations.Czech);
+        builder.Property(o => o.City).HasMaxLength(Organization.CityMaxLength);
+        builder.Property(o => o.InviteCode).HasMaxLength(Organization.InviteCodeLength);
+        builder.HasIndex(o => o.InviteCode).IsUnique();
+        builder.HasIndex(o => o.CreatedByUserId);
+        builder.Ignore(o => o.IsBlocked);
+    }
+}
+
+internal sealed class JoinRequestConfiguration : IEntityTypeConfiguration<JoinRequest>
+{
+    public void Configure(EntityTypeBuilder<JoinRequest> builder)
+    {
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.FirstName).HasMaxLength(Person.NameMaxLength);
+        builder.Property(r => r.LastName).HasMaxLength(Person.NameMaxLength);
+        builder.Property(r => r.Email).HasMaxLength(Person.EmailMaxLength);
+        builder.Property(r => r.Message).HasMaxLength(JoinRequest.MessageMaxLength);
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // Jeden účet může mít v kostele nejvýš jednu nevyřízenou žádost.
+        builder.HasIndex(r => new { r.OrganizationId, r.UserId }).IsUnique().HasFilter("\"Status\" = 'Pending'");
     }
 }
 
@@ -21,20 +43,36 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
     public void Configure(EntityTypeBuilder<Person> builder)
     {
         builder.Property(p => p.Id).ValueGeneratedNever();
-        builder.Property(p => p.FirstName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.CzechCaseAccentInsensitive);
-        builder.Property(p => p.LastName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.CzechCaseAccentInsensitive);
+        builder.Property(p => p.FirstName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.Czech);
+        builder.Property(p => p.LastName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.Czech);
         builder.Property(p => p.Email).HasMaxLength(Person.EmailMaxLength);
         builder.Property(p => p.NormalizedEmail).HasMaxLength(Person.EmailMaxLength);
+        builder.Property(p => p.Phone).HasMaxLength(Person.PhoneMaxLength);
         builder.Property(p => p.MembershipStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.CalendarToken).HasMaxLength(Person.CalendarTokenLength);
 
-        // Ukázka: optimistická souběžnost – SQL Server rowversion se mění při každém UPDATE.
-        builder.Property(p => p.RowVersion).IsRowVersion();
+        // Role v kostele jako pole textů (PostgreSQL text[]) – žádná další tabulka.
+        builder.PrimitiveCollection(p => p.Roles);
 
-        // E-mail je unikátní v rámci společenství (ne globálně) – filtrovaný index ignoruje lidi bez e-mailu.
+        // Ukázka: optimistická souběžnost v PostgreSQL – systémový sloupec xmin se mění při každém UPDATE.
+        builder.Property(p => p.Version).IsRowVersion();
+
+        // E-mail je unikátní v rámci kostela (ne globálně) – filtrovaný index ignoruje lidi bez e-mailu.
         builder.HasIndex(p => new { p.OrganizationId, p.NormalizedEmail })
             .IsUnique()
-            .HasFilter("[NormalizedEmail] IS NOT NULL");
+            .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+
+        // Jeden účet = nejvýš jedna osoba v kostele.
+        builder.HasIndex(p => new { p.OrganizationId, p.UserId })
+            .IsUnique()
+            .HasFilter("\"UserId\" IS NOT NULL");
+        builder.HasIndex(p => p.UserId);
+        builder.HasIndex(p => p.NormalizedEmail);
+        builder.HasIndex(p => p.CalendarToken).IsUnique().HasFilter("\"CalendarToken\" IS NOT NULL");
         builder.HasIndex(p => new { p.OrganizationId, p.LastName, p.FirstName });
+
+        // Smazání účtu (GDPR) jen odpojí osobu – data kostela zůstanou.
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(p => p.Services).WithOne().HasForeignKey(s => s.PersonId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Services).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -72,9 +110,12 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> builder)
     {
-        builder.HasIndex(u => u.PersonId).IsUnique();
-        builder.HasIndex(u => u.OrganizationId);
-        builder.HasOne<Person>().WithOne().HasForeignKey<AppUser>(u => u.PersonId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Organization>().WithMany().HasForeignKey(u => u.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(u => u.FirstName).HasMaxLength(Person.NameMaxLength);
+        builder.Property(u => u.LastName).HasMaxLength(Person.NameMaxLength);
+        builder.Property(u => u.Language).HasMaxLength(5);
+        builder.Property(u => u.AiKeyProtected).HasMaxLength(2000);
+        builder.Property(u => u.AiKeyProvider).HasMaxLength(20);
+        builder.Property(u => u.AiKeyHint).HasMaxLength(20);
+        builder.HasOne<Organization>().WithMany().HasForeignKey(u => u.CurrentOrganizationId).OnDelete(DeleteBehavior.SetNull);
     }
 }

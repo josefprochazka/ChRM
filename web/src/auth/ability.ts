@@ -1,11 +1,11 @@
 import { AbilityBuilder, createMongoAbility, type ForcedSubject, type MongoAbility } from '@casl/ability'
-import type { Me } from '../api/types'
+import type { ChurchMe } from '../api/types'
 
 // Ukázka: řízení viditelnosti UI přes CASL. Pravidla se NEpočítají na klientu – jen se překládají
-// z oprávnění, která vrátil server (/api/me). Server kontroluje vše znovu, UI jen skrývá.
+// z oprávnění, která vrátil server (/api/account → otevřený kostel). Server kontroluje vše znovu, UI jen skrývá.
 
-type Action = 'read' | 'readDetails' | 'manage' | 'import' | 'lead' | 'view'
-type SubjectName = 'Person' | 'Group' | 'Note' | 'Care' | 'ServiceType' | 'Access' | 'Audit' | 'Section' | 'all'
+type Action = 'read' | 'readDetails' | 'manage' | 'import' | 'lead' | 'view' | 'edit' | 'setup'
+type SubjectName = 'Person' | 'Group' | 'Note' | 'Care' | 'ServiceType' | 'Access' | 'Audit' | 'Section' | 'Schedule' | 'Church' | 'all'
 
 // Konkrétní objekty pro podmínky: skupinka podle id, sekce podle klíče.
 type Subject =
@@ -15,7 +15,7 @@ type Subject =
 
 export type AppAbility = MongoAbility<[Action, Subject]>
 
-export function defineAbilityFor(me: Me | null): AppAbility {
+export function defineAbilityFor(me: ChurchMe | null): AppAbility {
   const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility)
   if (!me) return build()
 
@@ -40,6 +40,10 @@ export function defineAbilityFor(me: Me | null): AppAbility {
   if (has('servicetypes.manage')) can('manage', 'ServiceType')
   if (has('access.manage')) can('manage', 'Access')
   if (has('audit.read')) can('read', 'Audit')
+  if (has('schedule.read')) can('read', 'Schedule')
+  if (has('schedule.edit')) can('edit', 'Schedule')
+  if (has('schedule.setup')) can('setup', 'Schedule')
+  if (has('church.manage')) can('manage', 'Church')
 
   // Sekce podle služby (např. hudební sekce jen pro hudebníky).
   can('view', 'Section', { key: { $in: me.sections } })

@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using ChRM.Application.Authorization;
 using ChRM.Application.Profile;
+using ChRM.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -39,7 +39,12 @@ internal sealed class ChrmPolicyProvider(IOptions<AuthorizationOptions> options)
     }
 
     private static AuthorizationPolicy Build(IAuthorizationRequirement requirement) =>
-        new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(requirement).Build();
+        new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireClaim(ChrmClaimTypes.PersonId)
+            .RequireClaim(ChrmClaimTypes.OrganizationId)
+            .AddRequirements(requirement)
+            .Build();
 }
 
 // Ukázka: authorization policy – handler rozhoduje podle rolí v cookie (role se načítají čerstvě při každém požadavku).
@@ -47,7 +52,7 @@ internal sealed class PermissionHandler : AuthorizationHandler<PermissionRequire
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
-        var roles = context.User.FindAll(ClaimTypes.Role).Select(c => c.Value);
+        var roles = context.User.FindAll(ChrmClaimTypes.ChurchRole).Select(c => c.Value);
         if (RolePermissions.HasPermission(roles, requirement.Permission))
         {
             context.Succeed(requirement);

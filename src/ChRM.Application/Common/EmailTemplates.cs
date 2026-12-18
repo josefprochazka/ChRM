@@ -3,40 +3,111 @@ using ChRM.Application.Abstractions;
 
 namespace ChRM.Application.Common;
 
-/// <summary>Texty e-mailů. Odkazy obsahují jednorázový token, proto se e-maily nikdy nelogují.</summary>
+/// <summary>
+/// Texty e-mailů v jazyce příjemce (čeština / angličtina). Odkazy obsahují jednorázový token,
+/// proto se e-maily nikdy nelogují.
+/// </summary>
 public static class EmailTemplates
 {
-    public static EmailMessage Invitation(string to, string firstName, string link) =>
+    public static EmailMessage ConfirmEmail(string to, string firstName, string link, bool english) =>
         Build(
             to,
-            "Pozvánka do ChRM",
+            english ? "Confirm your e-mail for ChRM" : "Potvrď e-mail pro ChRM",
             firstName,
-            "byl(a) jste pozván(a) do interního systému našeho společenství. Přihlásit se můžete účtem Google, nebo si nastavte heslo:",
-            "Nastavit heslo",
+            english,
+            english
+                ? "welcome to ChRM! Please confirm that this e-mail belongs to you:"
+                : "vítej v ChRM! Potvrď prosím, že tento e-mail patří tobě:",
+            english ? "Confirm e-mail" : "Potvrdit e-mail",
             link,
-            "Odkaz platí 3 dny.");
+            english ? "The link is valid for 2 days." : "Odkaz platí 2 dny.");
 
-    public static EmailMessage PasswordReset(string to, string firstName, string link) =>
+    public static EmailMessage ChurchInvitation(string to, string firstName, string churchName, string link, bool english) =>
         Build(
             to,
-            "Obnovení hesla do ChRM",
+            english ? $"Invitation to {churchName} in ChRM" : $"Pozvánka do {churchName} v ChRM",
             firstName,
-            "někdo (nejspíš vy) požádal o obnovení hesla. Nové heslo nastavíte zde:",
-            "Nastavit nové heslo",
+            english,
+            english
+                ? $"you have been invited to {churchName}. Here you will find the duty rota, your duties and more. Sign in or create an account with this e-mail address:"
+                : $"někdo tě pozval do {churchName}. Najdeš tu rozpis služeb, svoje služby a další. Přihlas se nebo si založ účet s touto e-mailovou adresou:",
+            english ? "Open ChRM" : "Otevřít ChRM",
             link,
-            "Odkaz platí 2 hodiny. Pokud jste o obnovení nežádal(a), e-mail ignorujte.");
+            english
+                ? "If you already have an account, just sign in – the church will appear automatically."
+                : "Pokud už účet máš, stačí se přihlásit – kostel se ti objeví sám.");
 
-    private static EmailMessage Build(string to, string subject, string firstName, string intro, string action, string link, string footer)
+    public static EmailMessage JoinApproved(string to, string firstName, string churchName, string link, bool english) =>
+        Build(
+            to,
+            english ? $"Welcome to {churchName}" : $"Vítej v {churchName}",
+            firstName,
+            english,
+            english
+                ? $"your request to join {churchName} has been approved."
+                : $"tvoje žádost o vstup do {churchName} byla schválena.",
+            english ? "Open ChRM" : "Otevřít ChRM",
+            link,
+            null);
+
+    public static EmailMessage JoinRequested(string to, string churchName, string requesterName, string link, bool english) =>
+        Build(
+            to,
+            english ? $"New request to join {churchName}" : $"Nová žádost o vstup do {churchName}",
+            null,
+            english,
+            english
+                ? $"{requesterName} asks to join {churchName}. Approve or reject the request in ChRM:"
+                : $"{requesterName} žádá o vstup do {churchName}. Žádost schválíš nebo zamítneš v ChRM:",
+            english ? "Show requests" : "Zobrazit žádosti",
+            link,
+            null);
+
+    public static EmailMessage PasswordReset(string to, string firstName, string link, bool english) =>
+        Build(
+            to,
+            english ? "Reset your ChRM password" : "Obnovení hesla do ChRM",
+            firstName,
+            english,
+            english
+                ? "someone (probably you) asked to reset the password. Set a new one here:"
+                : "někdo (nejspíš ty) požádal o obnovení hesla. Nové heslo nastavíš tady:",
+            english ? "Set a new password" : "Nastavit nové heslo",
+            link,
+            english
+                ? "The link is valid for 2 hours. If you did not ask for a reset, ignore this e-mail."
+                : "Odkaz platí 2 hodiny. Pokud jsi o obnovení nežádal(a), e-mail ignoruj.");
+
+    public static EmailMessage AlreadyRegistered(string to, string firstName, string link, bool english) =>
+        Build(
+            to,
+            english ? "You already have a ChRM account" : "Účet v ChRM už máš",
+            firstName,
+            english,
+            english
+                ? "someone tried to create a new account with this e-mail, but you already have one. Just sign in (or reset your password):"
+                : "někdo se pokusil založit nový účet s tímto e-mailem, ale ty už účet máš. Stačí se přihlásit (případně obnovit heslo):",
+            english ? "Sign in" : "Přihlásit se",
+            link,
+            english ? "If it was not you, you can ignore this e-mail." : "Pokud jsi to nebyl(a) ty, e-mail ignoruj.");
+
+    private static EmailMessage Build(
+        string to, string subject, string? firstName, bool english, string intro, string action, string link, string? footer)
     {
-        var name = WebUtility.HtmlEncode(firstName);
+        var greeting = firstName is null
+            ? english ? "Hi," : "Ahoj,"
+            : english ? $"Hi {firstName}," : $"Ahoj {firstName},";
         var safeLink = WebUtility.HtmlEncode(link);
         var html = $"""
-            <p>Dobrý den, {name},</p>
-            <p>{intro}</p>
-            <p><a href="{safeLink}">{action}</a></p>
-            <p style="color:#666">{footer}</p>
+            <div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;color:#1e293b">
+              <p style="font-size:16px">{WebUtility.HtmlEncode(greeting)}</p>
+              <p style="font-size:16px;line-height:1.5">{WebUtility.HtmlEncode(intro)}</p>
+              <p style="margin:28px 0"><a href="{safeLink}" style="background:#4f46e5;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600">{WebUtility.HtmlEncode(action)}</a></p>
+              {(footer is null ? string.Empty : $"<p style=\"color:#64748b;font-size:14px\">{WebUtility.HtmlEncode(footer)}</p>")}
+              <p style="color:#94a3b8;font-size:12px;margin-top:32px">ChRM</p>
+            </div>
             """;
-        var text = $"Dobrý den, {firstName},\n\n{intro}\n{link}\n\n{footer}";
+        var text = $"{greeting}\n\n{intro}\n{link}\n\n{footer}".TrimEnd();
         return new EmailMessage(to, subject, html, text);
     }
 }

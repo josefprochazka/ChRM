@@ -24,12 +24,8 @@ public sealed class AdminController(IAccessService access) : ControllerBase
     public Task<PermissionOverviewDto> PermissionOverview(CancellationToken cancellationToken) => access.GetOverviewAsync(cancellationToken);
 
     [HttpPost("users/{personId:guid}/access")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> GrantAccess(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken)
-    {
-        await access.GrantAccessAsync(personId, request, cancellationToken);
-        return NoContent();
-    }
+    public Task<GrantAccessResultDto> GrantAccess(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken) =>
+        access.GrantAccessAsync(personId, request, cancellationToken);
 
     /// <summary>Odebrání přístupu – další požadavek člověka už neprojde.</summary>
     [HttpDelete("users/{personId:guid}/access")]

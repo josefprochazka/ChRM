@@ -33,7 +33,6 @@ public interface IPeopleService
 internal sealed class PeopleService(
     IPersonRepository people,
     IServiceTypeRepository serviceTypes,
-    IAccountService accounts,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
@@ -51,7 +50,7 @@ internal sealed class PeopleService(
         var canSeeDetails = currentUser.HasPermission(Permissions.PeopleDetails);
         if (filter.UsesDetailFilters && !canSeeDetails)
         {
-            throw new ForbiddenAccessException("Pokročilé filtry jsou jen pro vedoucí a adminy.");
+            throw new ForbiddenAccessException(L.T("Pokročilé filtry jsou jen pro vedoucí a adminy.", "Advanced filters are for leaders and admins only."));
         }
 
         if (filter.IncludeArchived && !currentUser.HasPermission(Permissions.PeopleManage))
@@ -66,7 +65,7 @@ internal sealed class PeopleService(
     public async Task<PersonDetailDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.PeopleDetails);
-        return await people.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException("Člověk", id);
+        return await people.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), id);
     }
 
     public async Task<PersonDetailDto> CreateAsync(CreatePersonRequest request, CancellationToken cancellationToken)
@@ -76,7 +75,7 @@ internal sealed class PeopleService(
         await EnsureEmailIsFreeAsync(request.Email, exceptPersonId: null, cancellationToken);
 
         var person = Person.Create(
-            request.FirstName, request.LastName, request.Email, request.MembershipStatus, request.FirstVisitOn, clock.Now);
+            request.FirstName, request.LastName, request.Email, request.MembershipStatus, request.FirstVisitOn, clock.Now, request.Phone);
         people.Add(person);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -91,9 +90,9 @@ internal sealed class PeopleService(
         var person = await LoadAsync(id, cancellationToken);
         await EnsureEmailIsFreeAsync(request.Email, exceptPersonId: id, cancellationToken);
 
-        // Ukázka: optimistická souběžnost – EF porovná RowVersion, při souběžné změně vyhodí výjimku (→ 409).
+        // Ukázka: optimistická souběžnost – EF porovná verzi (PostgreSQL xmin), při souběžné změně vyhodí výjimku (→ 409).
         people.SetOriginalVersion(person, DecodeVersion(request.Version));
-        person.Update(request.FirstName, request.LastName, request.Email, request.MembershipStatus, request.FirstVisitOn, clock.Now);
+        person.Update(request.FirstName, request.LastName, request.Email, request.Phone, request.MembershipStatus, request.FirstVisitOn, clock.Now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await GetAsync(id, cancellationToken);
@@ -108,17 +107,12 @@ internal sealed class PeopleService(
             return;
         }
 
-        await LastAdminGuard.EnsureNotLastAdminAsync(accounts, id, cancellationToken);
+        await LastAdminGuard.EnsureNotLastAdminAsync(people, person, cancellationToken);
 
-        await unitOfWork.ExecuteInTransactionAsync(async ct =>
-        {
-            person.Archive(clock.Now);
-            auditLog.Add(AuditLogEntry.Create(AuditAction.PersonArchived, currentUser.PersonId, id, null, clock.Now));
-            await unitOfWork.SaveChangesAsync(ct);
-
-            // Odebrání člověka okamžitě zruší jeho přihlášení.
-            await accounts.InvalidateSessionsAsync(id, ct);
-        }, cancellationToken);
+        // Odebrání člověka zruší i jeho přístup – další požadavek už do kostela neprojde.
+        person.Archive(clock.Now);
+        auditLog.Add(AuditLogEntry.Create(AuditAction.PersonArchived, currentUser.PersonId, id, null, clock.Now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task RestoreAsync(Guid id, CancellationToken cancellationToken)
@@ -142,7 +136,7 @@ internal sealed class PeopleService(
 
         var person = await LoadAsync(personId, cancellationToken);
         var serviceType = await serviceTypes.GetAsync(request.ServiceTypeId, cancellationToken)
-            ?? throw new NotFoundException("Služba", request.ServiceTypeId);
+            ?? throw new NotFoundException(L.T("Služba", "Service"), request.ServiceTypeId);
 
         person.AssignService(serviceType, request.AssignedOn ?? clock.Today, currentUser.PersonId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceAssigned, currentUser.PersonId, personId, serviceType.Code, clock.Now));
@@ -156,7 +150,7 @@ internal sealed class PeopleService(
         currentUser.EnsurePermission(Permissions.PeopleManage);
         var person = await LoadAsync(personId, cancellationToken);
         var serviceType = await serviceTypes.GetAsync(serviceTypeId, cancellationToken)
-            ?? throw new NotFoundException("Služba", serviceTypeId);
+            ?? throw new NotFoundException(L.T("Služba", "Service"), serviceTypeId);
 
         person.RemoveService(serviceTypeId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceRemoved, currentUser.PersonId, personId, serviceType.Code, clock.Now));
@@ -170,26 +164,19 @@ internal sealed class PeopleService(
         people.ListByServiceCodeAsync(serviceCode, cancellationToken);
 
     private async Task<Person> LoadAsync(Guid id, CancellationToken cancellationToken) =>
-        await people.GetAsync(id, cancellationToken) ?? throw new NotFoundException("Člověk", id);
+        await people.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), id);
 
     private async Task EnsureEmailIsFreeAsync(string? email, Guid? exceptPersonId, CancellationToken cancellationToken)
     {
         var normalized = Person.NormalizeEmail(email);
         if (normalized is not null && await people.EmailExistsAsync(normalized, exceptPersonId, cancellationToken))
         {
-            throw new ConflictException("Člověk s tímto e-mailem už v seznamu je.");
+            throw new ConflictException(L.T("Člověk s tímto e-mailem už v seznamu je.", "A person with this e-mail is already in the list."));
         }
     }
 
-    private static byte[] DecodeVersion(string version)
-    {
-        try
-        {
-            return Convert.FromBase64String(version);
-        }
-        catch (FormatException)
-        {
-            throw new DomainException("Neplatná verze záznamu.");
-        }
-    }
+    private static uint DecodeVersion(string version) =>
+        uint.TryParse(version, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value
+            : throw new DomainException(L.T("Neplatná verze záznamu.", "Invalid record version."));
 }

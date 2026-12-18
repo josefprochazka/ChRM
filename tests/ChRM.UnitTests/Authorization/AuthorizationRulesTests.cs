@@ -7,11 +7,11 @@ namespace ChRM.UnitTests.Authorization;
 public sealed class RolePermissionsTests
 {
     [Fact]
-    public void Member_gets_only_the_people_directory()
+    public void Member_gets_only_the_directory_and_the_rota()
     {
         var permissions = RolePermissions.ForRole(Roles.Member);
 
-        Assert.Equal([Permissions.PeopleDirectory], permissions);
+        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead], permissions.Order());
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class RolePermissionsTests
     [Fact]
     public void Admin_has_every_permission()
     {
-        Assert.Equal(Permissions.Descriptions.Keys.Order(), RolePermissions.ForRole(Roles.Admin).Order());
+        Assert.Equal(Permissions.All.Order(), RolePermissions.ForRole(Roles.Admin).Order());
     }
 
     [Theory]

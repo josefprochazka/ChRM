@@ -1,0 +1,206 @@
+using ChRM.Application.Abstractions;
+using ChRM.Application.Churches;
+using ChRM.Application.Schedule;
+using ChRM.Domain.Organizations;
+using ChRM.Infrastructure.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace ChRM.Infrastructure.Persistence.Repositories;
+
+internal sealed class OrganizationRepository(ChrmDbContext db, ITenantContext tenant) : IOrganizationRepository
+{
+    public async Task<Organization> GetCurrentAsync(CancellationToken cancellationToken)
+    {
+        var id = tenant.OrganizationId ?? throw new InvalidOperationException("No current church.");
+        return await db.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
+    }
+}
+
+internal sealed class JoinRequestRepository(ChrmDbContext db) : IJoinRequestRepository
+{
+    public Task<JoinRequest?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.JoinRequests.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken) =>
+        db.JoinRequests.CountAsync(r => r.Status == JoinRequestStatus.Pending, cancellationToken);
+
+    public async Task<IReadOnlyList<JoinRequestDto>> ListPendingAsync(CancellationToken cancellationToken)
+    {
+        var requests = await db.JoinRequests.AsNoTracking()
+            .Where(r => r.Status == JoinRequestStatus.Pending)
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+        if (requests.Count == 0)
+        {
+            return [];
+        }
+
+        // Návrh propojení: lidé bez účtu (třeba z rozpisu) se stejným e-mailem nebo jménem.
+        var candidates = await db.People.AsNoTracking()
+            .Where(p => p.UserId == null && p.ArchivedAt == null)
+            .Select(p => new { p.Id, p.FirstName, p.LastName, p.NormalizedEmail })
+            .ToListAsync(cancellationToken);
+
+        return [.. requests.Select(r =>
+        {
+            var email = Domain.People.Person.NormalizeEmail(r.Email);
+            var byEmail = candidates.FirstOrDefault(c => c.NormalizedEmail == email);
+            var byName = byEmail ?? SingleOrNull(candidates.Where(c =>
+                string.Equals(c.FirstName, r.FirstName, StringComparison.OrdinalIgnoreCase)
+                && (c.LastName.Length == 0 || r.LastName.Length == 0
+                    || string.Equals(c.LastName, r.LastName, StringComparison.OrdinalIgnoreCase)
+                    || c.LastName.StartsWith(r.LastName[..1], StringComparison.OrdinalIgnoreCase))));
+            var match = byName is null ? null : new JoinRequestMatchDto(byName.Id, byName.FirstName, byName.LastName, byEmail is not null);
+            return new JoinRequestDto(r.Id, r.FirstName, r.LastName, r.Email, r.Message, r.CreatedAt, match);
+        })];
+    }
+
+    private static T? SingleOrNull<T>(IEnumerable<T> items)
+        where T : class
+    {
+        var list = items.Take(2).ToList();
+        return list.Count == 1 ? list[0] : null;
+    }
+}
+
+internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
+{
+    public async Task<IReadOnlyList<ScheduleColumnDto>> ListColumnsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        await db.ScheduleColumns.AsNoTracking()
+            .Where(c => includeInactive || c.IsActive)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
+            .Select(c => new ScheduleColumnDto(
+                c.Id,
+                c.Name,
+                c.Hint,
+                c.Color,
+                c.Kind,
+                c.SortOrder,
+                c.ServiceTypeId,
+                db.ServiceTypes.Where(s => s.Id == c.ServiceTypeId).Select(s => s.Name).FirstOrDefault(),
+                c.AllowSelfSignup,
+                c.IsActive,
+                db.ScheduleEntries.Count(e => e.ColumnId == c.Id)))
+            .ToListAsync(cancellationToken);
+
+    public Task<Domain.Schedule.ScheduleColumn?> GetColumnAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ScheduleColumns.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Domain.Schedule.ScheduleColumn>> GetColumnsAsync(CancellationToken cancellationToken) =>
+        await db.ScheduleColumns.OrderBy(c => c.SortOrder).ToListAsync(cancellationToken);
+
+    public void AddColumn(Domain.Schedule.ScheduleColumn column) => db.ScheduleColumns.Add(column);
+
+    public async Task RemoveColumnAsync(Domain.Schedule.ScheduleColumn column, CancellationToken cancellationToken)
+    {
+        // Buňky a lidé v nich se smažou kaskádou v databázi; načtené (sledované) buňky odstraníme i z kontextu.
+        var entries = await db.ScheduleEntries.Where(e => e.ColumnId == column.Id).ToListAsync(cancellationToken);
+        db.ScheduleEntries.RemoveRange(entries);
+        db.ScheduleColumns.Remove(column);
+    }
+
+    public Task<Domain.Schedule.ScheduleDay?> GetDayAsync(DateOnly date, CancellationToken cancellationToken) =>
+        db.ScheduleDays
+            .Include(d => d.Entries).ThenInclude(e => e.People)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(d => d.Date == date, cancellationToken);
+
+    public async Task<IReadOnlyList<Domain.Schedule.ScheduleDay>> GetDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await db.ScheduleDays
+            .Include(d => d.Entries).ThenInclude(e => e.People)
+            .AsSplitQuery()
+            .Where(d => d.Date >= from && d.Date <= to)
+            .ToListAsync(cancellationToken);
+
+    public void AddDay(Domain.Schedule.ScheduleDay day) => db.ScheduleDays.Add(day);
+
+    public void RemoveDay(Domain.Schedule.ScheduleDay day) => db.ScheduleDays.Remove(day);
+
+    public async Task<IReadOnlyList<ScheduleDayDto>> ListDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var days = await db.ScheduleDays.AsNoTracking()
+            .Where(d => d.Date >= from && d.Date <= to)
+            .OrderBy(d => d.Date)
+            .Select(d => new
+            {
+                d.Date,
+                d.Title,
+                d.Note,
+                d.IsExtra,
+                Cells = d.Entries.Select(e => new
+                {
+                    e.ColumnId,
+                    e.Text,
+                    People = e.People
+                        .OrderBy(p => p.SortOrder)
+                        .Select(p => new SchedulePersonDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.DeclinedAt != null))
+                        .ToList(),
+                }).ToList(),
+            })
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        return [.. days.Select(d => new ScheduleDayDto(
+            d.Date,
+            d.Title,
+            d.Note,
+            d.IsExtra,
+            [.. d.Cells.Select(c => new ScheduleCellDto(c.ColumnId, c.Text, c.People))]))];
+    }
+
+    public async Task<IReadOnlyList<MyDutyDto>> ListDutiesAsync(Guid personId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from entryPerson in db.ScheduleEntryPeople.AsNoTracking()
+                join entry in db.ScheduleEntries on entryPerson.EntryId equals entry.Id
+                join day in db.ScheduleDays on entry.DayId equals day.Id
+                join column in db.ScheduleColumns on entry.ColumnId equals column.Id
+                where entryPerson.PersonId == personId && day.Date >= @from && day.Date <= to && column.IsActive
+                orderby day.Date, column.SortOrder
+                select new
+                {
+                    day.Date,
+                    day.Title,
+                    column.Id,
+                    column.Name,
+                    column.Color,
+                    column.AllowSelfSignup,
+                    entry.Text,
+                    Declined = entryPerson.DeclinedAt != null,
+                    With = entry.People
+                        .Where(p => p.PersonId != personId)
+                        .OrderBy(p => p.SortOrder)
+                        .Select(p => new Application.People.PersonRefDto(p.PersonId, p.Person.FirstName, p.Person.LastName))
+                        .ToList(),
+                })
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(r => new MyDutyDto(r.Date, r.Title, r.Id, r.Name, r.Color, r.Text, r.Declined, r.AllowSelfSignup, r.With))];
+    }
+
+    public async Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken) =>
+        await db.People.AsNoTracking()
+            .Where(p => p.ArchivedAt == null)
+            .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
+            .Select(p => new ScheduleCandidateDto(
+                p.Id,
+                p.FirstName,
+                p.LastName,
+                p.Services.Where(s => s.ServiceType.IsActive).Select(s => s.ServiceTypeId).ToList(),
+                p.HasAccess))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<UnavailabilityDto>> ListUnavailabilityAsync(DateOnly from, DateOnly to, Guid? personId, CancellationToken cancellationToken) =>
+        await db.Unavailability.AsNoTracking()
+            .Where(u => u.Date >= from && u.Date <= to && (personId == null || u.PersonId == personId))
+            .OrderBy(u => u.Date)
+            .Select(u => new UnavailabilityDto(u.PersonId, u.Date, u.Note))
+            .ToListAsync(cancellationToken);
+
+    public Task<Domain.Schedule.Unavailability?> GetUnavailabilityAsync(Guid personId, DateOnly date, CancellationToken cancellationToken) =>
+        db.Unavailability.FirstOrDefaultAsync(u => u.PersonId == personId && u.Date == date, cancellationToken);
+
+    public void AddUnavailability(Domain.Schedule.Unavailability unavailability) => db.Unavailability.Add(unavailability);
+
+    public void RemoveUnavailability(Domain.Schedule.Unavailability unavailability) => db.Unavailability.Remove(unavailability);
+}

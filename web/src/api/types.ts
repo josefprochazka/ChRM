@@ -12,7 +12,10 @@ export interface PagedResult<T> {
   totalPages: number
 }
 
-export interface Me {
+/** Já v otevřeném kostele. */
+export interface ChurchMe {
+  churchId: string
+  churchName: string
   personId: string
   firstName: string
   lastName: string
@@ -23,6 +26,31 @@ export interface Me {
   sections: string[]
   ledGroupIds: string[]
   memberGroupIds: string[]
+  privacyNoticePending: boolean
+  pendingJoinRequests: number
+}
+
+export interface MyChurch {
+  id: string
+  name: string
+  city: string | null
+  roles: Role[]
+  isCurrent: boolean
+}
+
+/** Já jako účet + moje kostely + otevřený kostel. */
+export interface Me {
+  userId: string
+  email: string
+  firstName: string
+  lastName: string
+  language: 'cs' | 'en'
+  isPlatformAdmin: boolean
+  hasPassword: boolean
+  hasGoogleLogin: boolean
+  aiKey: { provider: string; hint: string } | null
+  churches: MyChurch[]
+  church: ChurchMe | null
 }
 
 export interface PersonRef {
@@ -42,9 +70,11 @@ export interface PersonListItem {
   firstName: string
   lastName: string
   email: string | null
+  phone: string | null
   membershipStatus: MembershipStatus
   firstVisitOn: string | null
   hasAccess: boolean
+  hasAccount: boolean
   isArchived: boolean
   services: ServiceTag[]
 }
@@ -54,9 +84,12 @@ export interface PersonDetail {
   firstName: string
   lastName: string
   email: string | null
+  phone: string | null
   membershipStatus: MembershipStatus
   firstVisitOn: string | null
   hasAccess: boolean
+  hasAccount: boolean
+  roles: Role[]
   isArchived: boolean
   createdAt: string
   version: string
@@ -79,8 +112,9 @@ export interface PersonFilter {
 
 export interface PersonInput {
   firstName: string
-  lastName: string
+  lastName: string | null
   email: string | null
+  phone: string | null
   membershipStatus: MembershipStatus
   firstVisitOn: string | null
 }
@@ -158,6 +192,7 @@ export interface AdminUser {
   email: string | null
   membershipStatus: MembershipStatus
   hasAccess: boolean
+  hasAccount: boolean
   isArchived: boolean
   services: ServiceTag[]
   roles: Role[]
@@ -190,4 +225,154 @@ export interface ImportResult {
   unchanged: number
   skipped: number
   rows: { rowNumber: number; status: ImportRowStatus; name: string | null; message: string | null }[]
+}
+
+export interface GrantAccessResult {
+  accountLinked: boolean
+  invitationSent: boolean
+}
+
+// --- Kostel ---
+
+export interface InviteInfo {
+  churchName: string
+  city: string | null
+  isMember: boolean
+  hasPendingRequest: boolean
+}
+
+export interface JoinResult {
+  joined: boolean
+  pending: boolean
+}
+
+export interface JoinRequest {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  message: string | null
+  createdAt: string
+  suggestedPerson: { personId: string; firstName: string; lastName: string; byEmail: boolean } | null
+}
+
+export interface ChurchSettings {
+  id: string
+  name: string
+  city: string | null
+  inviteCode: string
+  pendingRequests: number
+  createdAt: string
+}
+
+// --- Rozpis ---
+
+export type ColumnKind = 'People' | 'Text'
+
+export interface ScheduleColumn {
+  id: string
+  name: string
+  hint: string | null
+  color: string
+  kind: ColumnKind
+  sortOrder: number
+  serviceTypeId: string | null
+  serviceTypeName: string | null
+  allowSelfSignup: boolean
+  isActive: boolean
+  entryCount: number
+}
+
+export interface SchedulePerson {
+  id: string
+  firstName: string
+  lastName: string
+  declined: boolean
+}
+
+export interface ScheduleCell {
+  columnId: string
+  text: string | null
+  people: SchedulePerson[]
+}
+
+export interface ScheduleDay {
+  date: string
+  title: string | null
+  note: string | null
+  isExtra: boolean
+  cells: ScheduleCell[]
+}
+
+export interface Unavailability {
+  personId: string
+  date: string
+  note: string | null
+}
+
+export interface Schedule {
+  from: string
+  to: string
+  columns: ScheduleColumn[]
+  days: ScheduleDay[]
+  unavailability: Unavailability[]
+  canEdit: boolean
+  canSetup: boolean
+}
+
+export interface ScheduleCandidate {
+  id: string
+  firstName: string
+  lastName: string
+  serviceTypeIds: string[]
+  hasAccess: boolean
+}
+
+export interface MyDuty {
+  date: string
+  dayTitle: string | null
+  columnId: string
+  columnName: string
+  color: string
+  text: string | null
+  declined: boolean
+  canWithdraw: boolean
+  with: PersonRef[]
+}
+
+export interface MySchedule {
+  duties: MyDuty[]
+  unavailableDates: string[]
+  upcomingSundays: string[]
+  openSlots: { date: string; columnId: string; columnName: string; color: string }[]
+}
+
+export interface ColumnInput {
+  name: string
+  hint: string | null
+  color: string
+  kind: ColumnKind
+  serviceTypeId: string | null
+  allowSelfSignup: boolean
+  isActive: boolean
+}
+
+export interface ScheduleImportResult {
+  committed: boolean
+  days: number
+  filledCells: number
+  skippedCells: number
+  matchedPeople: number
+  newPeople: string[]
+  unknownNames: string[]
+  columns: { header: string; columnName: string; isNew: boolean; kind: ColumnKind }[]
+  warnings: string[]
+}
+
+// --- Platforma ---
+
+export interface PlatformOverview {
+  users: number
+  churches: number
+  items: { id: string; name: string; city: string | null; createdAt: string; isBlocked: boolean; membersWithAccess: number; peopleCount: number }[]
 }

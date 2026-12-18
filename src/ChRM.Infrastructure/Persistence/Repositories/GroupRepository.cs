@@ -28,8 +28,11 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var term = filter.Search.Trim();
-            query = query.Where(g => g.Name.Contains(term) || g.Leader.FirstName.Contains(term) || g.Leader.LastName.Contains(term));
+            var pattern = SearchPatterns.Contains(filter.Search.Trim());
+            query = query.Where(g =>
+                EF.Functions.ILike(EF.Functions.Unaccent(g.Name), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
+                || EF.Functions.ILike(EF.Functions.Unaccent(g.Leader.FirstName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
+                || EF.Functions.ILike(EF.Functions.Unaccent(g.Leader.LastName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape));
         }
 
         return await query
@@ -57,7 +60,7 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
                 g.ArchivedAt != null,
                 g.Memberships
                     .Where(m => m.LeftOn == null)
-                    .OrderBy(m => m.Person.LastName).ThenBy(m => m.Person.FirstName)
+                    .OrderBy(m => m.Person.FirstName).ThenBy(m => m.Person.LastName)
                     .Select(m => new GroupMemberDto(m.PersonId, m.Person.FirstName, m.Person.LastName, m.Person.MembershipStatus, m.JoinedOn))
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
@@ -86,7 +89,7 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
     public async Task<IReadOnlyList<PersonRefDto>> GetActiveMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
         await db.GroupMemberships.AsNoTracking()
             .Where(m => m.GroupId == groupId && m.LeftOn == null)
-            .OrderBy(m => m.Person.LastName).ThenBy(m => m.Person.FirstName)
+            .OrderBy(m => m.Person.FirstName).ThenBy(m => m.Person.LastName)
             .Select(m => new PersonRefDto(m.PersonId, m.Person.FirstName, m.Person.LastName))
             .ToListAsync(cancellationToken);
 }

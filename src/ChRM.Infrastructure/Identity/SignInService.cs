@@ -1,13 +1,15 @@
 using System.Security.Claims;
 using System.Text;
 using ChRM.Application.Abstractions;
+using ChRM.Application.Churches;
 using ChRM.Application.Common;
-using ChRM.Infrastructure.Persistence;
+using ChRM.Application.Profile;
+using ChRM.Domain.Access;
+using ChRM.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,20 +20,31 @@ public enum SignInOutcome
     Success,
     Failed,
     LockedOut,
+    EmailNotConfirmed,
 }
+
+public sealed record RegisterCommand(string FirstName, string? LastName, string Email, string Password, string? Language);
 
 public interface ISignInService
 {
-    Task<SignInOutcome> PasswordSignInAsync(string email, string password);
+    /// <summary>
+    /// Založí účet a pošle e-mail s potvrzením. Odpověď je vždy stejná – nevyzradí, jestli e-mail už má účet
+    /// (tomu přijde e-mail „účet už máš“).
+    /// </summary>
+    Task<IdentityResult> RegisterAsync(RegisterCommand command, CancellationToken cancellationToken);
+
+    Task<SignInOutcome> ConfirmEmailAsync(Guid userId, string token, CancellationToken cancellationToken);
+
+    Task ResendConfirmationAsync(string email, CancellationToken cancellationToken);
+
+    Task<SignInOutcome> PasswordSignInAsync(string email, string password, CancellationToken cancellationToken);
 
     AuthenticationProperties CreateExternalChallenge(string provider, string redirectUrl);
 
-    /// <summary>Dokončí přihlášení přes Google (po návratu z OAuth).</summary>
-    Task<SignInOutcome> ExternalSignInAsync();
+    /// <summary>Dokončí přihlášení přes Google (po návratu z OAuth). Účet se založí sám, Google e-mail ověřil.</summary>
+    Task<SignInOutcome> ExternalSignInAsync(CancellationToken cancellationToken);
 
     Task SignOutAsync();
-
-    Task<IdentityResult> AcceptInvitationAsync(Guid userId, string token, string password);
 
     Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken);
 
@@ -39,19 +52,94 @@ public interface ISignInService
 }
 
 /// <summary>
-/// Přihlašovací scénáře. Odpovědi jsou záměrně obecné – nikdy neprozradí,
-/// jestli e-mail v systému existuje.
+/// Přihlašovací scénáře. Odpovědi jsou záměrně obecné – nikdy neprozradí, jestli e-mail v systému existuje.
 /// </summary>
 internal sealed partial class SignInService(
-    ChrmSignInManager signInManager,
+    SignInManager<AppUser> signInManager,
     UserManager<AppUser> userManager,
-    ChrmDbContext db,
+    IChurchDirectory churches,
     IHttpContextAccessor httpContextAccessor,
     IEmailSender emailSender,
     IOptions<AppOptions> appOptions,
+    IOptions<BootstrapOptions> bootstrapOptions,
+    TimeProvider timeProvider,
     ILogger<SignInService> logger) : ISignInService
 {
-    public async Task<SignInOutcome> PasswordSignInAsync(string email, string password)
+    public async Task<IdentityResult> RegisterAsync(RegisterCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var email = command.Email.Trim();
+        var language = Languages.Normalize(command.Language);
+
+        var existing = await userManager.FindByEmailAsync(email);
+        if (existing is not null)
+        {
+            await emailSender.SendAsync(
+                EmailTemplates.AlreadyRegistered(email, existing.FirstName, $"{BaseUrl}/login?email={Uri.EscapeDataString(email)}", existing.Language == "en"),
+                cancellationToken);
+            return IdentityResult.Success;
+        }
+
+        var user = new AppUser
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = email,
+            Email = email,
+            FirstName = command.FirstName.Trim(),
+            LastName = command.LastName?.Trim() ?? string.Empty,
+            Language = language,
+            LockoutEnabled = true,
+            CreatedAt = timeProvider.GetUtcNow(),
+        };
+
+        var result = await userManager.CreateAsync(user, command.Password);
+        if (!result.Succeeded)
+        {
+            // Duplicitu (souběžná registrace) navenek nehlásíme.
+            return result.Errors.All(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName))
+                ? IdentityResult.Success
+                : result;
+        }
+
+        await SendConfirmationAsync(user, cancellationToken);
+        return IdentityResult.Success;
+    }
+
+    public async Task<SignInOutcome> ConfirmEmailAsync(Guid userId, string token, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        var decoded = DecodeToken(token);
+        if (user is null || decoded is null)
+        {
+            return SignInOutcome.Failed;
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            var result = await userManager.ConfirmEmailAsync(user, decoded);
+            if (!result.Succeeded)
+            {
+                return SignInOutcome.Failed;
+            }
+        }
+
+        // Odkaz z e-mailu rovnou přihlásí – a otevře kostely, kam byl člověk pozvaný.
+        await EnsurePlatformAdminAsync(user);
+        await churches.LinkInvitationsAsync(user.Id, cancellationToken);
+        await signInManager.SignInAsync(user, isPersistent: true);
+        return SignInOutcome.Success;
+    }
+
+    public async Task ResendConfirmationAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is { EmailConfirmed: false })
+        {
+            await SendConfirmationAsync(user, cancellationToken);
+        }
+    }
+
+    public async Task<SignInOutcome> PasswordSignInAsync(string email, string password, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(email);
         if (user is null)
@@ -67,13 +155,30 @@ internal sealed partial class SignInService(
             return SignInOutcome.LockedOut;
         }
 
-        return result.Succeeded ? SignInOutcome.Success : SignInOutcome.Failed;
+        if (result.IsNotAllowed)
+        {
+            // Heslo sedí, jen chybí potvrzení e-mailu → pošleme odkaz znovu.
+            await SendConfirmationAsync(user, cancellationToken);
+            return SignInOutcome.EmailNotConfirmed;
+        }
+
+        if (!result.Succeeded)
+        {
+            return SignInOutcome.Failed;
+        }
+
+        if (await churches.LinkInvitationsAsync(user.Id, cancellationToken) > 0)
+        {
+            await signInManager.RefreshSignInAsync(user);
+        }
+
+        return SignInOutcome.Success;
     }
 
     public AuthenticationProperties CreateExternalChallenge(string provider, string redirectUrl) =>
         signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
 
-    public async Task<SignInOutcome> ExternalSignInAsync()
+    public async Task<SignInOutcome> ExternalSignInAsync(CancellationToken cancellationToken)
     {
         var info = await signInManager.GetExternalLoginInfoAsync();
         if (info is null)
@@ -95,35 +200,46 @@ internal sealed partial class SignInService(
 
             var user = await userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey)
                        ?? await userManager.FindByEmailAsync(email);
-            if (user is null || !string.Equals(user.NormalizedEmail, userManager.NormalizeEmail(email), StringComparison.Ordinal))
+            if (user is null)
             {
-                LogExternalDenied(logger, "not-on-allowlist");
-                return SignInOutcome.Failed;
+                user = new AppUser
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserName = email,
+                    Email = email,
+                    EmailConfirmed = true,
+                    FirstName = info.Principal.FindFirstValue(ClaimTypes.GivenName) ?? email.Split('@')[0],
+                    LastName = info.Principal.FindFirstValue(ClaimTypes.Surname) ?? string.Empty,
+                    Language = L.IsEnglish ? Languages.English : Languages.Czech,
+                    LockoutEnabled = true,
+                    CreatedAt = timeProvider.GetUtcNow(),
+                };
+                if (!(await userManager.CreateAsync(user)).Succeeded)
+                {
+                    return SignInOutcome.Failed;
+                }
             }
-
-            if (!user.EmailConfirmed)
+            else if (!user.EmailConfirmed)
             {
                 // Google e-mail ověřil → potvrzení e-mailu je splněno.
                 user.EmailConfirmed = true;
                 await userManager.UpdateAsync(user);
             }
 
-            if (!await signInManager.CanSignInAsync(user))
+            if (await userManager.IsLockedOutAsync(user))
             {
-                LogExternalDenied(logger, "not-on-allowlist");
-                return SignInOutcome.Failed;
+                return SignInOutcome.LockedOut;
             }
 
             var logins = await userManager.GetLoginsAsync(user);
-            if (!logins.Any(l => l.LoginProvider == info.LoginProvider && l.ProviderKey == info.ProviderKey))
+            if (!logins.Any(l => l.LoginProvider == info.LoginProvider && l.ProviderKey == info.ProviderKey)
+                && !(await userManager.AddLoginAsync(user, info)).Succeeded)
             {
-                var linked = await userManager.AddLoginAsync(user, info);
-                if (!linked.Succeeded)
-                {
-                    return SignInOutcome.Failed;
-                }
+                return SignInOutcome.Failed;
             }
 
+            await EnsurePlatformAdminAsync(user);
+            await churches.LinkInvitationsAsync(user.Id, cancellationToken);
             await signInManager.SignInAsync(user, isPersistent: true, info.LoginProvider);
             return SignInOutcome.Success;
         }
@@ -135,52 +251,17 @@ internal sealed partial class SignInService(
 
     public Task SignOutAsync() => signInManager.SignOutAsync();
 
-    public async Task<IdentityResult> AcceptInvitationAsync(Guid userId, string token, string password)
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !await signInManager.IsOnAllowlistAsync(user))
-        {
-            return InvalidToken();
-        }
-
-        var decoded = DecodeToken(token);
-        if (decoded is null
-            || !await userManager.VerifyUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose, decoded))
-        {
-            return InvalidToken();
-        }
-
-        var result = user.PasswordHash is null
-            ? await userManager.AddPasswordAsync(user, password)
-            : await userManager.ResetPasswordAsync(user, await userManager.GeneratePasswordResetTokenAsync(user), password);
-        if (!result.Succeeded)
-        {
-            return result;
-        }
-
-        // Odkaz přišel na e-mail → e-mail je ověřený. Změna security stampu zneplatní použitý odkaz.
-        user.EmailConfirmed = true;
-        await userManager.UpdateAsync(user);
-        await userManager.UpdateSecurityStampAsync(user);
-        return IdentityResult.Success;
-    }
-
     public async Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(email);
-        if (user is null || !await signInManager.IsOnAllowlistAsync(user))
+        if (user is null)
         {
             return; // Záměrně stejná odpověď jako při úspěchu.
         }
 
-        var firstName = await db.People.IgnoreQueryFilters([ChrmDbContext.TenantFilter])
-            .Where(p => p.Id == user.PersonId)
-            .Select(p => p.FirstName)
-            .FirstAsync(cancellationToken);
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
-        var link = $"{appOptions.Value.PublicBaseUrl.TrimEnd('/')}/reset-password?userId={user.Id:D}&token={WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token))}";
-
-        await emailSender.SendAsync(EmailTemplates.PasswordReset(user.Email!, firstName, link), cancellationToken);
+        var link = $"{BaseUrl}/reset-password?userId={user.Id:D}&token={EncodeToken(token)}";
+        await emailSender.SendAsync(EmailTemplates.PasswordReset(user.Email!, user.FirstName, link, user.Language == "en"), cancellationToken);
     }
 
     public async Task<IdentityResult> ResetPasswordAsync(Guid userId, string token, string password)
@@ -195,13 +276,44 @@ internal sealed partial class SignInService(
         var result = await userManager.ResetPasswordAsync(user, decoded, password);
         if (result.Succeeded)
         {
-            // Po resetu hesla se odemkne případně zamčený účet.
+            // Odkaz přišel e-mailem → e-mail je ověřený. Po resetu se odemkne případně zamčený účet.
+            if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                await userManager.UpdateAsync(user);
+            }
+
             await userManager.SetLockoutEndDateAsync(user, null);
             await userManager.ResetAccessFailedCountAsync(user);
         }
 
         return result;
     }
+
+    private string BaseUrl => appOptions.Value.PublicBaseUrl.TrimEnd('/');
+
+    /// <summary>Správce platformy se určuje e-mailem v konfiguraci – roli dostane, jakmile ověří, že e-mail je jeho.</summary>
+    private async Task EnsurePlatformAdminAsync(AppUser user)
+    {
+        var adminEmail = bootstrapOptions.Value.PlatformAdminEmail;
+        if (user.EmailConfirmed
+            && !string.IsNullOrWhiteSpace(adminEmail)
+            && string.Equals(user.NormalizedEmail, userManager.NormalizeEmail(adminEmail), StringComparison.Ordinal)
+            && !await userManager.IsInRoleAsync(user, PlatformRoles.Admin))
+        {
+            await userManager.AddToRoleAsync(user, PlatformRoles.Admin);
+        }
+    }
+
+    private async Task SendConfirmationAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        var token = await userManager.GenerateUserTokenAsync(
+            user, EmailConfirmationTokenProvider.ProviderName, UserManager<AppUser>.ConfirmEmailTokenPurpose);
+        var link = $"{BaseUrl}/confirm-email?userId={user.Id:D}&token={EncodeToken(token)}";
+        await emailSender.SendAsync(EmailTemplates.ConfirmEmail(user.Email!, user.FirstName, link, user.Language == "en"), cancellationToken);
+    }
+
+    private static string EncodeToken(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
     private static string? DecodeToken(string token)
     {
@@ -216,7 +328,11 @@ internal sealed partial class SignInService(
     }
 
     private static IdentityResult InvalidToken() =>
-        IdentityResult.Failed(new IdentityError { Code = "InvalidToken", Description = "Odkaz je neplatný nebo vypršel." });
+        IdentityResult.Failed(new IdentityError
+        {
+            Code = "InvalidToken",
+            Description = L.T("Odkaz je neplatný nebo vypršel.", "The link is invalid or has expired."),
+        });
 
     // Logujeme jen Id účtu, nikdy e-mail (žádná osobní data v logu).
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account {UserId} locked out after repeated failed sign-in attempts")]

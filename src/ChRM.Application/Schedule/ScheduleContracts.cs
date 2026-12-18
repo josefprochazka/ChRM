@@ -1,0 +1,120 @@
+using ChRM.Application.People;
+using ChRM.Domain.Schedule;
+using FluentValidation;
+
+namespace ChRM.Application.Schedule;
+
+public sealed record ScheduleColumnDto(
+    Guid Id,
+    string Name,
+    string? Hint,
+    string Color,
+    ScheduleColumnKind Kind,
+    int SortOrder,
+    Guid? ServiceTypeId,
+    string? ServiceTypeName,
+    bool AllowSelfSignup,
+    bool IsActive,
+    int EntryCount);
+
+public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, bool Declined);
+
+public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<SchedulePersonDto> People);
+
+public sealed record ScheduleDayDto(DateOnly Date, string? Title, string? Note, bool IsExtra, IReadOnlyList<ScheduleCellDto> Cells);
+
+public sealed record UnavailabilityDto(Guid PersonId, DateOnly Date, string? Note);
+
+/// <summary>Rozpis za období: sloupce, dny (všechny neděle + dny navíc) a kdo kdy nemůže.</summary>
+public sealed record ScheduleDto(
+    DateOnly From,
+    DateOnly To,
+    IReadOnlyList<ScheduleColumnDto> Columns,
+    IReadOnlyList<ScheduleDayDto> Days,
+    IReadOnlyList<UnavailabilityDto> Unavailability,
+    bool CanEdit,
+    bool CanSetup);
+
+/// <summary>Člověk do výběru v buňce – služby určují, koho nabídnout jako prvního.</summary>
+public sealed record ScheduleCandidateDto(Guid Id, string FirstName, string LastName, IReadOnlyList<Guid> ServiceTypeIds, bool HasAccess);
+
+public sealed record MyDutyDto(
+    DateOnly Date,
+    string? DayTitle,
+    Guid ColumnId,
+    string ColumnName,
+    string Color,
+    string? Text,
+    bool Declined,
+    bool CanWithdraw,
+    IReadOnlyList<PersonRefDto> With);
+
+/// <summary>Volné místo, kam se může člověk sám zapsat (má k tomu službu).</summary>
+public sealed record OpenSlotDto(DateOnly Date, Guid ColumnId, string ColumnName, string Color);
+
+public sealed record MyScheduleDto(
+    IReadOnlyList<MyDutyDto> Duties,
+    IReadOnlyList<DateOnly> UnavailableDates,
+    IReadOnlyList<DateOnly> UpcomingSundays,
+    IReadOnlyList<OpenSlotDto> OpenSlots);
+
+public sealed record UpdateCellRequest(DateOnly Date, Guid ColumnId, IReadOnlyList<Guid>? PersonIds, string? Text);
+
+public sealed record UpdateDayRequest(DateOnly Date, string? Title, string? Note);
+
+public sealed record AddDayRequest(DateOnly Date, string? Title);
+
+public sealed record SelfCellRequest(DateOnly Date, Guid ColumnId);
+
+public sealed record DeclineRequest(DateOnly Date, Guid ColumnId, bool Declined);
+
+public sealed record SetUnavailableRequest(DateOnly Date, bool Unavailable, string? Note);
+
+public sealed record UpsertColumnRequest(
+    string Name,
+    string? Hint,
+    string Color,
+    ScheduleColumnKind Kind,
+    Guid? ServiceTypeId,
+    bool AllowSelfSignup,
+    bool IsActive = true);
+
+public sealed record ReorderColumnsRequest(IReadOnlyList<Guid> ColumnIds);
+
+public sealed record CalendarTokenDto(string Token);
+
+internal sealed class UpdateCellRequestValidator : AbstractValidator<UpdateCellRequest>
+{
+    public UpdateCellRequestValidator()
+    {
+        RuleFor(x => x.ColumnId).NotEmpty();
+        RuleFor(x => x.Text).MaximumLength(ScheduleEntry.TextMaxLength);
+        RuleFor(x => x.PersonIds!.Count).LessThanOrEqualTo(ScheduleEntry.MaxPeople).When(x => x.PersonIds is not null);
+    }
+}
+
+internal sealed class UpdateDayRequestValidator : AbstractValidator<UpdateDayRequest>
+{
+    public UpdateDayRequestValidator()
+    {
+        RuleFor(x => x.Title).MaximumLength(ScheduleDay.TitleMaxLength);
+        RuleFor(x => x.Note).MaximumLength(ScheduleDay.NoteMaxLength);
+    }
+}
+
+internal sealed class UpsertColumnRequestValidator : AbstractValidator<UpsertColumnRequest>
+{
+    public UpsertColumnRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(ScheduleColumn.NameMaxLength);
+        RuleFor(x => x.Hint).MaximumLength(ScheduleColumn.HintMaxLength);
+        RuleFor(x => x.Color).Must(c => ScheduleColumn.Colors.Contains(c, StringComparer.Ordinal))
+            .WithMessage(_ => L.T("Neznámá barva.", "Unknown colour."));
+        RuleFor(x => x.Kind).IsInEnum();
+    }
+}
+
+internal sealed class SetUnavailableRequestValidator : AbstractValidator<SetUnavailableRequest>
+{
+    public SetUnavailableRequestValidator() => RuleFor(x => x.Note).MaximumLength(Unavailability.NoteMaxLength);
+}

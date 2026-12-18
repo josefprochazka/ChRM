@@ -68,7 +68,7 @@ export function UsersPage() {
 }
 
 function UserRow({ user }: { user: AdminUser }) {
-  const { me } = useAuth()
+  const { church: me } = useAuth()
   const invalidate = [['admin-users'], ['admin-permissions'], ['me']]
   const grant = useApiMutation((sendInvitation: boolean) => api.post(`/api/admin/users/${user.personId}/access`, { sendInvitation }), invalidate)
   const revoke = useApiMutation(() => api.delete(`/api/admin/users/${user.personId}/access`), invalidate)

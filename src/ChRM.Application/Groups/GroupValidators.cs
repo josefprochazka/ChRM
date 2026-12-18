@@ -28,6 +28,6 @@ internal sealed class SaveAttendanceRequestValidator : AbstractValidator<SaveAtt
         RuleFor(x => x.Entries)
             .Must(entries => entries.Select(e => e.PersonId).Distinct().Count() == entries.Count)
             .When(x => x.Entries is not null)
-            .WithMessage("Každý člověk smí být v docházce jen jednou.");
+            .WithMessage(_ => L.T("Každý člověk smí být v docházce jen jednou.", "Each person may appear in the attendance only once."));
     }
 }

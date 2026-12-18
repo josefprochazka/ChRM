@@ -7,11 +7,11 @@ internal static class Guard
         var trimmed = value?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            throw new DomainException($"{field}: hodnota je povinná.");
+            throw new DomainException(L.T($"{field}: hodnota je povinná.", $"{field}: value is required."));
         }
 
         return trimmed.Length > maxLength
-            ? throw new DomainException($"{field}: nejvýše {maxLength} znaků.")
+            ? throw new DomainException(L.T($"{field}: nejvýše {maxLength} znaků.", $"{field}: at most {maxLength} characters."))
             : trimmed;
     }
 
@@ -24,7 +24,7 @@ internal static class Guard
         }
 
         return trimmed.Length > maxLength
-            ? throw new DomainException($"{field}: nejvýše {maxLength} znaků.")
+            ? throw new DomainException(L.T($"{field}: nejvýše {maxLength} znaků.", $"{field}: at most {maxLength} characters."))
             : trimmed;
     }
 }

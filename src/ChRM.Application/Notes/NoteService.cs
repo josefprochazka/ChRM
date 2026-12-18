@@ -92,19 +92,19 @@ internal sealed class NoteService(
 
         if (!await people.ExistsAsync(personId, cancellationToken))
         {
-            throw new NotFoundException("Člověk", personId);
+            throw new NotFoundException(L.T("Člověk", "Person"), personId);
         }
 
         var caregiver = await people.GetAsync(request.CaregiverPersonId, cancellationToken)
-            ?? throw new NotFoundException("Člověk", request.CaregiverPersonId);
+            ?? throw new NotFoundException(L.T("Člověk", "Person"), request.CaregiverPersonId);
         if (!caregiver.HasAccess)
         {
-            throw new DomainException("Věnovat se může jen člověk s přístupem do aplikace.");
+            throw new DomainException(L.T("Věnovat se může jen člověk s přístupem do aplikace.", "Only a person with access to the app can be a caregiver."));
         }
 
         if (await care.IsActiveCaregiverAsync(caregiver.Id, personId, cancellationToken))
         {
-            throw new ConflictException("Tento člověk se mu už věnuje.");
+            throw new ConflictException(L.T("Tento člověk se mu už věnuje.", "This person is already caring for them."));
         }
 
         var assignment = CareAssignment.Create(personId, caregiver.Id, request.AssignedOn ?? clock.Today);
@@ -120,7 +120,7 @@ internal sealed class NoteService(
         var assignment = await care.GetAsync(assignmentId, cancellationToken);
         if (assignment is null || assignment.PersonId != personId)
         {
-            throw new NotFoundException("Přiřazení", assignmentId);
+            throw new NotFoundException(L.T("Přiřazení", "Assignment"), assignmentId);
         }
 
         assignment.End(clock.Today);
@@ -138,7 +138,7 @@ internal sealed class NoteService(
         {
             if (!await people.ExistsAsync(personId, cancellationToken))
             {
-                throw new NotFoundException("Člověk", personId);
+                throw new NotFoundException(L.T("Člověk", "Person"), personId);
             }
 
             return;
@@ -146,7 +146,7 @@ internal sealed class NoteService(
 
         if (!await care.IsActiveCaregiverAsync(currentUser.PersonId, personId, cancellationToken))
         {
-            throw new ForbiddenAccessException("Poznámky vidíte jen u lidí, kterým se věnujete.");
+            throw new ForbiddenAccessException(L.T("Poznámky vidíš jen u lidí, kterým se věnuješ.", "You can only see notes of people you care for."));
         }
     }
 
@@ -156,18 +156,18 @@ internal sealed class NoteService(
         var note = await notes.GetAsync(noteId, cancellationToken);
         if (note is null || note.PersonId != personId)
         {
-            throw new NotFoundException("Poznámka", noteId);
+            throw new NotFoundException(L.T("Poznámka", "Note"), noteId);
         }
 
         return CanEdit(note.AuthorPersonId)
             ? note
-            : throw new ForbiddenAccessException("Upravit poznámku může jen její autor nebo admin.");
+            : throw new ForbiddenAccessException(L.T("Upravit poznámku může jen její autor nebo admin.", "Only the author or an admin can edit the note."));
     }
 
     private async Task<NoteDto> FindAsync(Guid personId, Guid noteId, CancellationToken cancellationToken)
     {
         var list = await notes.ListAsync(personId, cancellationToken);
-        var note = list.FirstOrDefault(n => n.Id == noteId) ?? throw new NotFoundException("Poznámka", noteId);
+        var note = list.FirstOrDefault(n => n.Id == noteId) ?? throw new NotFoundException(L.T("Poznámka", "Note"), noteId);
         return note with { CanEdit = CanEdit(note.Author.Id) };
     }
 }

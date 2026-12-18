@@ -51,7 +51,7 @@ internal sealed class AttendanceService(
         var weekStart = AttendanceRecord.WeekStartOf(request.Week);
         if (weekStart > AttendanceRecord.WeekStartOf(clock.Today))
         {
-            throw new DomainException("Docházku nelze zapsat do budoucnosti.");
+            throw new DomainException(L.T("Docházku nelze zapsat do budoucnosti.", "Attendance cannot be recorded for the future."));
         }
 
         var memberIds = (await groups.GetActiveMembersAsync(groupId, cancellationToken)).Select(m => m.Id).ToHashSet();
@@ -70,7 +70,7 @@ internal sealed class AttendanceService(
             }
             else
             {
-                throw new DomainException("Docházku lze zapsat jen členům skupinky.");
+                throw new DomainException(L.T("Docházku lze zapsat jen členům skupinky.", "Attendance can only be recorded for group members."));
             }
         }
 
@@ -86,7 +86,7 @@ internal sealed class AttendanceService(
         var firstWeek = AttendanceRecord.WeekStartOf(fromWeek ?? lastWeek.AddDays(-7 * (DefaultOverviewWeeks - 1)));
         if (firstWeek > lastWeek)
         {
-            throw new DomainException("Začátek období je po jeho konci.");
+            throw new DomainException(L.T("Začátek období je po jeho konci.", "The start of the period is after its end."));
         }
 
         var weeks = Enumerable.Range(0, ((lastWeek.DayNumber - firstWeek.DayNumber) / 7) + 1)
@@ -94,7 +94,7 @@ internal sealed class AttendanceService(
             .ToList();
         if (weeks.Count > MaxOverviewWeeks)
         {
-            throw new DomainException($"Přehled může mít nejvýše {MaxOverviewWeeks} týdnů.");
+            throw new DomainException(L.T($"Přehled může mít nejvýše {MaxOverviewWeeks} týdnů.", $"The overview can have at most {MaxOverviewWeeks} weeks."));
         }
 
         var entries = await attendance.GetRangeAsync(groupId, firstWeek, lastWeek, cancellationToken);
@@ -116,10 +116,10 @@ internal sealed class AttendanceService(
     private async Task EnsureCanLeadAsync(Guid groupId, CancellationToken cancellationToken)
     {
         var access = await groups.GetAccessInfoAsync(groupId, cancellationToken)
-            ?? throw new NotFoundException("Skupinka", groupId);
+            ?? throw new NotFoundException(L.T("Skupinka", "Group"), groupId);
         if (!GroupAccess.CanLead(currentUser, access))
         {
-            throw new ForbiddenAccessException("Docházku vidí a zadává jen vedoucí skupinky nebo admin.");
+            throw new ForbiddenAccessException(L.T("Docházku vidí a zadává jen vedoucí skupinky nebo admin.", "Only the group leader or an admin can see and record attendance."));
         }
     }
 }

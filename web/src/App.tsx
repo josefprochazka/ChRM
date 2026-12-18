@@ -1,33 +1,57 @@
 import { Route, Routes } from 'react-router'
-import { RequireAuth } from './auth/guards'
+import { RequireChurch, RequireSignedIn } from './auth/guards'
 import { Layout } from './components/Layout'
 import { AdminPage } from './pages/admin/AdminPage'
-import { AcceptInvitationPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } from './pages/AuthPages'
+import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
+import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/church/ChurchAdminPages'
+import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { GroupsPage } from './pages/GroupsPage'
-import { HomePage } from './pages/HomePage'
+import { ComingSoonPage, HomePage } from './pages/HomePage'
 import { MusicPage } from './pages/MusicPage'
 import { PeoplePage } from './pages/PeoplePage'
 import { PersonDetailPage } from './pages/PersonDetailPage'
+import { MySchedulePage } from './pages/schedule/MySchedulePage'
+import { SchedulePage } from './pages/schedule/SchedulePage'
+import { PlatformPage, SettingsPage } from './pages/SettingsPage'
+import { JoinPage, WelcomePage } from './pages/WelcomePages'
+import { NotFound } from './components/NotFound'
 
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      {/* Pozvánka funguje i bez přihlášení – ukáže, kam člověk jde, a nabídne registraci. */}
+      <Route path="/join/:code" element={<JoinPage />} />
 
-      <Route element={<RequireAuth />}>
+      <Route element={<RequireSignedIn />}>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
-          <Route path="people" element={<PeoplePage />} />
-          <Route path="people/:id" element={<PersonDetailPage />} />
-          <Route path="groups" element={<GroupsPage />} />
-          <Route path="groups/:id" element={<GroupDetailPage />} />
-          <Route path="music" element={<MusicPage />} />
-          <Route path="admin/*" element={<AdminPage />} />
-          <Route path="*" element={<p className="text-slate-600">Stránka neexistuje.</p>} />
+          <Route path="welcome" element={<WelcomePage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="platform" element={<PlatformPage />} />
+          <Route path="reading" element={<ComingSoonPage kind="reading" />} />
+          <Route path="commentary" element={<ComingSoonPage kind="commentary" />} />
+
+          <Route element={<RequireChurch />}>
+            <Route path="schedule" element={<SchedulePage />} />
+            <Route path="my" element={<MySchedulePage />} />
+            <Route path="people" element={<PeoplePage />} />
+            <Route path="people/:id" element={<PersonDetailPage />} />
+            <Route path="groups" element={<GroupsPage />} />
+            <Route path="groups/:id" element={<GroupDetailPage />} />
+            <Route path="music" element={<MusicPage />} />
+            <Route path="church/settings" element={<ChurchSettingsPage />} />
+            <Route path="church/requests" element={<JoinRequestsPage />} />
+            <Route path="church/columns" element={<ColumnsPage />} />
+            <Route path="church/import" element={<ScheduleImportPage />} />
+            <Route path="admin/*" element={<AdminPage />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
     </Routes>

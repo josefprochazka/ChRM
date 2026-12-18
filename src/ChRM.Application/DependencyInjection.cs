@@ -1,10 +1,12 @@
 using ChRM.Application.Admin;
+using ChRM.Application.Churches;
 using ChRM.Application.Common;
 using ChRM.Application.Groups;
 using ChRM.Application.Import;
 using ChRM.Application.Notes;
 using ChRM.Application.People;
 using ChRM.Application.Profile;
+using ChRM.Application.Schedule;
 using ChRM.Application.ServiceTypes;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +30,10 @@ public static class DependencyInjection
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<IMeService, MeService>();
+        services.AddScoped<IChurchAdminService, ChurchAdminService>();
+        services.AddScoped<IScheduleService, ScheduleService>();
+        services.AddScoped<IScheduleColumnService, ScheduleColumnService>();
+        services.AddScoped<IScheduleImportService, ScheduleImportService>();
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
 

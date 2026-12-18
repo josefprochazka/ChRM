@@ -1,4 +1,7 @@
 using ChRM.Application.Abstractions;
+using ChRM.Application.Churches;
+using ChRM.Application.Platform;
+using ChRM.Application.Profile;
 using ChRM.Infrastructure.Email;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Import;
@@ -24,9 +27,9 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Database")
             ?? throw new InvalidOperationException("Chybí connection string 'Database'.");
 
-        // Ukázka: EF Core + SQL Server s automatickým opakováním při přechodných chybách (doporučeno pro Azure SQL).
+        // Ukázka: EF Core + PostgreSQL (Npgsql) s automatickým opakováním při přechodných chybách (cloudová DB, např. Neon).
         services.AddDbContext<ChrmDbContext>((sp, options) => options
-            .UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure())
+            .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
             .AddInterceptors(sp.GetRequiredService<TenantSaveChangesInterceptor>()));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -37,7 +40,12 @@ public static class DependencyInjection
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<ICareAssignmentRepository, CareAssignmentRepository>();
         services.AddScoped<IAuditLog, AuditLogRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IJoinRequestRepository, JoinRequestRepository>();
+        services.AddScoped<IScheduleRepository, ScheduleRepository>();
+        services.AddScoped<ICalendarFeed, CalendarFeed>();
         services.AddSingleton<IPeopleCsvReader, CsvPeopleReader>();
+        services.AddSingleton<ITableReader, TableReader>();
 
         services.AddChrmIdentity();
         services.AddEmail(configuration);
@@ -59,7 +67,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<BootstrapSeeder>().SeedAsync(cancellationToken);
     }
 
-    // Ukázka: ASP.NET Core Identity – role, hashovaná hesla, politika hesel, lockout, tokeny pro pozvánku a reset.
+    // Ukázka: ASP.NET Core Identity – hashovaná hesla, politika hesel, lockout, potvrzení e-mailu, reset hesla.
     private static void AddChrmIdentity(this IServiceCollection services)
     {
         services
@@ -68,27 +76,28 @@ public static class DependencyInjection
                 options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = true;
 
-                options.Password.RequiredLength = 12;
-                options.Password.RequiredUniqueChars = 5;
-                options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireUppercase = true;
+                // Délka je víc než složitost (NIST): stačí 10 znaků, bez povinných speciálních znaků.
+                options.Password.RequiredLength = 10;
+                options.Password.RequiredUniqueChars = 4;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
 
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 
-                options.Tokens.ProviderMap[InvitationTokenProvider.ProviderName] =
-                    new TokenProviderDescriptor(typeof(InvitationTokenProvider));
+                options.Tokens.ProviderMap[EmailConfirmationTokenProvider.ProviderName] =
+                    new TokenProviderDescriptor(typeof(EmailConfirmationTokenProvider));
+                options.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProvider.ProviderName;
             })
             .AddEntityFrameworkStores<ChrmDbContext>()
-            .AddSignInManager<ChrmSignInManager>()
             .AddClaimsPrincipalFactory<ChrmClaimsPrincipalFactory>()
-            .AddErrorDescriber<CzechIdentityErrorDescriber>()
+            .AddErrorDescriber<ChrmIdentityErrorDescriber>()
             .AddDefaultTokenProviders();
 
-        services.AddTransient<InvitationTokenProvider>();
+        services.AddTransient<EmailConfirmationTokenProvider>();
         services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(2));
 
         // Ověření cookie při každém požadavku → odebraný přístup nebo role platí okamžitě.
@@ -96,6 +105,11 @@ public static class DependencyInjection
 
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<ISignInService, SignInService>();
+        services.AddScoped<IChurchDirectory, ChurchDirectory>();
+        services.AddScoped<AccountProfileService>();
+        services.AddScoped<IAccountProfileService>(sp => sp.GetRequiredService<AccountProfileService>());
+        services.AddScoped<IAiKeyStore>(sp => sp.GetRequiredService<AccountProfileService>());
+        services.AddScoped<IPlatformAdminService, PlatformAdminService>();
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

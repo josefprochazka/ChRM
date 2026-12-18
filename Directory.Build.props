@@ -9,7 +9,8 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- CS1591, CS1573: XML komentáře jen tam, kde něco vysvětlují, ne u každého členu -->
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- CS1591, CS1573: XML komentáře jen tam, kde něco vysvětlují, ne u každého členu.
+         CA1716: parametry „date“, „to“ jsou v C# v pořádku (pravidlo hlídá klíčová slova VB). -->
+    <NoWarn>$(NoWarn);CS1591;CS1573;CA1716</NoWarn>
   </PropertyGroup>
 </Project>

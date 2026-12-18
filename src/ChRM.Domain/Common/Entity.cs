@@ -5,7 +5,7 @@ namespace ChRM.Domain.Common;
 /// </summary>
 public abstract class Entity
 {
-    // Ukázka: Guid.CreateVersion7 (.NET 9+) – časově řaditelné Id, šetrné k indexům v SQL Serveru.
+    // Ukázka: Guid.CreateVersion7 (.NET 9+) – časově řaditelné Id, šetrné k indexům v databázi.
     public Guid Id { get; protected init; } = Guid.CreateVersion7();
 
     public override bool Equals(object? obj) =>

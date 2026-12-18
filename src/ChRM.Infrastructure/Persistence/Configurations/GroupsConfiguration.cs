@@ -10,7 +10,7 @@ internal sealed class SmallGroupConfiguration : IEntityTypeConfiguration<SmallGr
     public void Configure(EntityTypeBuilder<SmallGroup> builder)
     {
         builder.Property(g => g.Id).ValueGeneratedNever();
-        builder.Property(g => g.Name).HasMaxLength(SmallGroup.NameMaxLength).UseCollation(ChrmCollations.CzechCaseAccentInsensitive);
+        builder.Property(g => g.Name).HasMaxLength(SmallGroup.NameMaxLength).UseCollation(ChrmCollations.Czech);
         builder.Property(g => g.Description).HasMaxLength(SmallGroup.DescriptionMaxLength);
         builder.Property(g => g.MeetingDay).HasConversion<string>().HasMaxLength(10);
 
@@ -32,7 +32,7 @@ internal sealed class GroupMembershipConfiguration : IEntityTypeConfiguration<Gr
         builder.HasOne(m => m.Person).WithMany().HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Restrict);
 
         // Člověk může být ve skupince aktivně jen jednou; historie (LeftOn) se nepočítá.
-        builder.HasIndex(m => new { m.GroupId, m.PersonId }).IsUnique().HasFilter("[LeftOn] IS NULL");
+        builder.HasIndex(m => new { m.GroupId, m.PersonId }).IsUnique().HasFilter("\"LeftOn\" IS NULL");
         builder.HasIndex(m => m.PersonId);
 
         builder.Ignore(m => m.IsActive);

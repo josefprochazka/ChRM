@@ -1,179 +1,122 @@
-using System.Text;
 using ChRM.Application.Abstractions;
 using ChRM.Application.Common;
-using ChRM.Domain.Access;
-using ChRM.Domain.Common;
 using ChRM.Domain.People;
 using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Tenancy;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ChRM.Infrastructure.Identity;
 
-internal sealed class AccountService(
-    UserManager<AppUser> userManager,
+internal sealed partial class AccountService(
     ChrmDbContext db,
     ITenantContext tenant,
     IEmailSender emailSender,
     IOptions<AppOptions> appOptions,
-    TimeProvider timeProvider) : IAccountService
+    TimeProvider timeProvider,
+    ILogger<AccountService> logger) : IAccountService
 {
     public const string GoogleProvider = "Google";
 
-    public async Task<bool> EnsureAccountAsync(Person person, CancellationToken cancellationToken)
+    public async Task<bool> TryLinkExistingAccountAsync(Person person, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(person);
-        var email = person.Email ?? throw new DomainException("Účet lze založit jen člověku s e-mailem.");
-
-        var user = await FindByPersonAsync(person.Id, cancellationToken);
-        if (user is not null)
+        if (person.UserId is not null || person.NormalizedEmail is null)
         {
-            if (!string.Equals(user.NormalizedEmail, userManager.NormalizeEmail(email), StringComparison.Ordinal))
-            {
-                // E-mail osoby se změnil, zatímco neměla přístup → účet převezme nový e-mail, potvrzení znovu.
-                EnsureSucceeded(await userManager.SetEmailAsync(user, email));
-                EnsureSucceeded(await userManager.SetUserNameAsync(user, email));
-            }
-
             return false;
         }
 
-        user = new AppUser
+        // Jen ověřený e-mail – jinak by si kdokoli mohl založit účet na cizí adresu a „převzít“ pozvánku.
+        var userId = await db.Users
+            .Where(u => u.NormalizedEmail == person.NormalizedEmail && u.EmailConfirmed)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (userId is null)
         {
-            Id = Guid.CreateVersion7(),
-            UserName = email,
-            Email = email,
-            PersonId = person.Id,
-            OrganizationId = person.OrganizationId,
-            LockoutEnabled = true,
-        };
+            return false;
+        }
 
-        // Účet bez hesla – heslo si člověk nastaví z pozvánky, nebo se přihlásí přes Google.
-        EnsureSucceeded(await userManager.CreateAsync(user));
-        EnsureSucceeded(await userManager.AddToRoleAsync(user, Roles.Member));
+        var alreadyLinked = await db.People.AnyAsync(p => p.UserId == userId, cancellationToken);
+        if (alreadyLinked)
+        {
+            return false;
+        }
+
+        person.LinkUser(userId.Value, timeProvider.GetUtcNow());
         return true;
     }
 
-    public async Task SendInvitationAsync(Guid personId, CancellationToken cancellationToken)
+    public async Task SendChurchInvitationAsync(Person person, CancellationToken cancellationToken)
     {
-        var user = await GetByPersonAsync(personId, cancellationToken);
-        var firstName = await db.People.Where(p => p.Id == personId).Select(p => p.FirstName).FirstAsync(cancellationToken);
-
-        var token = await userManager.GenerateUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose);
-        var link = BuildLink("accept-invitation", user.Id, token);
-
-        await emailSender.SendAsync(EmailTemplates.Invitation(user.Email!, firstName, link), cancellationToken);
-    }
-
-    public async Task InvalidateSessionsAsync(Guid personId, CancellationToken cancellationToken)
-    {
-        var user = await FindByPersonAsync(personId, cancellationToken);
-        if (user is not null)
-        {
-            EnsureSucceeded(await userManager.UpdateSecurityStampAsync(user));
-        }
-    }
-
-    public async Task<IReadOnlyList<string>> GetRolesAsync(Guid personId, CancellationToken cancellationToken)
-    {
-        var user = await FindByPersonAsync(personId, cancellationToken);
-        return user is null ? [] : [.. await userManager.GetRolesAsync(user)];
-    }
-
-    public async Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken)
-    {
-        var organizationId = RequireOrganization();
-        var now = timeProvider.GetUtcNow();
-
-        var users = await db.Users.AsNoTracking()
-            .Where(u => u.OrganizationId == organizationId)
-            .Select(u => new
-            {
-                u.Id,
-                u.PersonId,
-                HasPassword = u.PasswordHash != null,
-                u.EmailConfirmed,
-                IsLockedOut = u.LockoutEnd != null && u.LockoutEnd > now,
-                HasGoogle = db.UserLogins.Any(l => l.UserId == u.Id && l.LoginProvider == GoogleProvider),
-                Roles = db.UserRoles.Where(ur => ur.UserId == u.Id)
-                    .Join(db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name!)
-                    .ToList(),
-            })
-            .ToListAsync(cancellationToken);
-
-        return users.ToDictionary(
-            u => u.PersonId,
-            u => new AccountInfo(u.PersonId, u.Roles, u.HasPassword, u.HasGoogle, u.EmailConfirmed, u.IsLockedOut));
-    }
-
-    public async Task AddToRoleAsync(Guid personId, string role, CancellationToken cancellationToken)
-    {
-        var user = await GetByPersonAsync(personId, cancellationToken);
-        if (!await userManager.IsInRoleAsync(user, role))
-        {
-            EnsureSucceeded(await userManager.AddToRoleAsync(user, role));
-        }
-    }
-
-    public async Task RemoveFromRoleAsync(Guid personId, string role, CancellationToken cancellationToken)
-    {
-        var user = await GetByPersonAsync(personId, cancellationToken);
-        if (await userManager.IsInRoleAsync(user, role))
-        {
-            EnsureSucceeded(await userManager.RemoveFromRoleAsync(user, role));
-        }
-    }
-
-    public Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken)
-    {
-        var organizationId = RequireOrganization();
-        return (
-            from user in db.Users
-            join userRole in db.UserRoles on user.Id equals userRole.UserId
-            join role in db.Roles on userRole.RoleId equals role.Id
-            join person in db.People on user.PersonId equals person.Id
-            where role.Name == Roles.Admin
-                  && user.OrganizationId == organizationId
-                  && person.HasAccess
-                  && person.ArchivedAt == null
-            select user.Id).CountAsync(cancellationToken);
-    }
-
-    private string BuildLink(string path, Guid userId, string token)
-    {
-        var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var baseUrl = appOptions.Value.PublicBaseUrl.TrimEnd('/');
-        return $"{baseUrl}/{path}?userId={userId:D}&token={encodedToken}";
-    }
-
-    private Guid RequireOrganization() =>
-        tenant.OrganizationId ?? throw new InvalidOperationException("Není určená organizace.");
-
-    private Task<AppUser?> FindByPersonAsync(Guid personId, CancellationToken cancellationToken)
-    {
-        var organizationId = RequireOrganization();
-        return userManager.Users.FirstOrDefaultAsync(u => u.PersonId == personId && u.OrganizationId == organizationId, cancellationToken);
-    }
-
-    private async Task<AppUser> GetByPersonAsync(Guid personId, CancellationToken cancellationToken) =>
-        await FindByPersonAsync(personId, cancellationToken)
-        ?? throw new DomainException("Člověk nemá přihlašovací účet. Nejdřív mu dejte přístup.");
-
-    private static void EnsureSucceeded(IdentityResult result)
-    {
-        if (result.Succeeded)
+        ArgumentNullException.ThrowIfNull(person);
+        if (person.Email is null)
         {
             return;
         }
 
-        if (result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
+        var churchName = await CurrentChurchNameAsync(cancellationToken);
+        var user = await db.Users.AsNoTracking()
+            .Where(u => u.NormalizedEmail == person.NormalizedEmail)
+            .Select(u => new { u.Language })
+            .FirstOrDefaultAsync(cancellationToken);
+        var english = user is null ? L.IsEnglish : user.Language == "en";
+        var page = user is null ? "register" : "login";
+        var link = $"{BaseUrl}/{page}?email={Uri.EscapeDataString(person.Email)}";
+
+        await emailSender.SendAsync(EmailTemplates.ChurchInvitation(person.Email, person.FirstName, churchName, link, english), cancellationToken);
+    }
+
+    public async Task NotifyJoinApprovedAsync(Guid userId, string churchName, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user?.Email is null)
         {
-            throw new ConflictException("Tento e-mail už používá jiný účet.");
+            return;
         }
 
-        throw new DomainException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        try
+        {
+            await emailSender.SendAsync(
+                EmailTemplates.JoinApproved(user.Email, user.FirstName, churchName, BaseUrl, user.Language == "en"),
+                cancellationToken);
+        }
+#pragma warning disable CA1031 // Oznámení je jen bonus – schválení se kvůli nedoručenému e-mailu nesmí vrátit.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogNotificationFailed(logger, ex);
+        }
     }
+
+    public async Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var accounts = await (
+                from person in db.People
+                join user in db.Users on person.UserId equals user.Id
+                select new AccountInfo(
+                    person.Id,
+                    user.PasswordHash != null,
+                    db.UserLogins.Any(l => l.UserId == user.Id && l.LoginProvider == GoogleProvider),
+                    user.EmailConfirmed,
+                    user.LockoutEnd != null && user.LockoutEnd > now))
+            .ToListAsync(cancellationToken);
+
+        return accounts.ToDictionary(a => a.PersonId);
+    }
+
+    public Task<string?> GetLanguageAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Users.Where(u => u.Id == userId).Select(u => (string?)u.Language).FirstOrDefaultAsync(cancellationToken);
+
+    private string BaseUrl => appOptions.Value.PublicBaseUrl.TrimEnd('/');
+
+    private Task<string> CurrentChurchNameAsync(CancellationToken cancellationToken)
+    {
+        var organizationId = tenant.OrganizationId ?? throw new InvalidOperationException("No current church.");
+        return db.Organizations.Where(o => o.Id == organizationId).Select(o => o.Name).FirstAsync(cancellationToken);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Notification e-mail could not be sent")]
+    private static partial void LogNotificationFailed(ILogger logger, Exception exception);
 }

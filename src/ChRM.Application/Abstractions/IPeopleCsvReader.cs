@@ -14,3 +14,14 @@ public sealed record CsvPersonRow(
     string? Email,
     string? Membership,
     string? FirstVisit);
+
+/// <summary>
+/// Načte tabulku ze souboru CSV (export z Google Sheets) nebo z textu vloženého přes schránku
+/// (zkopírované buňky = oddělené tabulátorem). Oddělovač pozná sám.
+/// </summary>
+public interface ITableReader
+{
+    IReadOnlyList<string[]> Read(string text);
+
+    Task<IReadOnlyList<string[]>> ReadAsync(Stream stream, CancellationToken cancellationToken);
+}

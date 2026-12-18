@@ -24,4 +24,8 @@
     <InternalsVisibleTo Include="ChRM.IntegrationTests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="ChRM.Domain.Common" />
+  </ItemGroup>
+
 </Project>

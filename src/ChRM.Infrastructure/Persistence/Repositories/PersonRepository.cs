@@ -2,6 +2,7 @@ using ChRM.Application.Abstractions;
 using ChRM.Application.Admin;
 using ChRM.Application.Common;
 using ChRM.Application.People;
+using ChRM.Domain.Access;
 using ChRM.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,13 +21,19 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
             p => p.NormalizedEmail == normalizedEmail && (exceptPersonId == null || p.Id != exceptPersonId),
             cancellationToken);
 
+    public Task<Person?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        db.People.FirstOrDefaultAsync(p => p.NormalizedEmail == normalizedEmail, cancellationToken);
+
+    public Task<Person?> FindByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.People.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
     public async Task<IReadOnlyList<Person>> ListAllAsync(CancellationToken cancellationToken) =>
         await db.People.ToListAsync(cancellationToken);
 
     public void Add(Person person) => db.People.Add(person);
 
-    public void SetOriginalVersion(Person person, byte[] version) =>
-        db.Entry(person).Property(p => p.RowVersion).OriginalValue = version;
+    public void SetOriginalVersion(Person person, uint version) =>
+        db.Entry(person).Property(p => p.Version).OriginalValue = version;
 
     // Ukázka: projekce do DTO přímo v SQL (Select) – načte se jen to, co se vrací, a filtr práv je součástí dotazu.
     public async Task<PagedResult<PersonListItemDto>> SearchAsync(PersonFilter filter, bool includeContact, CancellationToken cancellationToken)
@@ -42,10 +49,12 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
         {
             foreach (var term in filter.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                // Jména mají kolaci Czech_100_CI_AI → „novak“ najde „Novák“.
-                query = query.Where(p => p.FirstName.Contains(term)
-                                         || p.LastName.Contains(term)
-                                         || (includeContact && p.Email != null && p.Email.Contains(term)));
+                // Ukázka: PostgreSQL ILIKE + unaccent → „novak“ najde „Novák“ (bez ohledu na velikost písmen a diakritiku).
+                var pattern = SearchPatterns.Contains(term);
+                query = query.Where(p =>
+                    EF.Functions.ILike(EF.Functions.Unaccent(p.FirstName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
+                    || EF.Functions.ILike(EF.Functions.Unaccent(p.LastName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
+                    || (includeContact && p.Email != null && EF.Functions.ILike(p.Email, pattern, SearchPatterns.Escape)));
             }
         }
 
@@ -76,7 +85,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
             .Skip((filter.Page - 1) * filter.PageSize)
             .Take(filter.PageSize)
             .Select(p => new PersonListItemDto(
@@ -84,9 +93,11 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.FirstName,
                 p.LastName,
                 includeContact ? p.Email : null,
+                includeContact ? p.Phone : null,
                 p.MembershipStatus,
                 includeContact ? p.FirstVisitOn : null,
                 includeContact && p.HasAccess,
+                includeContact && p.UserId != null,
                 p.ArchivedAt != null,
                 p.Services
                     .Where(s => s.ServiceType.IsActive)
@@ -108,12 +119,15 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.FirstName,
                 p.LastName,
                 p.Email,
+                p.Phone,
                 p.MembershipStatus,
                 p.FirstVisitOn,
                 p.HasAccess,
+                HasAccount = p.UserId != null,
+                p.Roles,
                 p.ArchivedAt,
                 p.CreatedAt,
-                p.RowVersion,
+                p.Version,
                 Services = p.Services
                     .OrderBy(s => s.ServiceType.Name)
                     .Select(s => new PersonServiceDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.AssignedOn))
@@ -151,12 +165,15 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
             person.FirstName,
             person.LastName,
             person.Email,
+            person.Phone,
             person.MembershipStatus,
             person.FirstVisitOn,
             person.HasAccess,
+            person.HasAccount,
+            person.HasAccess ? person.Roles : [],
             person.ArchivedAt != null,
             person.CreatedAt,
-            Convert.ToBase64String(person.RowVersion),
+            person.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
             person.Services,
             groups,
             caregivers);
@@ -165,7 +182,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
     public async Task<IReadOnlyList<PersonRefDto>> ListByServiceCodeAsync(string serviceCode, CancellationToken cancellationToken) =>
         await db.People.AsNoTracking()
             .Where(p => p.ArchivedAt == null && p.Services.Any(s => s.ServiceType.Code == serviceCode && s.ServiceType.IsActive))
-            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
             .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName))
             .ToListAsync(cancellationToken);
 
@@ -175,9 +192,15 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
             .Select(s => s.ServiceType.Code)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> GetServiceTypeIdsAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.PersonServices.AsNoTracking()
+            .Where(s => s.PersonId == personId && s.ServiceType.IsActive)
+            .Select(s => s.ServiceTypeId)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<AdminPersonRow>> ListForAdminAsync(CancellationToken cancellationToken) =>
         await db.People.AsNoTracking()
-            .OrderBy(p => p.ArchivedAt != null).ThenBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .OrderBy(p => p.ArchivedAt != null).ThenBy(p => p.FirstName).ThenBy(p => p.LastName)
             .Select(p => new AdminPersonRow(
                 p.Id,
                 p.FirstName,
@@ -185,10 +208,15 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.Email,
                 p.MembershipStatus,
                 p.HasAccess,
+                p.UserId != null,
+                p.Roles,
                 p.ArchivedAt != null,
                 p.Services
                     .Where(s => s.ServiceType.IsActive)
                     .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name))
                     .ToList()))
             .ToListAsync(cancellationToken);
+
+    public Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken) =>
+        db.People.CountAsync(p => p.HasAccess && p.ArchivedAt == null && p.Roles.Contains(Roles.Admin), cancellationToken);
 }

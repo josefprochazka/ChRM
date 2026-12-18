@@ -13,9 +13,11 @@ public sealed record PersonListItemDto(
     string FirstName,
     string LastName,
     string? Email,
+    string? Phone,
     MembershipStatus MembershipStatus,
     DateOnly? FirstVisitOn,
     bool HasAccess,
+    bool HasAccount,
     bool IsArchived,
     IReadOnlyList<ServiceTagDto> Services);
 
@@ -28,9 +30,12 @@ public sealed record PersonDetailDto(
     string FirstName,
     string LastName,
     string? Email,
+    string? Phone,
     MembershipStatus MembershipStatus,
     DateOnly? FirstVisitOn,
     bool HasAccess,
+    bool HasAccount,
+    IReadOnlyList<string> Roles,
     bool IsArchived,
     DateTimeOffset CreatedAt,
     string Version,
@@ -64,16 +69,18 @@ public sealed record PersonFilter
 
 public sealed record CreatePersonRequest(
     string FirstName,
-    string LastName,
+    string? LastName,
     string? Email,
+    string? Phone,
     MembershipStatus MembershipStatus,
     DateOnly? FirstVisitOn);
 
-/// <param name="Version">RowVersion z detailu – ochrana proti přepsání souběžné změny.</param>
+/// <param name="Version">Verze z detailu – ochrana proti přepsání souběžné změny.</param>
 public sealed record UpdatePersonRequest(
     string FirstName,
-    string LastName,
+    string? LastName,
     string? Email,
+    string? Phone,
     MembershipStatus MembershipStatus,
     DateOnly? FirstVisitOn,
     string Version);

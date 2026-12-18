@@ -3,7 +3,7 @@ using ChRM.Application.Authorization;
 using ChRM.Application.Common;
 using ChRM.Domain.Access;
 using ChRM.Domain.Audit;
-using ChRM.Domain.Common;
+using ChRM.Domain.People;
 using FluentValidation;
 
 namespace ChRM.Application.Admin;
@@ -14,7 +14,7 @@ public interface IAccessService
 
     Task<PermissionOverviewDto> GetOverviewAsync(CancellationToken cancellationToken);
 
-    Task GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken);
+    Task<GrantAccessResultDto> GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken);
 
     Task RevokeAccessAsync(Guid personId, CancellationToken cancellationToken);
 
@@ -26,8 +26,8 @@ public interface IAccessService
 }
 
 /// <summary>
-/// Správa přístupů a rolí (jen admin). Každá změna jde do auditního záznamu
-/// a odebrání přístupu okamžitě zneplatní přihlášení.
+/// Správa přístupů a rolí v kostele (jen admin). Každá změna jde do auditního záznamu.
+/// Oprávnění se počítají při každém požadavku z databáze, takže odebrání platí okamžitě.
 /// </summary>
 internal sealed class AccessService(
     IPersonRepository people,
@@ -48,7 +48,7 @@ internal sealed class AccessService(
         return [.. rows.Select(row =>
         {
             accountsByPerson.TryGetValue(row.PersonId, out var account);
-            var roles = row.HasAccess && account is not null ? account.Roles : [];
+            var roles = row.HasAccess ? row.Roles : [];
             var serviceCodes = row.Services.Select(s => s.Code).ToHashSet(StringComparer.Ordinal);
             var isAdmin = roles.Contains(Roles.Admin);
 
@@ -59,6 +59,7 @@ internal sealed class AccessService(
                 row.Email,
                 row.MembershipStatus,
                 row.HasAccess,
+                row.HasAccount,
                 row.IsArchived,
                 row.Services,
                 roles,
@@ -77,64 +78,72 @@ internal sealed class AccessService(
         var roles = Roles.All
             .Select(role => new RolePermissionsDto(
                 role,
-                [.. RolePermissions.ForRole(role).Order(StringComparer.Ordinal).Select(p => new PermissionDto(p, Permissions.Descriptions[p]))]))
+                [.. Permissions.All.Where(RolePermissions.ForRole(role).Contains).Select(p => new PermissionDto(p, Permissions.Describe(p)))]))
             .ToList();
         var sections = ServiceSections.RequiredServiceCodes.Select(s => new ServiceSectionDto(s.Key, s.Value)).ToList();
 
-        return new PermissionOverviewDto(roles, sections, await accounts.CountActiveAdminsAsync(cancellationToken));
+        return new PermissionOverviewDto(roles, sections, await people.CountActiveAdminsAsync(cancellationToken));
     }
 
-    public async Task GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken)
+    public async Task<GrantAccessResultDto> GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.AccessManage);
-        var person = await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException("Člověk", personId);
+        var person = await LoadAsync(personId, cancellationToken);
 
+        var linked = false;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             person.GrantAccess(clock.Now);
             auditLog.Add(AuditLogEntry.Create(AuditAction.AccessGranted, currentUser.PersonId, personId, null, clock.Now));
             await unitOfWork.SaveChangesAsync(ct);
-            await accounts.EnsureAccountAsync(person, ct);
+
+            // Má už člověk účet s ověřeným e-mailem? Pak kostel uvidí hned, bez čekání na pozvánku.
+            linked = await accounts.TryLinkExistingAccountAsync(person, ct);
+            if (linked)
+            {
+                auditLog.Add(AuditLogEntry.Create(AuditAction.AccountLinked, currentUser.PersonId, personId, null, clock.Now));
+                await unitOfWork.SaveChangesAsync(ct);
+            }
         }, cancellationToken);
 
-        if (request.SendInvitation)
+        var invitationSent = false;
+        if (request.SendInvitation && person.Email is not null)
         {
-            await ResendInvitationAsync(personId, cancellationToken);
+            await SendInvitationAsync(person, cancellationToken);
+            invitationSent = true;
         }
+
+        return new GrantAccessResultDto(linked, invitationSent);
     }
 
     public async Task RevokeAccessAsync(Guid personId, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.AccessManage);
-        var person = await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException("Člověk", personId);
+        var person = await LoadAsync(personId, cancellationToken);
         if (!person.HasAccess)
         {
             return;
         }
 
-        await LastAdminGuard.EnsureNotLastAdminAsync(accounts, personId, cancellationToken);
+        await LastAdminGuard.EnsureNotLastAdminAsync(people, person, cancellationToken);
 
-        await unitOfWork.ExecuteInTransactionAsync(async ct =>
-        {
-            person.RevokeAccess(clock.Now);
-            auditLog.Add(AuditLogEntry.Create(AuditAction.AccessRevoked, currentUser.PersonId, personId, null, clock.Now));
-            await unitOfWork.SaveChangesAsync(ct);
-            await accounts.InvalidateSessionsAsync(personId, ct);
-        }, cancellationToken);
+        person.RevokeAccess(clock.Now);
+        auditLog.Add(AuditLogEntry.Create(AuditAction.AccessRevoked, currentUser.PersonId, personId, null, clock.Now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ResendInvitationAsync(Guid personId, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.AccessManage);
-        var person = await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException("Člověk", personId);
-        if (!person.HasAccess)
+        var person = await LoadAsync(personId, cancellationToken);
+        if (!person.HasAccess || person.Email is null)
         {
-            throw new DomainException("Pozvánku lze poslat jen člověku s přístupem.");
+            throw new DomainException(L.T(
+                "Pozvánku lze poslat jen člověku s přístupem a e-mailem.",
+                "An invitation can only be sent to a person with access and an e-mail."));
         }
 
-        await accounts.SendInvitationAsync(personId, cancellationToken);
-        auditLog.Add(AuditLogEntry.Create(AuditAction.InvitationSent, currentUser.PersonId, personId, null, clock.Now));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await SendInvitationAsync(person, cancellationToken);
     }
 
     public async Task SetRolesAsync(Guid personId, SetRolesRequest request, CancellationToken cancellationToken)
@@ -142,39 +151,27 @@ internal sealed class AccessService(
         currentUser.EnsurePermission(Permissions.AccessManage);
         await setRolesValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var person = await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException("Člověk", personId);
-        if (!person.HasAccess)
+        var person = await LoadAsync(personId, cancellationToken);
+        var before = person.Roles.ToList();
+
+        if (person.HasRole(Roles.Admin) && !request.Roles.Contains(Roles.Admin))
         {
-            throw new DomainException("Role lze přidělit jen člověku s přístupem.");
+            await LastAdminGuard.EnsureNotLastAdminAsync(people, person, cancellationToken);
         }
 
-        // Každý s přístupem je minimálně Clen.
-        var desired = request.Roles.Append(Roles.Member).ToHashSet(StringComparer.Ordinal);
-        var current = (await accounts.GetRolesAsync(personId, cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        var toAdd = desired.Except(current).ToList();
-        var toRemove = current.Except(desired).ToList();
+        person.SetRoles(request.Roles, clock.Now);
 
-        if (toRemove.Contains(Roles.Admin))
+        foreach (var role in person.Roles.Except(before))
         {
-            await LastAdminGuard.EnsureNotLastAdminAsync(accounts, personId, cancellationToken);
+            auditLog.Add(AuditLogEntry.Create(AuditAction.RoleAdded, currentUser.PersonId, personId, role, clock.Now));
         }
 
-        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        foreach (var role in before.Except(person.Roles))
         {
-            foreach (var role in toAdd)
-            {
-                await accounts.AddToRoleAsync(personId, role, ct);
-                auditLog.Add(AuditLogEntry.Create(AuditAction.RoleAdded, currentUser.PersonId, personId, role, clock.Now));
-            }
+            auditLog.Add(AuditLogEntry.Create(AuditAction.RoleRemoved, currentUser.PersonId, personId, role, clock.Now));
+        }
 
-            foreach (var role in toRemove)
-            {
-                await accounts.RemoveFromRoleAsync(personId, role, ct);
-                auditLog.Add(AuditLogEntry.Create(AuditAction.RoleRemoved, currentUser.PersonId, personId, role, clock.Now));
-            }
-
-            await unitOfWork.SaveChangesAsync(ct);
-        }, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public Task<PagedResult<AuditEntryDto>> ListAuditAsync(int page, int pageSize, CancellationToken cancellationToken)
@@ -182,4 +179,14 @@ internal sealed class AccessService(
         currentUser.EnsurePermission(Permissions.AuditRead);
         return auditLog.ListAsync(Math.Max(page, 1), Math.Clamp(pageSize, 1, 200), cancellationToken);
     }
+
+    private async Task SendInvitationAsync(Person person, CancellationToken cancellationToken)
+    {
+        await accounts.SendChurchInvitationAsync(person, cancellationToken);
+        auditLog.Add(AuditLogEntry.Create(AuditAction.InvitationSent, currentUser.PersonId, person.Id, null, clock.Now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Person> LoadAsync(Guid personId, CancellationToken cancellationToken) =>
+        await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), personId);
 }

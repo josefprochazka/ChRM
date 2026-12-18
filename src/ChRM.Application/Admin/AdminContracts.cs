@@ -12,6 +12,8 @@ public sealed record AdminPersonRow(
     string? Email,
     MembershipStatus MembershipStatus,
     bool HasAccess,
+    bool HasAccount,
+    IReadOnlyList<string> Roles,
     bool IsArchived,
     IReadOnlyList<ServiceTagDto> Services);
 
@@ -23,6 +25,7 @@ public sealed record AdminUserDto(
     string? Email,
     MembershipStatus MembershipStatus,
     bool HasAccess,
+    bool HasAccount,
     bool IsArchived,
     IReadOnlyList<ServiceTagDto> Services,
     IReadOnlyList<string> Roles,
@@ -55,6 +58,9 @@ public sealed record GrantAccessRequest(bool SendInvitation = true);
 
 public sealed record SetRolesRequest(IReadOnlyList<string> Roles);
 
+/// <summary>Výsledek udělení přístupu – jestli se rovnou propojil existující účet a jestli odešla pozvánka.</summary>
+public sealed record GrantAccessResultDto(bool AccountLinked, bool InvitationSent);
+
 internal sealed class SetRolesRequestValidator : AbstractValidator<SetRolesRequest>
 {
     public SetRolesRequestValidator()
@@ -62,6 +68,8 @@ internal sealed class SetRolesRequestValidator : AbstractValidator<SetRolesReque
         RuleFor(x => x.Roles).NotNull();
         RuleForEach(x => x.Roles)
             .Must(Domain.Access.Roles.IsKnown)
-            .WithMessage(role => $"Neznámá role. Povolené: {string.Join(", ", Domain.Access.Roles.All)}.");
+            .WithMessage(_ => L.T(
+                $"Neznámá role. Povolené: {string.Join(", ", Domain.Access.Roles.All)}.",
+                $"Unknown role. Allowed: {string.Join(", ", Domain.Access.Roles.All)}."));
     }
 }

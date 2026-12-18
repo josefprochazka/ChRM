@@ -1,22 +1,31 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { Spinner } from '../components/ui'
 import { useAuth } from './authContext'
 
 /** Bez přihlášení se nezobrazí nic kromě přihlašovacích stránek. */
-export function RequireAuth() {
+export function RequireSignedIn() {
   const { me, isLoading } = useAuth()
   const location = useLocation()
 
   if (isLoading) return <Spinner />
-  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+  return <Outlet />
+}
+
+/** Stránky kostela – bez otevřeného kostela vede cesta na uvítání (založit / přidat se). */
+export function RequireChurch() {
+  const { church } = useAuth()
+  if (!church) return <Navigate to="/welcome" replace />
   return <Outlet />
 }
 
 /** Stránka jen pro uživatele s danou schopností – jinak informace místo obsahu. */
 export function RequireAbility({ allowed, children }: { allowed: boolean; children: ReactNode }) {
+  const { t } = useTranslation()
   if (!allowed) {
-    return <p className="rounded-lg bg-amber-50 p-4 text-amber-900">Na tuto stránku nemáte oprávnění.</p>
+    return <p className="rounded-xl bg-amber-50 p-4 text-amber-900">{t('common.noPermission')}</p>
   }
   return <>{children}</>
 }

@@ -28,7 +28,6 @@ public interface IGroupService
 internal sealed class GroupService(
     IGroupRepository groups,
     IPersonRepository people,
-    IAccountService accounts,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
@@ -54,10 +53,10 @@ internal sealed class GroupService(
         if (!GroupAccess.CanLead(currentUser, access)
             && !await groups.IsActiveMemberAsync(id, currentUser.PersonId, cancellationToken))
         {
-            throw new ForbiddenAccessException("Tuto skupinku vidí jen její vedoucí a členové.");
+            throw new ForbiddenAccessException(L.T("Tuto skupinku vidí jen její vedoucí a členové.", "Only the leader and members can see this group."));
         }
 
-        return await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException("Skupinka", id);
+        return await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
     }
 
     public async Task<GroupDetailDto> CreateAsync(UpsertGroupRequest request, CancellationToken cancellationToken)
@@ -70,7 +69,7 @@ internal sealed class GroupService(
         groups.Add(group);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await groups.GetDetailAsync(group.Id, cancellationToken) ?? throw new NotFoundException("Skupinka", group.Id);
+        return await groups.GetDetailAsync(group.Id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), group.Id);
     }
 
     public async Task<GroupDetailDto> UpdateAsync(Guid id, UpsertGroupRequest request, CancellationToken cancellationToken)
@@ -87,7 +86,7 @@ internal sealed class GroupService(
         group.Update(request.Name, request.Description, request.MeetingDay, request.LeaderPersonId);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException("Skupinka", id);
+        return await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
     }
 
     public async Task ArchiveAsync(Guid id, CancellationToken cancellationToken)
@@ -105,14 +104,14 @@ internal sealed class GroupService(
 
         if (!await people.ExistsAsync(request.PersonId, cancellationToken))
         {
-            throw new NotFoundException("Člověk", request.PersonId);
+            throw new NotFoundException(L.T("Člověk", "Person"), request.PersonId);
         }
 
         var group = await LoadAsync(groupId, cancellationToken);
         group.AddMember(request.PersonId, request.JoinedOn ?? clock.Today);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await groups.GetDetailAsync(groupId, cancellationToken) ?? throw new NotFoundException("Skupinka", groupId);
+        return await groups.GetDetailAsync(groupId, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), groupId);
     }
 
     public async Task<GroupDetailDto> RemoveMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken)
@@ -123,7 +122,7 @@ internal sealed class GroupService(
         group.RemoveMember(personId, clock.Today);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await groups.GetDetailAsync(groupId, cancellationToken) ?? throw new NotFoundException("Skupinka", groupId);
+        return await groups.GetDetailAsync(groupId, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), groupId);
     }
 
     private async Task EnsureCanLeadAsync(Guid groupId, CancellationToken cancellationToken)
@@ -131,30 +130,29 @@ internal sealed class GroupService(
         var access = await GetAccessInfoAsync(groupId, cancellationToken);
         if (!GroupAccess.CanLead(currentUser, access))
         {
-            throw new ForbiddenAccessException("Skupinku může upravovat jen její vedoucí nebo admin.");
+            throw new ForbiddenAccessException(L.T("Skupinku může upravovat jen její vedoucí nebo admin.", "Only the group leader or an admin can edit the group."));
         }
     }
 
     private async Task<GroupAccessInfo> GetAccessInfoAsync(Guid groupId, CancellationToken cancellationToken) =>
-        await groups.GetAccessInfoAsync(groupId, cancellationToken) ?? throw new NotFoundException("Skupinka", groupId);
+        await groups.GetAccessInfoAsync(groupId, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), groupId);
 
     private async Task<SmallGroup> LoadAsync(Guid id, CancellationToken cancellationToken) =>
-        await groups.GetAsync(id, cancellationToken) ?? throw new NotFoundException("Skupinka", id);
+        await groups.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
 
     /// <summary>Vedoucí musí mít přístup do aplikace a roli Vedouci (nebo Admin), aby skupinku viděl.</summary>
     private async Task EnsureValidLeaderAsync(Guid leaderPersonId, CancellationToken cancellationToken)
     {
         var leader = await people.GetAsync(leaderPersonId, cancellationToken)
-            ?? throw new NotFoundException("Člověk", leaderPersonId);
+            ?? throw new NotFoundException(L.T("Člověk", "Person"), leaderPersonId);
         if (!leader.HasAccess || leader.IsArchived)
         {
-            throw new DomainException("Vedoucí skupinky musí mít přístup do aplikace.");
+            throw new DomainException(L.T("Vedoucí skupinky musí mít přístup do aplikace.", "The group leader must have access to the app."));
         }
 
-        var roles = await accounts.GetRolesAsync(leaderPersonId, cancellationToken);
-        if (!roles.Contains(Roles.Leader) && !roles.Contains(Roles.Admin))
+        if (!leader.HasRole(Roles.Leader) && !leader.HasRole(Roles.Admin))
         {
-            throw new DomainException("Vedoucí skupinky musí mít roli Vedouci nebo Admin.");
+            throw new DomainException(L.T("Vedoucí skupinky musí mít roli Vedoucí nebo Admin.", "The group leader must have the Leader or Admin role."));
         }
     }
 }

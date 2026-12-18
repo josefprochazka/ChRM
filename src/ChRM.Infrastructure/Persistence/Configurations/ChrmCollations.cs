@@ -2,6 +2,7 @@ namespace ChRM.Infrastructure.Persistence.Configurations;
 
 internal static class ChrmCollations
 {
-    // Ukázka: kolace sloupce v SQL Serveru – české řazení (ch po h) a hledání bez ohledu na velikost písmen a diakritiku.
-    public const string CzechCaseAccentInsensitive = "Czech_100_CI_AI";
+    // Ukázka: kolace sloupce v PostgreSQL (ICU) – české řazení jmen („ch“ až po „h“, „Č“ hned po „C“).
+    // Hledání bez diakritiky řeší funkce unaccent v dotazu (viz SearchPatterns).
+    public const string Czech = "cs-x-icu";
 }

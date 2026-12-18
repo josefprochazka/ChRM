@@ -1,27 +1,26 @@
 # Ukázka: lokální vývoj jedním příkazem – `docker compose up --build`
 #   aplikace (API + React):  http://localhost:8090
 #   e-maily (Mailpit):       http://localhost:8025
-#   SQL Server:              localhost,1433 (sa / heslo z .env)
+#   PostgreSQL:              localhost:5433 (chrm / heslo z .env; 5433, ať se nepere s lokálním PostgreSQL)
 
 name: chrm
 
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-CU21-ubuntu-22.04
+    image: postgres:17
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:-ChRM_dev_Passw0rd!}
-      MSSQL_PID: Developer
+      POSTGRES_DB: chrm
+      POSTGRES_USER: chrm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chrm_dev_password}
     ports:
-      - "1433:1433"
+      - "${DB_PORT:-5433}:5432"
     volumes:
-      - sql-data:/var/opt/mssql
+      - pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U chrm -d chrm"]
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 20s
+      retries: 20
 
   mailpit:
     image: axllent/mailpit:v1.27
@@ -42,10 +41,10 @@ services:
       - "${APP_PORT:-8090}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=db,1433;Database=ChRM;User Id=sa;Password=${SQL_SA_PASSWORD:-ChRM_dev_Passw0rd!};TrustServerCertificate=True"
+      ConnectionStrings__Database: "Host=db;Port=5432;Database=chrm;Username=chrm;Password=${POSTGRES_PASSWORD:-chrm_dev_password}"
       Database__ApplyMigrationsOnStartup: "true"
       App__PublicBaseUrl: "http://localhost:${APP_PORT:-8090}"
-      Bootstrap__AdminEmail: ${ADMIN_EMAIL:-admin@chrm.local}
+      Bootstrap__PlatformAdminEmail: ${ADMIN_EMAIL:-admin@chrm.local}
       Bootstrap__DevelopmentPassword: ${DEV_PASSWORD:-Demo-heslo-123}
       Bootstrap__DevelopmentDemoData: "true"
       Email__Provider: Smtp
@@ -58,5 +57,5 @@ services:
       - dp-keys:/keys
 
 volumes:
-  sql-data:
+  pg-data:
   dp-keys:

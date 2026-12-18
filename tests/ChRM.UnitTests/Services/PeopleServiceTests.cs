@@ -16,7 +16,6 @@ public sealed class PeopleServiceTests
     private PeopleService CreateService(FakeCurrentUser user) => new(
         _people.Object,
         Mock.Of<IServiceTypeRepository>(),
-        Mock.Of<IAccountService>(),
         Mock.Of<IAuditLog>(),
         Mock.Of<IUnitOfWork>(),
         user,
@@ -62,6 +61,6 @@ public sealed class PeopleServiceTests
     {
         await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
             CreateService(FakeCurrentUser.Member()).CreateAsync(
-                new CreatePersonRequest("Jan", "Nový", null, ChRM.Domain.People.MembershipStatus.NonMember, null), CancellationToken.None));
+                new CreatePersonRequest("Jan", "Nový", null, null, ChRM.Domain.People.MembershipStatus.NonMember, null), CancellationToken.None));
     }
 }

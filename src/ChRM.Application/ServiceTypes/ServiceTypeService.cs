@@ -18,7 +18,7 @@ internal sealed class CreateServiceTypeRequestValidator : AbstractValidator<Crea
     public CreateServiceTypeRequestValidator()
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(ServiceType.CodeMaxLength)
-            .Matches("^[a-z0-9]+(-[a-z0-9]+)*$").WithMessage("Kód: malá písmena bez diakritiky, číslice a pomlčky (např. hudebnik).");
+            .Matches("^[a-z0-9]+(-[a-z0-9]+)*$").WithMessage(_ => L.T("Kód: malá písmena bez diakritiky, číslice a pomlčky (např. hudebnik).", "Code: lowercase letters without diacritics, digits and dashes (e.g. musician)."));
         RuleFor(x => x.Name).NotEmpty().MaximumLength(ServiceType.NameMaxLength);
         RuleFor(x => x.Description).MaximumLength(ServiceType.DescriptionMaxLength);
     }
@@ -66,7 +66,7 @@ internal sealed class ServiceTypeService(
         var serviceType = ServiceType.Create(request.Code, request.Name, request.Description);
         if (await serviceTypes.CodeExistsAsync(serviceType.Code, cancellationToken))
         {
-            throw new ConflictException("Služba s tímto kódem už existuje.");
+            throw new ConflictException(L.T("Služba s tímto kódem už existuje.", "A service with this code already exists."));
         }
 
         serviceTypes.Add(serviceType);
@@ -81,7 +81,7 @@ internal sealed class ServiceTypeService(
         currentUser.EnsurePermission(Permissions.ServiceTypesManage);
         await updateValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var serviceType = await serviceTypes.GetAsync(id, cancellationToken) ?? throw new NotFoundException("Služba", id);
+        var serviceType = await serviceTypes.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Služba", "Service"), id);
         serviceType.Update(request.Name, request.Description);
         serviceType.SetActive(request.IsActive);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceTypeChanged, currentUser.PersonId, null, serviceType.Code, clock.Now));
@@ -92,5 +92,5 @@ internal sealed class ServiceTypeService(
 
     private async Task<ServiceTypeDto> FindDtoAsync(Guid id, CancellationToken cancellationToken) =>
         (await serviceTypes.ListAsync(includeInactive: true, cancellationToken)).FirstOrDefault(s => s.Id == id)
-        ?? throw new NotFoundException("Služba", id);
+        ?? throw new NotFoundException(L.T("Služba", "Service"), id);
 }

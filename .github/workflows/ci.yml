@@ -1,5 +1,5 @@
 # Ukázka: CI v GitHub Actions – každý push a pull request se sestaví a otestuje,
-# včetně integračních testů proti SQL Serveru (Testcontainers) a Docker image.
+# včetně integračních testů proti PostgreSQL (Testcontainers) a Docker image.
 name: CI
 
 on:
@@ -39,7 +39,7 @@ jobs:
       - name: Unit tests
         run: dotnet test tests/ChRM.UnitTests --configuration Release --no-build --logger trx --results-directory TestResults
 
-      # GitHub runnery mají Docker → Testcontainers spustí SQL Server.
+      # GitHub runnery mají Docker → Testcontainers spustí PostgreSQL.
       - name: Integration tests
         run: dotnet test tests/ChRM.IntegrationTests --configuration Release --no-build --logger trx --results-directory TestResults
 

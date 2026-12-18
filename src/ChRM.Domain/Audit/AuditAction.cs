@@ -15,4 +15,12 @@ public enum AuditAction
     PeopleImported = 11,
     InvitationSent = 12,
     BootstrapAdminCreated = 13,
+    ChurchCreated = 14,
+    ChurchRenamed = 15,
+    InviteLinkRegenerated = 16,
+    JoinRequestApproved = 17,
+    JoinRequestRejected = 18,
+    AccountLinked = 19,
+    ScheduleImported = 20,
+    ScheduleColumnsChanged = 21,
 }

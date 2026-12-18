@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 
 // Dev server přeposílá /api na ASP.NET Core → prohlížeč mluví s jedním originem (cookie, žádné CORS),
 // stejně jako v produkci, kde API servíruje i build Reactu.
-const apiTarget = process.env.API_URL ?? 'https://localhost:7146'
+const apiTarget = process.env.API_URL ?? 'http://localhost:5157'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -16,6 +16,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true, secure: false },
       '/signin-google': { target: apiTarget, changeOrigin: true, secure: false },
+      '/cal': { target: apiTarget, changeOrigin: true, secure: false },
     },
   },
 })

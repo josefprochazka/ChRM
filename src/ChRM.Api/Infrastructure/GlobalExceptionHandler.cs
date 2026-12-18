@@ -4,8 +4,8 @@ using ChRM.Domain.Common;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ChRM.Api.Infrastructure;
 
@@ -27,17 +27,19 @@ internal sealed partial class GlobalExceptionHandler(
         var problem = exception switch
         {
             ValidationException validation => CreateValidationProblem(validation),
-            DomainException => Problem(StatusCodes.Status400BadRequest, "Porušeno pravidlo", exception.Message),
-            NotFoundException => Problem(StatusCodes.Status404NotFound, "Nenalezeno", exception.Message),
-            ForbiddenAccessException => Problem(StatusCodes.Status403Forbidden, "Přístup odepřen", exception.Message),
-            ConflictException => Problem(StatusCodes.Status409Conflict, "Konflikt", exception.Message),
+            DomainException => Problem(StatusCodes.Status400BadRequest, L.T("Nelze provést", "Not allowed"), exception.Message),
+            NotFoundException => Problem(StatusCodes.Status404NotFound, L.T("Nenalezeno", "Not found"), exception.Message),
+            ForbiddenAccessException => Problem(StatusCodes.Status403Forbidden, L.T("Přístup odepřen", "Access denied"), exception.Message),
+            ConflictException => Problem(StatusCodes.Status409Conflict, L.T("Konflikt", "Conflict"), exception.Message),
             DbUpdateConcurrencyException => Problem(
-                StatusCodes.Status409Conflict, "Konflikt", "Záznam mezitím změnil někdo jiný. Načtěte ho znovu."),
-            DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => Problem(
-                StatusCodes.Status409Conflict, "Konflikt", "Záznam už existuje."),
-            BadHttpRequestException bad => Problem(bad.StatusCode, "Neplatný požadavek", null),
-            UnauthorizedAccessException => Problem(StatusCodes.Status401Unauthorized, "Nepřihlášen", null),
-            _ => Problem(StatusCodes.Status500InternalServerError, "Neočekávaná chyba", null),
+                StatusCodes.Status409Conflict,
+                L.T("Konflikt", "Conflict"),
+                L.T("Záznam mezitím změnil někdo jiný. Načti ho znovu.", "Someone else changed the record in the meantime. Reload it.")),
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => Problem(
+                StatusCodes.Status409Conflict, L.T("Konflikt", "Conflict"), L.T("Záznam už existuje.", "The record already exists.")),
+            BadHttpRequestException bad => Problem(bad.StatusCode, L.T("Neplatný požadavek", "Bad request"), null),
+            UnauthorizedAccessException => Problem(StatusCodes.Status401Unauthorized, L.T("Nepřihlášen", "Not signed in"), null),
+            _ => Problem(StatusCodes.Status500InternalServerError, L.T("Neočekávaná chyba", "Unexpected error"), null),
         };
 
         if (problem.Status == StatusCodes.Status500InternalServerError)
@@ -69,7 +71,7 @@ internal sealed partial class GlobalExceptionHandler(
         return new ValidationProblemDetails(errors)
         {
             Status = StatusCodes.Status400BadRequest,
-            Title = "Neplatné údaje",
+            Title = L.T("Neplatné údaje", "Invalid data"),
         };
     }
 

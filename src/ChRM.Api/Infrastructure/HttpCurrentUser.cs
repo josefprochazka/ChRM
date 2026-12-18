@@ -1,23 +1,30 @@
 using System.Security.Claims;
 using ChRM.Application.Abstractions;
+using ChRM.Domain.Access;
 using ChRM.Infrastructure.Identity;
 
 namespace ChRM.Api.Infrastructure;
 
-/// <summary>Přihlášený uživatel z claimů cookie. Bez obou Id (osoba, organizace) není považován za přihlášeného.</summary>
+/// <summary>Přihlášený uživatel z claimů cookie. „V kostele“ je jen s oběma Id (osoba, organizace).</summary>
 internal sealed class HttpCurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
 {
     private ClaimsPrincipal? Principal => httpContextAccessor.HttpContext?.User;
 
+    public bool IsSignedIn => Principal?.Identity?.IsAuthenticated == true && TryGetGuid(ClaimTypes.NameIdentifier, out _);
+
     public bool IsAuthenticated =>
-        Principal?.Identity?.IsAuthenticated == true && TryGetGuid(ChrmClaimTypes.PersonId, out _) && TryGetGuid(ChrmClaimTypes.OrganizationId, out _);
+        IsSignedIn && TryGetGuid(ChrmClaimTypes.PersonId, out _) && TryGetGuid(ChrmClaimTypes.OrganizationId, out _);
+
+    public Guid UserId => GetGuid(ClaimTypes.NameIdentifier);
 
     public Guid PersonId => GetGuid(ChrmClaimTypes.PersonId);
 
     public Guid OrganizationId => GetGuid(ChrmClaimTypes.OrganizationId);
 
     public IReadOnlyCollection<string> Roles =>
-        Principal?.FindAll(ClaimTypes.Role).Select(c => c.Value).ToArray() ?? [];
+        Principal?.FindAll(ChrmClaimTypes.ChurchRole).Select(c => c.Value).ToArray() ?? [];
+
+    public bool IsPlatformAdmin => Principal?.IsInRole(PlatformRoles.Admin) == true;
 
     private Guid GetGuid(string claimType) =>
         TryGetGuid(claimType, out var value) ? value : throw new UnauthorizedAccessException();

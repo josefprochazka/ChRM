@@ -1,61 +1,57 @@
 import type { DayOfWeek, ImportRowStatus, MembershipStatus, Role } from '../api/types'
+import { currentLanguage, t } from '../i18n'
 
-export const membershipLabel: Record<MembershipStatus, string> = { Member: 'Člen', NonMember: 'Nečlen' }
-
-export const roleLabel: Record<Role, string> = { Admin: 'Admin', Vedouci: 'Vedoucí', Clen: 'Člen' }
-
-export const dayLabel: Record<DayOfWeek, string> = {
-  Monday: 'pondělí',
-  Tuesday: 'úterý',
-  Wednesday: 'středa',
-  Thursday: 'čtvrtek',
-  Friday: 'pátek',
-  Saturday: 'sobota',
-  Sunday: 'neděle',
+/** Slovník, který překládá v okamžiku čtení – `roleLabel.Admin` vrátí text v aktuálním jazyce. */
+function translated<K extends string>(prefix: string): Record<K, string> {
+  return new Proxy({} as Record<K, string>, {
+    get: (_, key) => {
+      const path = `${prefix}.${String(key)}`
+      const text = t(path)
+      return text === path ? String(key) : text
+    },
+  })
 }
 
-export const days = Object.keys(dayLabel) as DayOfWeek[]
+export const membershipLabel = translated<MembershipStatus>('membership')
+export const roleLabel = translated<Role>('roles')
+export const dayLabel = translated<DayOfWeek>('days')
+export const importStatusLabel = translated<ImportRowStatus>('importStatus')
+export const auditActionLabel = translated<string>('audit')
+export const sectionLabel = translated<string>('sections')
 
-export const importStatusLabel: Record<ImportRowStatus, string> = {
-  Create: 'Vytvoří se',
-  Update: 'Doplní se',
-  Unchanged: 'Beze změny',
-  PossibleDuplicate: 'Možná duplicita',
-  DuplicateInFile: 'Duplicita v souboru',
-  Invalid: 'Chyba',
+export const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+export const fullName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName}` : p.firstName)
+
+/** „Jan N.“ – krátké jméno do buněk rozpisu (jako v sheetu). */
+export const shortName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName[0]}.` : p.firstName)
+
+const locale = () => (currentLanguage() === 'en' ? 'en-GB' : 'cs-CZ')
+
+const toDate = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, d)
 }
-
-export const auditActionLabel: Record<string, string> = {
-  AccessGranted: 'Udělen přístup',
-  AccessRevoked: 'Odebrán přístup',
-  RoleAdded: 'Přidána role',
-  RoleRemoved: 'Odebrána role',
-  PersonArchived: 'Člověk odebrán',
-  PersonRestored: 'Člověk obnoven',
-  ServiceAssigned: 'Přidělena služba',
-  ServiceRemoved: 'Odebrána služba',
-  ServiceTypeCreated: 'Nová služba v číselníku',
-  ServiceTypeChanged: 'Změna služby v číselníku',
-  PeopleImported: 'Import lidí',
-  InvitationSent: 'Odeslána pozvánka',
-  BootstrapAdminCreated: 'Založen první admin',
-}
-
-export const sectionLabel: Record<string, string> = { music: 'Hudební sekce' }
-
-export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`
-
-const dateFormat = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })
-const dateTimeFormat = new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'short', timeStyle: 'short' })
 
 /** "2026-10-12" → "12. 10. 2026" (bez posunu časové zóny). */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
-  const [y, m, d] = value.slice(0, 10).split('-').map(Number)
-  return dateFormat.format(new Date(y, m - 1, d))
+  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric', year: 'numeric' }).format(toDate(value))
 }
 
-export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value))
+/** "2026-12-20" → "20. 12." */
+export const formatDayMonth = (iso: string) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric' }).format(toDate(iso))
+
+/** "2026-12-20" → "neděle 20. prosince" */
+export const formatLongDate = (iso: string) =>
+  new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(toDate(iso))
+
+/** "2026-12-20" → "ne" */
+export const formatWeekday = (iso: string) => new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(toDate(iso))
+
+export const formatMonth = (iso: string) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(toDate(iso))
+
+export const formatDateTime = (value: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 
 /** Dnešek jako "YYYY-MM-DD" v místním čase. */
 export function todayIso(): string {
@@ -67,6 +63,17 @@ export function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d + days))
   return date.toISOString().slice(0, 10)
+}
+
+/** Kolik dní zbývá do data (0 = dnes). */
+export function daysUntil(iso: string): number {
+  return Math.round((toDate(iso).getTime() - toDate(todayIso()).getTime()) / 86_400_000)
+}
+
+/** „dnes“ / „zítra“ / „za 5 dní“ / „před 3 dny“. */
+export function relativeDay(iso: string): string {
+  const diff = daysUntil(iso)
+  return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(diff, 'day')
 }
 
 /** Pondělí týdne (stejně jako AttendanceRecord.WeekStartOf na serveru). */

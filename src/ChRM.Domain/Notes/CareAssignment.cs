@@ -24,16 +24,16 @@ public sealed class CareAssignment : OrganizationScopedEntity
 
     public static CareAssignment Create(Guid personId, Guid caregiverPersonId, DateOnly assignedOn) =>
         personId == caregiverPersonId
-            ? throw new DomainException("Člověk se nemůže věnovat sám sobě.")
+            ? throw new DomainException(L.T("Člověk se nemůže věnovat sám sobě.", "A person cannot care for themselves."))
             : new() { PersonId = personId, CaregiverPersonId = caregiverPersonId, AssignedOn = assignedOn };
 
     public void End(DateOnly endedOn)
     {
         if (!IsActive)
         {
-            throw new DomainException("Přiřazení už je ukončené.");
+            throw new DomainException(L.T("Přiřazení už je ukončené.", "The assignment has already ended."));
         }
 
-        EndedOn = endedOn >= AssignedOn ? endedOn : throw new DomainException("Datum ukončení je před datem přiřazení.");
+        EndedOn = endedOn >= AssignedOn ? endedOn : throw new DomainException(L.T("Datum ukončení je před datem přiřazení.", "The end date is before the start date."));
     }
 }

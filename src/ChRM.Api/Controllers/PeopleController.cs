@@ -8,14 +8,20 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ChRM.Api.Controllers;
 
-/// <summary>Aktuální uživatel – kdo jsem a co smím (React podle toho řídí viditelnost UI).</summary>
+/// <summary>Já v aktuálním kostele.</summary>
 [ApiController]
 [Route("api/me")]
 [Produces("application/json")]
 public sealed class MeController(IMeService me, INoteService notes) : ControllerBase
 {
-    [HttpGet]
-    public Task<MeDto> Get(CancellationToken cancellationToken) => me.GetAsync(cancellationToken);
+    /// <summary>Odklikl jsem informaci o tom, jaké údaje o mně kostel vede.</summary>
+    [HttpPost("privacy-notice")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> AcknowledgePrivacyNotice(CancellationToken cancellationToken)
+    {
+        await me.AcknowledgePrivacyNoticeAsync(cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>Lidé, kterým se věnuji.</summary>
     [HttpGet("people")]

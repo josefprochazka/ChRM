@@ -12,14 +12,16 @@ public static class RolePermissions
     // Ukázka: výchozí stav „vše zakázáno“ – role dostane jen výslovně vyjmenovaná oprávnění.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
-        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory),
+        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead),
         [Roles.Leader] = FrozenSet.Create(
             Permissions.PeopleDirectory,
             Permissions.PeopleDetails,
             Permissions.GroupsLead,
             Permissions.NotesReadAll,
-            Permissions.CareManage),
-        [Roles.Admin] = FrozenSet.Create([.. Permissions.Descriptions.Keys]),
+            Permissions.CareManage,
+            Permissions.ScheduleRead,
+            Permissions.ScheduleEdit),
+        [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     public static IReadOnlySet<string> ForRole(string role) =>

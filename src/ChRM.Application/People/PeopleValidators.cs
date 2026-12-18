@@ -9,8 +9,9 @@ internal sealed class CreatePersonRequestValidator : AbstractValidator<CreatePer
     public CreatePersonRequestValidator()
     {
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(Person.NameMaxLength);
-        RuleFor(x => x.LastName).NotEmpty().MaximumLength(Person.NameMaxLength);
+        RuleFor(x => x.LastName).MaximumLength(Person.NameMaxLength);
         RuleFor(x => x.Email).EmailAddress().MaximumLength(Person.EmailMaxLength).When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(Person.PhoneMaxLength);
         RuleFor(x => x.MembershipStatus).IsInEnum();
     }
 }
@@ -20,8 +21,9 @@ internal sealed class UpdatePersonRequestValidator : AbstractValidator<UpdatePer
     public UpdatePersonRequestValidator()
     {
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(Person.NameMaxLength);
-        RuleFor(x => x.LastName).NotEmpty().MaximumLength(Person.NameMaxLength);
+        RuleFor(x => x.LastName).MaximumLength(Person.NameMaxLength);
         RuleFor(x => x.Email).EmailAddress().MaximumLength(Person.EmailMaxLength).When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MaximumLength(Person.PhoneMaxLength);
         RuleFor(x => x.MembershipStatus).IsInEnum();
         RuleFor(x => x.Version).NotEmpty();
     }

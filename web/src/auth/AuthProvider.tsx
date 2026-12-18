@@ -1,34 +1,39 @@
 import { AbilityProvider } from '@casl/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { ApiError, api, refreshCsrfToken } from '../api/client'
 import type { Me } from '../api/types'
+import { currentLanguage, setLanguage } from '../i18n'
 import { defineAbilityFor } from './ability'
 import { AuthContext, type AuthState } from './authContext'
 
+const fetchMe = async (): Promise<Me | null> => {
+  try {
+    return await api.get<Me>('/api/account')
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-
-  const meQuery = useQuery({
-    queryKey: ['me'],
-    queryFn: async () => {
-      try {
-        return await api.get<Me>('/api/me')
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null
-        throw error
-      }
-    },
-    staleTime: 60_000,
-  })
+  const meQuery = useQuery({ queryKey: ['me'], queryFn: fetchMe, staleTime: 60_000 })
 
   const me = meQuery.data ?? null
-  const ability = useMemo(() => defineAbilityFor(me), [me])
+  const ability = useMemo(() => defineAbilityFor(me?.church ?? null), [me])
 
+  // Jazyk účtu má přednost (přihlášení z jiného zařízení).
+  useEffect(() => {
+    if (me && me.language !== currentLanguage()) void setLanguage(me.language)
+  }, [me])
+
+  /** Po přihlášení, přepnutí kostela apod. – všechno načíst znovu (data jiného kostela nesmí zůstat v cache). */
   const reload = useCallback(async () => {
     await refreshCsrfToken()
-    queryClient.clear()
-    await queryClient.fetchQuery({ queryKey: ['me'], queryFn: () => api.get<Me>('/api/me').catch(() => null) })
+    // Účet nechat v cache (sleduje ho AuthProvider), všechno ostatní zahodit.
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' })
+    queryClient.setQueryData(['me'], await fetchMe())
   }, [queryClient])
 
   const login = useCallback(
@@ -46,9 +51,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(['me'], null)
   }, [queryClient])
 
+  const switchChurch = useCallback(
+    async (churchId: string) => {
+      await api.post('/api/churches/switch', { churchId })
+      await reload()
+    },
+    [reload],
+  )
+
   const value = useMemo<AuthState>(
-    () => ({ me, isLoading: meQuery.isLoading, login, logout, reload }),
-    [me, meQuery.isLoading, login, logout, reload],
+    () => ({ me, church: me?.church ?? null, isLoading: meQuery.isLoading, login, logout, reload, switchChurch }),
+    [me, meQuery.isLoading, login, logout, reload, switchChurch],
   )
 
   return (

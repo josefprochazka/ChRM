@@ -1,68 +1,381 @@
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarHeart,
+  ChevronDown,
+  Church,
+  Columns3,
+  FileUp,
+  Globe,
+  Home,
+  Inbox,
+  LogOut,
+  Menu,
+  MessageSquareQuote,
+  Music,
+  Plus,
+  Settings,
+  Shield,
+  ShieldCheck,
+  UserCog,
+  Users,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { useAppAbility, useAuth } from '../auth/authContext'
 import { useCanViewSection } from '../auth/abilityHooks'
-import { fullName, roleLabel } from '../lib/labels'
+import { useAppAbility, useAuth } from '../auth/authContext'
+import { currentLanguage, setLanguage } from '../i18n'
+import { api } from '../api/client'
+import { fullName } from '../lib/labels'
+import { PrivacyNotice } from './PrivacyNotice'
+import { Avatar, cx } from './ui'
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  badge?: number
+  soon?: boolean
+  end?: boolean
+}
 
-export function Layout() {
-  const { me, logout } = useAuth()
+interface NavGroup {
+  key: string
+  label: ReactNode
+  icon: LucideIcon
+  items: NavItem[]
+}
+
+/** Strom navigace – skládá se podle schopností (co uživatel nesmí, to nevidí; server to stejně odmítne). */
+function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[] } {
+  const { t } = useTranslation()
+  const { me, church } = useAuth()
   const ability = useAppAbility()
   const canSeeMusic = useCanViewSection('music')
-  const navigate = useNavigate()
 
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
+  const home: NavItem = { to: '/', label: t('nav.home'), icon: Home, end: true }
+  const groups: NavGroup[] = []
+
+  if (church) {
+    const items: NavItem[] = [
+      { to: '/schedule', label: t('nav.schedule'), icon: CalendarDays },
+      { to: '/my', label: t('nav.myDuties'), icon: CalendarHeart },
+    ]
+    if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
+    items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
+    if (canSeeMusic) items.push({ to: '/music', label: t('nav.music'), icon: Music })
+    groups.push({ key: 'church', label: church.churchName, icon: Church, items })
+
+    const admin: NavItem[] = []
+    if (ability.can('manage', 'Access')) {
+      admin.push({ to: '/church/requests', label: t('nav.joinRequests'), icon: Inbox, badge: church.pendingJoinRequests })
+      admin.push({ to: '/admin', label: t('nav.access'), icon: UserCog })
+    }
+    if (ability.can('manage', 'Church')) admin.push({ to: '/church/settings', label: t('nav.churchSettings'), icon: Settings })
+    if (ability.can('setup', 'Schedule')) {
+      admin.push({ to: '/church/columns', label: t('nav.columns'), icon: Columns3 })
+      admin.push({ to: '/church/import', label: t('nav.import'), icon: FileUp })
+    }
+    if (admin.length) groups.push({ key: 'admin', label: t('nav.admin'), icon: ShieldCheck, items: admin })
   }
 
-  // Menu se skládá podle schopností z CASL – co uživatel nesmí, to nevidí (server to stejně odmítne).
+  groups.push({
+    key: 'personal',
+    label: t('nav.personal'),
+    icon: BookOpen,
+    items: [
+      { to: '/reading', label: t('nav.reading'), icon: BookOpen, soon: true },
+      { to: '/commentary', label: t('nav.commentary'), icon: MessageSquareQuote, soon: true },
+      { to: '/settings', label: t('nav.settings'), icon: Settings },
+      ...(me?.isPlatformAdmin ? [{ to: '/platform', label: t('nav.platform'), icon: Shield }] : []),
+    ],
+  })
+
+  const bottom: NavItem[] = church
+    ? [
+        home,
+        { to: '/schedule', label: t('nav.scheduleShort'), icon: CalendarDays },
+        { to: '/my', label: t('nav.myShort'), icon: CalendarHeart },
+        ...(ability.can('read', 'Person') ? [{ to: '/people', label: t('nav.people'), icon: Users }] : []),
+      ]
+    : [home, { to: '/settings', label: t('nav.settings'), icon: Settings }]
+
+  return { home, groups, bottom }
+}
+
+function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const { t } = useTranslation()
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
-          <NavLink to="/" className="mr-4 text-lg font-bold text-indigo-700">
-            ChRM
-          </NavLink>
-          <nav className="flex flex-1 flex-wrap gap-1">
-            <NavLink to="/" end className={linkClass}>
-              Přehled
-            </NavLink>
-            {ability.can('read', 'Person') && (
-              <NavLink to="/people" className={linkClass}>
-                Lidé
-              </NavLink>
-            )}
-            <NavLink to="/groups" className={linkClass}>
-              Skupinky
-            </NavLink>
-            {canSeeMusic && (
-              <NavLink to="/music" className={linkClass}>
-                Hudba
-              </NavLink>
-            )}
-            {ability.can('manage', 'Access') && (
-              <NavLink to="/admin" className={linkClass}>
-                Admin
-              </NavLink>
-            )}
-          </nav>
-          {me && (
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-slate-600">
-                {fullName(me)} <span className="text-slate-400">· {me.roles.filter((r) => r !== 'Clen').map((r) => roleLabel[r]).join(', ') || 'Člen'}</span>
-              </span>
-              <button type="button" onClick={handleLogout} className="text-indigo-700 hover:underline">
-                Odhlásit
-              </button>
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cx(
+          'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition',
+          isActive ? 'bg-indigo-50 font-semibold text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+        )
+      }
+    >
+      <item.icon size={17} className="shrink-0 opacity-80" />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.soon && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{t('common.soon')}</span>}
+      {!!item.badge && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{item.badge}</span>}
+    </NavLink>
+  )
+}
+
+function NavTree({ onNavigate }: { onNavigate?: () => void }) {
+  const { home, groups } = useNavigation()
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem('chrm.nav') ?? '{}'))
+
+  const toggle = (key: string) => {
+    const next = { ...collapsed, [key]: !collapsed[key] }
+    setCollapsed(next)
+    localStorage.setItem('chrm.nav', JSON.stringify(next))
+  }
+
+  return (
+    <nav className="space-y-4">
+      <SideLink item={home} onNavigate={onNavigate} />
+      {groups.map((group) => (
+        <div key={group.key}>
+          <button
+            type="button"
+            onClick={() => toggle(group.key)}
+            className="flex w-full items-center gap-2 px-2.5 pb-1 text-left text-[11px] font-semibold tracking-wider text-slate-400 uppercase hover:text-slate-600"
+          >
+            <span className="min-w-0 flex-1 truncate">{group.label}</span>
+            <ChevronDown size={14} className={cx('transition', collapsed[group.key] && '-rotate-90')} />
+          </button>
+          {!collapsed[group.key] && (
+            <div className="ml-1 space-y-0.5 border-l border-slate-200 pl-2">
+              {group.items.map((item) => (
+                <SideLink key={item.to} item={item} onNavigate={onNavigate} />
+              ))}
             </div>
           )}
         </div>
+      ))}
+    </nav>
+  )
+}
+
+function useClickOutside(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const handler = (event: MouseEvent) => ref.current && !ref.current.contains(event.target as Node) && onClose()
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [onClose])
+  return ref
+}
+
+/** Přepínač kostelů – jako přepínání skupin na Facebooku. */
+function ChurchSwitcher() {
+  const { t } = useTranslation()
+  const { me, church, switchChurch } = useAuth()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const ref = useClickOutside(() => setOpen(false))
+  if (!me) return null
+
+  return (
+    <div ref={ref} className="relative min-w-0">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex max-w-full min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-100"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
+          <Church size={17} />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-slate-900">{church?.churchName ?? t('nav.noChurch')}</span>
+          <span className="block truncate text-[11px] text-slate-500">{me.churches.length > 1 ? t('nav.switchChurch') : 'ChRM'}</span>
+        </span>
+        <ChevronDown size={15} className="shrink-0 text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-40 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          {me.churches.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={async () => {
+                setOpen(false)
+                if (!c.isCurrent) {
+                  await switchChurch(c.id)
+                  navigate('/')
+                }
+              }}
+              className={cx('flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50', c.isCurrent && 'bg-indigo-50')}
+            >
+              <Church size={16} className="text-indigo-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{c.name}</span>
+                {c.city && <span className="block truncate text-xs text-slate-500">{c.city}</span>}
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              navigate('/welcome')
+            }}
+            className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-slate-100 px-2.5 py-2 text-left text-sm text-indigo-700 hover:bg-indigo-50"
+          >
+            <Plus size={16} /> {t('nav.addChurch')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function LanguageSwitch({ compact }: { compact?: boolean }) {
+  const { me } = useAuth()
+  const { i18n } = useTranslation()
+  const next = currentLanguage() === 'cs' ? 'en' : 'cs'
+  const change = async () => {
+    await setLanguage(next)
+    if (me) await api.put('/api/account/language', { language: next }).catch(() => undefined)
+  }
+  return (
+    <button
+      type="button"
+      onClick={change}
+      className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+      title={next === 'en' ? 'English' : 'Čeština'}
+    >
+      <Globe size={15} />
+      {compact ? next.toUpperCase() : i18n.language.toUpperCase()}
+    </button>
+  )
+}
+
+function UserMenu() {
+  const { t } = useTranslation()
+  const { me, logout } = useAuth()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const ref = useClickOutside(() => setOpen(false))
+  if (!me) return null
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} className="rounded-full ring-indigo-200 hover:ring-4" aria-label={t('nav.account')}>
+        <Avatar firstName={me.firstName} lastName={me.lastName} />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <div className="border-b border-slate-100 px-2.5 pt-1 pb-2">
+            <p className="truncate text-sm font-semibold">{fullName(me)}</p>
+            <p className="truncate text-xs text-slate-500">{me.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              navigate('/settings')
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50"
+          >
+            <Settings size={16} /> {t('nav.settings')}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout()
+              navigate('/login')
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-rose-700 hover:bg-rose-50"
+          >
+            <LogOut size={16} /> {t('nav.logout')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Layout() {
+  const { t } = useTranslation()
+  const { church } = useAuth()
+  const { bottom } = useNavigation()
+  const [drawer, setDrawer] = useState(false)
+
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Horní lišta */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="flex h-14 items-center gap-2 px-3 lg:px-4">
+          <div className="min-w-0 flex-1 lg:w-64 lg:flex-none">
+            <ChurchSwitcher />
+          </div>
+          <div className="hidden flex-1 lg:block" />
+          <LanguageSwitch />
+          <UserMenu />
+        </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <Outlet />
-      </main>
+
+      <div className="flex">
+        {/* Strom vlevo (počítač) */}
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-4 lg:block">
+          <NavTree />
+        </aside>
+
+        <main className="min-w-0 flex-1 px-3 pt-4 pb-24 sm:px-5 lg:px-8 lg:pt-6 lg:pb-10">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Spodní lišta (mobil) */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        <div className="flex">
+          {bottom.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-indigo-700' : 'text-slate-500')
+              }
+            >
+              <item.icon size={21} />
+              {item.label}
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => setDrawer(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
+            <Menu size={21} />
+            {t('nav.menu')}
+            {!!church?.pendingJoinRequests && <span className="absolute mt-0.5 ml-6 h-2 w-2 rounded-full bg-rose-500" />}
+          </button>
+        </div>
+      </nav>
+
+      {/* Celý strom jako zásuvka (mobil) */}
+      {drawer && (
+        <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setDrawer(false)}>
+          <div className="absolute inset-y-0 right-0 w-80 max-w-[85vw] overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-lg font-bold text-indigo-700">ChRM</span>
+              <button type="button" onClick={() => setDrawer(false)} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" aria-label={t('common.close')}>
+                <X size={22} />
+              </button>
+            </div>
+            <NavTree onNavigate={() => setDrawer(false)} />
+          </div>
+        </div>
+      )}
+
+      {church?.privacyNoticePending && <PrivacyNotice />}
     </div>
   )
 }

@@ -46,14 +46,14 @@ public sealed class SmallGroup : OrganizationScopedEntity
 
     public void Update(string name, string? description, DayOfWeek? meetingDay, Guid leaderPersonId)
     {
-        Name = Guard.Required(name, NameMaxLength, "Název skupinky");
-        Description = Guard.Optional(description, DescriptionMaxLength, "Popis");
+        Name = Guard.Required(name, NameMaxLength, L.T("Název skupinky", "Group name"));
+        Description = Guard.Optional(description, DescriptionMaxLength, L.T("Popis", "Description"));
         MeetingDay = meetingDay is null || Enum.IsDefined(meetingDay.Value)
             ? meetingDay
-            : throw new DomainException("Neplatný den setkávání.");
+            : throw new DomainException(L.T("Neplatný den setkávání.", "Invalid meeting day."));
         LeaderPersonId = leaderPersonId != Guid.Empty
             ? leaderPersonId
-            : throw new DomainException("Skupinka musí mít vedoucího.");
+            : throw new DomainException(L.T("Skupinka musí mít vedoucího.", "A group must have a leader."));
     }
 
     public GroupMembership AddMember(Guid personId, DateOnly joinedOn)
@@ -61,7 +61,7 @@ public sealed class SmallGroup : OrganizationScopedEntity
         EnsureNotArchived();
         if (_memberships.Any(m => m.PersonId == personId && m.IsActive))
         {
-            throw new DomainException("Člověk už ve skupince je.");
+            throw new DomainException(L.T("Člověk už ve skupince je.", "The person is already in the group."));
         }
 
         var membership = GroupMembership.Create(Id, personId, joinedOn);
@@ -72,7 +72,7 @@ public sealed class SmallGroup : OrganizationScopedEntity
     public void RemoveMember(Guid personId, DateOnly leftOn)
     {
         var membership = _memberships.FirstOrDefault(m => m.PersonId == personId && m.IsActive)
-            ?? throw new DomainException("Člověk ve skupince není.");
+            ?? throw new DomainException(L.T("Člověk ve skupince není.", "The person is not in the group."));
         membership.End(leftOn);
     }
 
@@ -82,7 +82,7 @@ public sealed class SmallGroup : OrganizationScopedEntity
     {
         if (IsArchived)
         {
-            throw new DomainException("Skupinka je archivovaná.");
+            throw new DomainException(L.T("Skupinka je archivovaná.", "The group is archived."));
         }
     }
 }

@@ -11,7 +11,7 @@ import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Sel
 import { dayLabel, days, fullName } from '../lib/labels'
 
 export function GroupsPage() {
-  const { me } = useAuth()
+  const { church: me } = useAuth()
   const ability = useAppAbility()
   const canManage = ability.can('manage', 'Group')
   const [search, setSearch] = useState('')

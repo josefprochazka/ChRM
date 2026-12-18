@@ -1,7 +1,10 @@
+import { currentLanguage } from '../i18n'
+
 // Tenký fetch wrapper: cookie autentizace (credentials: 'same-origin'), antiforgery hlavička
-// pro změnové požadavky a chyby jako ProblemDetails (RFC 9457).
+// pro změnové požadavky, jazyk v Accept-Language a chyby jako ProblemDetails (RFC 9457).
 
 export interface ProblemDetails {
+  type?: string
   status?: number
   title?: string
   detail?: string
@@ -13,7 +16,7 @@ export class ApiError extends Error {
   readonly problem: ProblemDetails
 
   constructor(status: number, problem: ProblemDetails) {
-    super(problem.detail ?? problem.title ?? `Chyba ${status}`)
+    super(problem.detail ?? problem.title ?? `Error ${status}`)
     this.status = status
     this.problem = problem
   }
@@ -40,7 +43,7 @@ async function request<T>(method: Method, url: string, body?: unknown): Promise<
   }
 
   const isForm = body instanceof FormData
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': currentLanguage() }
   if (method !== 'GET' && csrfToken) headers['X-XSRF-TOKEN'] = csrfToken
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 

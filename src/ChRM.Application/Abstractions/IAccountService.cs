@@ -8,30 +8,27 @@ namespace ChRM.Application.Abstractions;
 /// </summary>
 public interface IAccountService
 {
-    /// <summary>Založí účet pro osobu s přístupem, pokud ještě neexistuje. Nový účet dostane roli Clen.</summary>
-    Task<bool> EnsureAccountAsync(Person person, CancellationToken cancellationToken);
+    /// <summary>
+    /// Když už existuje účet s ověřeným e-mailem osoby, propojí ho s ní hned (člověk kostel uvidí po obnovení stránky).
+    /// Vrací true, pokud se propojilo.
+    /// </summary>
+    Task<bool> TryLinkExistingAccountAsync(Person person, CancellationToken cancellationToken);
 
-    /// <summary>Pošle e-mail s odkazem na nastavení hesla (pro lidi bez Google účtu).</summary>
-    Task SendInvitationAsync(Guid personId, CancellationToken cancellationToken);
+    /// <summary>Pošle pozvánku do kostela – odkaz na registraci / přihlášení s předvyplněným e-mailem.</summary>
+    Task SendChurchInvitationAsync(Person person, CancellationToken cancellationToken);
 
-    /// <summary>Zneplatní všechna přihlášení osoby (změna security stamp) – další request už neprojde.</summary>
-    Task InvalidateSessionsAsync(Guid personId, CancellationToken cancellationToken);
+    /// <summary>Dá člověku vědět e-mailem, že ho admin přijal do kostela (když e-mail nejde odeslat, nic se neděje).</summary>
+    Task NotifyJoinApprovedAsync(Guid userId, string churchName, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<string>> GetRolesAsync(Guid personId, CancellationToken cancellationToken);
-
+    /// <summary>Stav účtů propojených s lidmi aktuálního kostela (klíč = Id osoby).</summary>
     Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken);
 
-    Task AddToRoleAsync(Guid personId, string role, CancellationToken cancellationToken);
-
-    Task RemoveFromRoleAsync(Guid personId, string role, CancellationToken cancellationToken);
-
-    /// <summary>Počet adminů, kteří se opravdu můžou přihlásit (osoba má přístup a není archivovaná).</summary>
-    Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken);
+    /// <summary>Jazyk účtu (pro e-maily) – „cs“ nebo „en“.</summary>
+    Task<string?> GetLanguageAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 public sealed record AccountInfo(
     Guid PersonId,
-    IReadOnlyList<string> Roles,
     bool HasPassword,
     bool HasGoogleLogin,
     bool EmailConfirmed,

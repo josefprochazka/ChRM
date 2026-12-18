@@ -4,6 +4,13 @@ import type {
   AdminUser,
   AttendanceOverview,
   AuditEntry,
+  ChurchSettings,
+  JoinRequest,
+  MySchedule,
+  PlatformOverview,
+  Schedule,
+  ScheduleCandidate,
+  ScheduleColumn,
   CareAssignment,
   GroupDetail,
   GroupListItem,
@@ -96,3 +103,28 @@ export function useApiMutation<TVariables, TResult = unknown>(fn: (variables: TV
     },
   })
 }
+
+// --- Kostel a rozpis ---
+
+export const useSchedule = (from?: string, to?: string) =>
+  useQuery({
+    queryKey: ['schedule', from, to],
+    queryFn: () => api.get<Schedule>(`/api/schedule${query({ from, to })}`),
+    placeholderData: (previous) => previous,
+  })
+
+export const useScheduleCandidates = (enabled: boolean) =>
+  useQuery({ queryKey: ['schedule-candidates'], queryFn: () => api.get<ScheduleCandidate[]>('/api/schedule/candidates'), enabled, staleTime: 60_000 })
+
+export const useMySchedule = () => useQuery({ queryKey: ['my-schedule'], queryFn: () => api.get<MySchedule>('/api/schedule/my') })
+
+export const useScheduleColumns = () =>
+  useQuery({ queryKey: ['schedule-columns'], queryFn: () => api.get<ScheduleColumn[]>('/api/schedule/columns') })
+
+export const useChurchSettings = (enabled = true) =>
+  useQuery({ queryKey: ['church-settings'], queryFn: () => api.get<ChurchSettings>('/api/church'), enabled })
+
+export const useJoinRequests = (enabled = true) =>
+  useQuery({ queryKey: ['join-requests'], queryFn: () => api.get<JoinRequest[]>('/api/church/join-requests'), enabled })
+
+export const usePlatform = () => useQuery({ queryKey: ['platform'], queryFn: () => api.get<PlatformOverview>('/api/platform/churches') })

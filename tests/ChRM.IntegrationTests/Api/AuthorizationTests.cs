@@ -6,13 +6,14 @@ namespace ChRM.IntegrationTests.Api;
 
 /// <summary>
 /// Ukázka: testy oprávnění – nepřihlášený dostane 401, přihlášený bez práva 403.
-/// Demo data: admin, vedouci (vede „Skupinka Vinohrady“), hudebnik a clen (oba členové skupinky).
+/// Demo data: admin (zakladatel), vedouci (vede „Skupinka Vinohrady“), clen (hudebnice, členka skupinky).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AuthorizationTests(ChrmApiFactory factory)
 {
     [Theory]
-    [InlineData("/api/me")]
+    [InlineData("/api/account")]
+    [InlineData("/api/schedule")]
     [InlineData("/api/people")]
     [InlineData("/api/groups")]
     [InlineData("/api/admin/users")]
@@ -39,7 +40,8 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
     [InlineData("/api/admin/users")]
     [InlineData("/api/admin/audit")]
     [InlineData("/api/people?hasAccess=true")]
-    [InlineData("/api/sections/music/musicians")]
+    [InlineData("/api/church")]
+    [InlineData("/api/schedule/columns")]
     public async Task Member_without_permission_gets_403(string url)
     {
         using var member = await factory.LoginAsAsync("clen@chrm.local");
@@ -102,7 +104,7 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
     [Fact]
     public async Task Music_section_is_visible_only_with_the_musician_service()
     {
-        using var musician = await factory.LoginAsAsync("hudebnik@chrm.local");
+        using var musician = await factory.LoginAsAsync("clen@chrm.local");
         using var leader = await factory.LoginAsAsync("vedouci@chrm.local");
 
         Assert.Equal(HttpStatusCode.OK, (await musician.GetAsync("/api/sections/music/musicians")).StatusCode);

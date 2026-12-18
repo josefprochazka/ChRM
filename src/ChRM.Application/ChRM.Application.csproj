@@ -16,4 +16,8 @@
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="ChRM.Domain.Common" />
+  </ItemGroup>
+
 </Project>

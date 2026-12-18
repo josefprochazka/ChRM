@@ -165,7 +165,7 @@ function CreatePersonForm({ onDone }: { onDone: () => void }) {
   const navigate = useNavigate()
   const form = useForm<PersonFormValues>({
     resolver: zodResolver(personSchema),
-    defaultValues: { firstName: '', lastName: '', email: '', membershipStatus: 'NonMember', firstVisitOn: '' },
+    defaultValues: { firstName: '', lastName: '', email: '', phone: '', membershipStatus: 'NonMember', firstVisitOn: '' },
   })
   const create = useApiMutation((values: PersonFormValues) => api.post<PersonDetail>('/api/people', toPersonInput(values)), [['people']])
 
@@ -204,6 +204,9 @@ export function PersonFields({ form }: { form: ReturnType<typeof useForm<PersonF
       </Field>
       <Field label="E-mail (nutný pro přístup do aplikace)" error={errors.email?.message}>
         <Input type="email" {...form.register('email')} />
+      </Field>
+      <Field label="Telefon" error={errors.phone?.message}>
+        <Input type="tel" {...form.register('phone')} />
       </Field>
       <Field label="Štítek">
         <Select {...form.register('membershipStatus')}>
