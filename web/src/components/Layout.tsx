@@ -117,7 +117,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
       className={({ isActive }) =>
         cx(
           'group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition',
-          isActive ? 'bg-indigo-50 font-semibold text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          isActive ? 'bg-indigo-50 font-semibold text-indigo-700 shadow-[inset_3px_0_0_var(--color-emerald-600)]' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
         )
       }
     >
@@ -191,7 +191,7 @@ function ChurchSwitcher() {
         onClick={() => setOpen(!open)}
         className="flex max-w-full min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-100"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-indigo-500 text-white">
           <Church size={17} />
         </span>
         <span className="min-w-0">
@@ -365,7 +365,7 @@ export function Layout() {
         <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setDrawer(false)}>
           <div className="absolute inset-y-0 right-0 w-80 max-w-[85vw] overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-lg font-bold text-indigo-700">ChRM</span>
+              <span className="text-lg font-bold text-emerald-700">ChRM</span>
               <button type="button" onClick={() => setDrawer(false)} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" aria-label={t('common.close')}>
                 <X size={22} />
               </button>
