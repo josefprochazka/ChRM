@@ -1,5 +1,6 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Churches;
+using ChRM.Application.Elders;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
 using ChRM.Infrastructure.Email;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
         services.AddScoped<IServiceTypeRepository, ServiceTypeRepository>();
         services.AddScoped<INoteRepository, NoteRepository>();
+        services.AddScoped<IElderNoteRepository, ElderNoteRepository>();
         services.AddScoped<ICareAssignmentRepository, CareAssignmentRepository>();
         services.AddScoped<IAuditLog, AuditLogRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();

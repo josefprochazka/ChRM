@@ -7,7 +7,8 @@ import { useAuth } from '../../auth/authContext'
 import { Badge, Button, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
 import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
 
-const assignableRoles: Role[] = ['Vedouci', 'Admin']
+// Bez role (a bez služby) člověk nic nevidí – čeká, až mu admin roli přidělí.
+const assignableRoles: Role[] = ['Clen', 'Starsi', 'Vedouci', 'Admin']
 
 export function UsersPage() {
   const users = useAdminUsers()

@@ -48,6 +48,9 @@ public static class Permissions
     /// <summary>Nastavení rozpisu – sloupce, import ze sheetu.</summary>
     public const string ScheduleSetup = "schedule.setup";
 
+    /// <summary>Zápisky ze staršovstva (čtení i psaní).</summary>
+    public const string EldersNotes = "elders.notes";
+
     /// <summary>Nastavení kostela – název, pozvánkový odkaz.</summary>
     public const string ChurchManage = "church.manage";
 
@@ -55,6 +58,7 @@ public static class Permissions
     [
         ScheduleRead, ScheduleEdit, ScheduleSetup, PeopleDirectory, PeopleDetails, PeopleManage, PeopleImport,
         GroupsManage, GroupsLead, NotesReadAll, CareManage, ServiceTypesManage, AccessManage, ChurchManage, AuditRead,
+        EldersNotes,
     ];
 
     public static string Describe(string permission) => permission switch
@@ -74,6 +78,7 @@ public static class Permissions
         AccessManage => L.T("Přístupy, role, pozvánky a žádosti o vstup", "Access, roles, invitations and join requests"),
         ChurchManage => L.T("Nastavení kostela a pozvánkový odkaz", "Church settings and invite link"),
         AuditRead => L.T("Auditní záznam", "Audit log"),
+        EldersNotes => L.T("Zápisky ze staršovstva", "Elders' meeting notes"),
         _ => permission,
     };
 }

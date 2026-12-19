@@ -6,6 +6,7 @@ import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPas
 import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/church/ChurchAdminPages'
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
+import { EldersPage } from './pages/EldersPage'
 import { GroupsPage } from './pages/GroupsPage'
 import { ComingSoonPage, HomePage } from './pages/HomePage'
 import { MusicPage } from './pages/MusicPage'
@@ -45,6 +46,7 @@ export function App() {
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:id" element={<GroupDetailPage />} />
             <Route path="music" element={<MusicPage />} />
+            <Route path="elders" element={<EldersPage />} />
             <Route path="church/settings" element={<ChurchSettingsPage />} />
             <Route path="church/requests" element={<JoinRequestsPage />} />
             <Route path="church/columns" element={<ColumnsPage />} />

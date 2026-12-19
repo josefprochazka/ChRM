@@ -17,6 +17,9 @@ public interface IChurchDirectory
 
     Task<JoinResultDto> JoinAsync(string inviteCode, JoinChurchRequest request, CancellationToken cancellationToken);
 
+    /// <summary>„Nejste to vy?“ – lidé bez účtu, jejichž jméno odpovídá zadanému (nejvýš 5).</summary>
+    Task<IReadOnlyList<PersonSuggestionDto>> SuggestPeopleAsync(string inviteCode, string name, CancellationToken cancellationToken);
+
     /// <summary>Propojí účet s osobami, které admini pozvali na jeho ověřený e-mail. Vrací počet nově propojených.</summary>
     Task<int> LinkInvitationsAsync(Guid userId, CancellationToken cancellationToken);
 }

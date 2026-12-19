@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Hand, Inbox, MessageSquareQuote, Users, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Hand, Hourglass, Inbox, MessageSquareQuote, NotebookPen, Users, UsersRound, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
 import { useMySchedule, useSchedule } from '../api/hooks'
@@ -145,6 +145,9 @@ export function HomePage() {
   const ability = useAppAbility()
   if (!church) return <Navigate to="/welcome" replace />
 
+  // Uvnitř kostela, ale bez role i služby – admin ještě nerozhodl, co uvidí.
+  const waiting = church.permissions.length === 0 && church.sections.length === 0
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
@@ -152,21 +155,36 @@ export function HomePage() {
         <p className="text-slate-500">{church.churchName}</p>
       </div>
 
+      {waiting && (
+        <Card className="flex items-start gap-4 border-amber-200 bg-amber-50">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-amber-600">
+            <Hourglass size={24} />
+          </span>
+          <div>
+            <p className="font-semibold text-amber-900">{t('home.waitingTitle')}</p>
+            <p className="text-sm text-amber-900/80">{t('home.waitingText')}</p>
+          </div>
+        </Card>
+      )}
+
       {ability.can('read', 'Schedule') && <NextDuty />}
       {ability.can('read', 'Schedule') && <ThisSunday />}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold tracking-wider text-slate-400 uppercase">{church.churchName}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />
-          <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />
-          {ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
-          <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />
-          {ability.can('manage', 'Access') && (
-            <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests} tone="rose" />
-          )}
-        </div>
-      </section>
+      {!waiting && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold tracking-wider text-slate-400 uppercase">{church.churchName}</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ability.can('read', 'Schedule') && <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />}
+            {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
+            {ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
+            {ability.can('read', 'Person') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}
+            {ability.can('read', 'Elders') && <Tile to="/elders" icon={NotebookPen} title={t('nav.elders')} text={t('home.eldersText')} tone="emerald" />}
+            {ability.can('manage', 'Access') && (
+              <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests} tone="rose" />
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold tracking-wider text-slate-400 uppercase">{t('nav.personal')}</h2>

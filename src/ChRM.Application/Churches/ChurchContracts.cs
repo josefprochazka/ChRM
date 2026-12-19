@@ -11,7 +11,11 @@ public sealed record InviteInfoDto(string ChurchName, string? City, bool IsMembe
 
 public sealed record CreateChurchRequest(string Name, string? City);
 
-public sealed record JoinChurchRequest(string? Message);
+/// <param name="ClaimedPersonId">Žadatel tvrdí, že je touto osobou ze seznamu (potvrdí admin).</param>
+public sealed record JoinChurchRequest(string? Message, Guid? ClaimedPersonId = null);
+
+/// <summary>Návrh „nejste to vy?“ – jen jméno a iniciála příjmení, aby se nedal vypsat celý seznam lidí.</summary>
+public sealed record PersonSuggestionDto(Guid PersonId, string DisplayName);
 
 public sealed record SwitchChurchRequest(Guid ChurchId);
 
@@ -28,7 +32,8 @@ public sealed record JoinRequestDto(
     JoinRequestMatchDto? SuggestedPerson);
 
 /// <summary>Návrh, se kterou osobou v seznamu žádost propojit (stejný e-mail nebo jméno).</summary>
-public sealed record JoinRequestMatchDto(Guid PersonId, string FirstName, string LastName, bool ByEmail);
+/// <param name="Claimed">Žadatel sám vybral „to jsem já“.</param>
+public sealed record JoinRequestMatchDto(Guid PersonId, string FirstName, string LastName, bool ByEmail, bool Claimed = false);
 
 /// <param name="ExistingPersonId">Propojit s osobou, která už v seznamu je (např. z rozpisu). Jinak se založí nová.</param>
 public sealed record ApproveJoinRequest(Guid? ExistingPersonId);

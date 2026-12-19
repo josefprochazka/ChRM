@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquareQuote,
   Music,
+  NotebookPen,
   Plus,
   Settings,
   Shield,
@@ -61,14 +62,19 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   const groups: NavGroup[] = []
 
   if (church) {
-    const items: NavItem[] = [
-      { to: '/schedule', label: t('nav.schedule'), icon: CalendarDays },
-      { to: '/my', label: t('nav.myDuties'), icon: CalendarHeart },
-    ]
-    if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
-    items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
+    // Co člověk nesmí, to v menu nevidí. Bez role a služby tu nezůstane nic (čeká na přiřazení).
+    const items: NavItem[] = []
+    if (ability.can('read', 'Schedule')) {
+      items.push({ to: '/schedule', label: t('nav.schedule'), icon: CalendarDays })
+      items.push({ to: '/my', label: t('nav.myDuties'), icon: CalendarHeart })
+    }
+    if (ability.can('read', 'Person')) {
+      items.push({ to: '/people', label: t('nav.people'), icon: Users })
+      items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
+    }
     if (canSeeMusic) items.push({ to: '/music', label: t('nav.music'), icon: Music })
-    groups.push({ key: 'church', label: church.churchName, icon: Church, items })
+    if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
+    if (items.length) groups.push({ key: 'church', label: church.churchName, icon: Church, items })
 
     const admin: NavItem[] = []
     if (ability.can('manage', 'Access')) {
@@ -98,9 +104,14 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   const bottom: NavItem[] = church
     ? [
         home,
-        { to: '/schedule', label: t('nav.scheduleShort'), icon: CalendarDays },
-        { to: '/my', label: t('nav.myShort'), icon: CalendarHeart },
+        ...(ability.can('read', 'Schedule')
+          ? [
+              { to: '/schedule', label: t('nav.scheduleShort'), icon: CalendarDays },
+              { to: '/my', label: t('nav.myShort'), icon: CalendarHeart },
+            ]
+          : []),
         ...(ability.can('read', 'Person') ? [{ to: '/people', label: t('nav.people'), icon: Users }] : []),
+        ...(ability.can('read', 'Elders') && !ability.can('read', 'Schedule') ? [{ to: '/elders', label: t('nav.elders'), icon: NotebookPen }] : []),
       ]
     : [home, { to: '/settings', label: t('nav.settings'), icon: Settings }]
 

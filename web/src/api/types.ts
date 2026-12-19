@@ -2,7 +2,7 @@
 
 export type MembershipStatus = 'Member' | 'NonMember'
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
-export type Role = 'Admin' | 'Vedouci' | 'Clen'
+export type Role = 'Admin' | 'Vedouci' | 'Starsi' | 'Clen'
 
 export interface PagedResult<T> {
   items: T[]
@@ -253,7 +253,23 @@ export interface JoinRequest {
   email: string
   message: string | null
   createdAt: string
-  suggestedPerson: { personId: string; firstName: string; lastName: string; byEmail: boolean } | null
+  suggestedPerson: { personId: string; firstName: string; lastName: string; byEmail: boolean; claimed: boolean } | null
+}
+
+/** „Nejste to vy?“ – jméno a iniciála příjmení osoby ze seznamu. */
+export interface PersonSuggestion {
+  personId: string
+  displayName: string
+}
+
+export interface ElderNote {
+  id: string
+  meetingOn: string
+  title: string
+  body: string
+  author: PersonRef
+  createdAt: string
+  updatedAt: string | null
 }
 
 export interface ChurchSettings {

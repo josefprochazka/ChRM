@@ -42,10 +42,17 @@ public sealed class JoinRequest : OrganizationScopedEntity
     /// <summary>Osoba, se kterou se účet po schválení propojil.</summary>
     public Guid? PersonId { get; private set; }
 
-    public static JoinRequest Create(Guid userId, string firstName, string? lastName, string email, string? message, DateTimeOffset now) =>
+    /// <summary>
+    /// Žadatel sám uvedl „to jsem já“ u osoby, která už v seznamu je (třeba z rozpisu).
+    /// Je to jen návrh – propojení vždy potvrzuje admin, jinak by se kdokoli mohl vydávat za kohokoli.
+    /// </summary>
+    public Guid? ClaimedPersonId { get; private set; }
+
+    public static JoinRequest Create(Guid userId, string firstName, string? lastName, string email, string? message, DateTimeOffset now, Guid? claimedPersonId = null) =>
         new()
         {
             UserId = userId,
+            ClaimedPersonId = claimedPersonId,
             FirstName = Guard.Required(firstName, People.Person.NameMaxLength, L.T("Jméno", "First name")),
             LastName = Guard.Optional(lastName, People.Person.NameMaxLength, L.T("Příjmení", "Last name")) ?? string.Empty,
             Email = Guard.Required(email, People.Person.EmailMaxLength, "E-mail"),

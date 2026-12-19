@@ -127,12 +127,48 @@ internal sealed partial class ChurchDirectory(
         var pending = await db.JoinRequests.AnyAsync(r => r.UserId == user.Id && r.Status == JoinRequestStatus.Pending, cancellationToken);
         if (!pending)
         {
-            db.JoinRequests.Add(JoinRequest.Create(user.Id, user.FirstName, user.LastName, user.Email!, request.Message, now));
+            // „To jsem já“ – uloží se jen u osoby, která je v tomto kostele a ještě nemá účet.
+            var claimed = request.ClaimedPersonId is { } claimedId
+                && await db.People.AnyAsync(p => p.Id == claimedId && p.UserId == null && p.ArchivedAt == null, cancellationToken)
+                ? request.ClaimedPersonId
+                : null;
+            db.JoinRequests.Add(JoinRequest.Create(user.Id, user.FirstName, user.LastName, user.Email!, request.Message, now, claimed));
             await db.SaveChangesAsync(cancellationToken);
             await NotifyAdminsAsync(church, $"{user.FirstName} {user.LastName}".Trim(), cancellationToken);
         }
 
         return new JoinResultDto(false, true);
+    }
+
+    public async Task<IReadOnlyList<PersonSuggestionDto>> SuggestPeopleAsync(string inviteCode, string name, CancellationToken cancellationToken)
+    {
+        RequireUser();
+        var words = PersonNameMatcher.Split(name);
+        if (words.Count == 0 || words[0].Length < 2)
+        {
+            return [];
+        }
+
+        var church = await FindByCodeAsync(inviteCode, cancellationToken);
+        tenant.Use(church.Id);
+
+        // Kdo už v kostele je, návrhy nepotřebuje.
+        var userId = currentUser.UserId;
+        if (await db.People.AnyAsync(p => p.UserId == userId && p.HasAccess && p.ArchivedAt == null, cancellationToken))
+        {
+            return [];
+        }
+
+        var candidates = await db.People.AsNoTracking()
+            .Where(p => p.UserId == null && p.ArchivedAt == null)
+            .Select(p => new { p.Id, p.FirstName, p.LastName })
+            .ToListAsync(cancellationToken);
+
+        return [.. candidates
+            .Where(c => PersonNameMatcher.Matches(words, c.FirstName, c.LastName))
+            .OrderBy(c => c.FirstName, StringComparer.CurrentCulture)
+            .Take(5)
+            .Select(c => new PersonSuggestionDto(c.Id, PersonNameMatcher.Display(c.FirstName, c.LastName)))];
     }
 
     public async Task<int> LinkInvitationsAsync(Guid userId, CancellationToken cancellationToken)

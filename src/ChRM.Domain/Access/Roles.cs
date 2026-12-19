@@ -2,15 +2,23 @@ namespace ChRM.Domain.Access;
 
 /// <summary>
 /// Role v kostele – platí vždy jen pro jeden kostel (člověk může být adminem v jednom a členem v jiném).
-/// Služby (hudebník, vítač…) nejsou role, ale štítky.
+/// Služby (hudebník, vítač…) nejsou role, ale štítky. Kdo má přístup bez role a bez služby,
+/// zatím nevidí nic („čeká na přiřazení“) – role přiděluje jen admin konkrétním lidem.
 /// </summary>
 public static class Roles
 {
     public const string Admin = "Admin";
     public const string Leader = "Vedouci";
+    public const string Elder = "Starsi";
     public const string Member = "Clen";
 
-    public static IReadOnlyList<string> All { get; } = [Admin, Leader, Member];
+    /// <summary>
+    /// Odvozená role (nepřiděluje se): člověk má aspoň jednu službu (hudebník, vítač…), takže vidí rozpis.
+    /// Doplňuje se do claimů při každém požadavku, v databázi uložená není.
+    /// </summary>
+    public const string Serving = "Sluzba";
+
+    public static IReadOnlyList<string> All { get; } = [Admin, Leader, Elder, Member];
 
     public static bool IsKnown(string role) => All.Contains(role, StringComparer.Ordinal);
 }

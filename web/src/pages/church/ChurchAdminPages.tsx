@@ -105,7 +105,11 @@ function JoinRequestCard({ request }: { request: JoinRequest }) {
         {linkTo ? (
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <Badge color="indigo">{fullName(linkTo)}</Badge>
-            {request.suggestedPerson?.personId === linkTo.id && <span className="text-xs text-slate-500">{request.suggestedPerson.byEmail ? t('requests.matchEmail') : t('requests.matchName')}</span>}
+            {request.suggestedPerson?.personId === linkTo.id && (
+              <span className={request.suggestedPerson.claimed ? 'text-xs font-medium text-emerald-700' : 'text-xs text-slate-500'}>
+                {request.suggestedPerson.claimed ? t('requests.matchClaimed') : request.suggestedPerson.byEmail ? t('requests.matchEmail') : t('requests.matchName')}
+              </span>
+            )}
             <button type="button" onClick={() => setLinkTo(null)} className="text-xs text-slate-500 hover:underline">
               {t('requests.newPersonInstead')}
             </button>

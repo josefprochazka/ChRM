@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, api } from '../api/client'
-import type { InviteInfo, JoinResult, MyChurch } from '../api/types'
+import type { InviteInfo, JoinResult, MyChurch, PersonSuggestion } from '../api/types'
 import { useAuth } from '../auth/authContext'
 import { LanguageSwitch } from '../components/Layout'
 import { Button, Card, ErrorMessage, Field, Input, Spinner, Textarea } from '../components/ui'
@@ -104,12 +104,22 @@ export function JoinPage() {
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<JoinResult | null>(null)
   const [error, setError] = useState<unknown>(null)
+  // „Nejste to vy?“ – předvyplní se jméno z účtu, dá se přepsat (v rozpisu může být pod přezdívkou).
+  const [name, setName] = useState(me ? `${me.firstName} ${me.lastName}`.trim() : '')
+  const [claimedId, setClaimedId] = useState<string | null>(null)
   const info = useQuery({ queryKey: ['invite', code, !!me], queryFn: () => api.get<InviteInfo>(`/api/churches/invite/${code}`) })
+  const canRequest = !!me && !!info.data && !info.data.isMember && !info.data.hasPendingRequest && !result
+  const suggestions = useQuery({
+    queryKey: ['invite-suggestions', code, name.trim()],
+    queryFn: () => api.get<PersonSuggestion[]>(`/api/churches/invite/${code}/suggestions?name=${encodeURIComponent(name.trim())}`),
+    enabled: canRequest && name.trim().length >= 2,
+    staleTime: 60_000,
+  })
 
   const join = async () => {
     setError(null)
     try {
-      const joined = await api.post<JoinResult>(`/api/churches/invite/${code}/join`, { message: message || null })
+      const joined = await api.post<JoinResult>(`/api/churches/invite/${code}/join`, { message: message || null, claimedPersonId: claimedId })
       if (joined.joined) {
         await reload()
         navigate('/')
@@ -188,8 +198,29 @@ export function JoinPage() {
                 </div>
               )}
 
-              {me && !info.data.isMember && !info.data.hasPendingRequest && !result && (
+              {canRequest && (
                 <div className="space-y-3">
+                  <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+                    <Field label={t('join.nameInList')}>
+                      <Input value={name} onChange={(e) => { setName(e.target.value); setClaimedId(null) }} />
+                    </Field>
+                    {(suggestions.data?.length ?? 0) > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-medium text-slate-700">{t('join.isThisYou')}</p>
+                        {suggestions.data!.map((s) => (
+                          <label key={s.personId} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+                            <input type="radio" name="claim" checked={claimedId === s.personId} onChange={() => setClaimedId(s.personId)} />
+                            {t('join.thatsMe', { name: s.displayName })}
+                          </label>
+                        ))}
+                        <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
+                          <input type="radio" name="claim" checked={claimedId === null} onChange={() => setClaimedId(null)} />
+                          {t('join.noneOfThem')}
+                        </label>
+                        <p className="text-xs text-slate-500">{t('join.claimHint')}</p>
+                      </div>
+                    )}
+                  </div>
                   <Field label={t('join.message')}>
                     <Textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('join.messagePlaceholder')} />
                   </Field>

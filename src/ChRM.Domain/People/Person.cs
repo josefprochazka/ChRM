@@ -44,7 +44,7 @@ public sealed class Person : OrganizationScopedEntity
     /// <summary>Přihlašovací účet propojený s touto osobou (jeden účet = nejvýš jedna osoba v kostele).</summary>
     public Guid? UserId { get; private set; }
 
-    /// <summary>Role v tomto kostele. Kdo má přístup, je vždy minimálně člen.</summary>
+    /// <summary>Role v tomto kostele. Prázdné = člověk je uvnitř, ale nic nevidí, dokud mu admin roli nepřidělí.</summary>
     public List<string> Roles { get; private set; } = [];
 
     /// <summary>Kdy člověk odklikl informaci o tom, jaké údaje o něm kostel vede (GDPR).</summary>
@@ -142,12 +142,8 @@ public sealed class Person : OrganizationScopedEntity
             throw new DomainException(L.T("Přístup lze dát jen člověku s e-mailem.", "Access can only be granted to a person with an e-mail."));
         }
 
+        // Role se nepřidávají samy – co člověk uvidí, rozhodne admin.
         HasAccess = true;
-        if (!Roles.Contains(Access.Roles.Member))
-        {
-            Roles = [.. Roles, Access.Roles.Member];
-        }
-
         UpdatedAt = now;
     }
 
@@ -175,7 +171,7 @@ public sealed class Person : OrganizationScopedEntity
 
     public bool HasRole(string role) => HasAccess && Roles.Contains(role, StringComparer.Ordinal);
 
-    /// <summary>Nastaví role v kostele. Člen je vždy (každý s přístupem).</summary>
+    /// <summary>Nastaví role v kostele. Prázdný seznam = přístup bez role (čeká na přiřazení).</summary>
     public void SetRoles(IEnumerable<string> roles, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(roles);
@@ -184,7 +180,7 @@ public sealed class Person : OrganizationScopedEntity
             throw new DomainException(L.T("Role lze přidělit jen člověku s přístupem.", "Roles can only be assigned to a person with access."));
         }
 
-        var desired = roles.Append(Access.Roles.Member).Distinct(StringComparer.Ordinal).ToList();
+        var desired = roles.Distinct(StringComparer.Ordinal).ToList();
         if (desired.FirstOrDefault(r => !Access.Roles.IsKnown(r)) is { } unknown)
         {
             throw new DomainException(L.T($"Neznámá role {unknown}.", $"Unknown role {unknown}."));

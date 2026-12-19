@@ -33,6 +33,11 @@ public sealed class ChrmClaimsPrincipalFactory(
             {
                 identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, role));
             }
+
+            if (membership.HasServices)
+            {
+                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, Domain.Access.Roles.Serving));
+            }
         }
 
         return identity;
@@ -52,8 +57,16 @@ public sealed class ChrmClaimsPrincipalFactory(
             .ToListAsync();
 
         var chosen = memberships.FirstOrDefault(m => m.OrganizationId == user.CurrentOrganizationId) ?? memberships.FirstOrDefault();
-        return chosen is null ? null : new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles);
+        if (chosen is null)
+        {
+            return null;
+        }
+
+        var hasServices = await db.PersonServices
+            .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
+            .AnyAsync(s => s.PersonId == chosen.Id && s.OrganizationId == chosen.OrganizationId && s.ServiceType.IsActive);
+        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices);
     }
 
-    internal sealed record ChurchMembership(Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles);
+    internal sealed record ChurchMembership(Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices);
 }

@@ -27,6 +27,29 @@ public sealed class RolePermissionsTests
     }
 
     [Fact]
+    public void Elder_sees_elders_notes_but_cannot_manage_access()
+    {
+        var permissions = RolePermissions.ForRole(Roles.Elder);
+
+        Assert.Contains(Permissions.EldersNotes, permissions);
+        Assert.DoesNotContain(Permissions.AccessManage, permissions);
+        Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Leader));
+        Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Member));
+    }
+
+    [Fact]
+    public void Someone_with_a_service_sees_only_the_rota()
+    {
+        Assert.Equal([Permissions.ScheduleRead], RolePermissions.ForRole(Roles.Serving));
+    }
+
+    [Fact]
+    public void Nobody_without_role_or_service_sees_anything()
+    {
+        Assert.Empty(RolePermissions.ForRoles([]));
+    }
+
+    [Fact]
     public void Admin_has_every_permission()
     {
         Assert.Equal(Permissions.All.Order(), RolePermissions.ForRole(Roles.Admin).Order());

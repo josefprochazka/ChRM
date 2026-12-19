@@ -94,6 +94,11 @@ public sealed class ChurchesController(IChurchDirectory churches) : ControllerBa
     [AllowAnonymous]
     public Task<InviteInfoDto> Invite(string code, CancellationToken cancellationToken) => churches.GetInviteInfoAsync(code, cancellationToken);
 
+    /// <summary>„Nejste to vy?“ – při žádosti o vstup nabídne lidi ze seznamu (např. z rozpisu) se stejným jménem.</summary>
+    [HttpGet("invite/{code}/suggestions")]
+    public Task<IReadOnlyList<PersonSuggestionDto>> Suggestions(string code, [FromQuery] string? name, CancellationToken cancellationToken) =>
+        churches.SuggestPeopleAsync(code, name ?? string.Empty, cancellationToken);
+
     [HttpPost("invite/{code}/join")]
     public async Task<JoinResultDto> Join(string code, JoinChurchRequest request, IValidator<JoinChurchRequest> validator, CancellationToken cancellationToken)
     {

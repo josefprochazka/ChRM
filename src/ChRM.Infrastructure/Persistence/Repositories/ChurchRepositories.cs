@@ -43,6 +43,14 @@ internal sealed class JoinRequestRepository(ChrmDbContext db) : IJoinRequestRepo
 
         return [.. requests.Select(r =>
         {
+            // Žadatel sám vybral „to jsem já“ – má přednost, admin to jen potvrdí.
+            var claimed = r.ClaimedPersonId is { } claimedId ? candidates.FirstOrDefault(c => c.Id == claimedId) : null;
+            if (claimed is not null)
+            {
+                return new JoinRequestDto(r.Id, r.FirstName, r.LastName, r.Email, r.Message, r.CreatedAt,
+                    new JoinRequestMatchDto(claimed.Id, claimed.FirstName, claimed.LastName, claimed.NormalizedEmail == Domain.People.Person.NormalizeEmail(r.Email), true));
+            }
+
             var email = Domain.People.Person.NormalizeEmail(r.Email);
             var byEmail = candidates.FirstOrDefault(c => c.NormalizedEmail == email);
             var byName = byEmail ?? SingleOrNull(candidates.Where(c =>

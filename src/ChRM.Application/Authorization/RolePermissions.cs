@@ -13,6 +13,10 @@ public static class RolePermissions
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
         [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead),
+
+        // Kdo slouží (hudebník, vítač…), vidí rozpis a své služby, i když jinou roli nemá.
+        [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.EldersNotes),
         [Roles.Leader] = FrozenSet.Create(
             Permissions.PeopleDirectory,
             Permissions.PeopleDetails,

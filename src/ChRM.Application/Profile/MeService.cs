@@ -76,7 +76,7 @@ internal sealed class MeService(
             person.FirstName,
             person.LastName,
             person.Email,
-            [.. currentUser.Roles],
+            [.. currentUser.Roles.Where(Domain.Access.Roles.IsKnown)],
             [.. RolePermissions.ForRoles(currentUser.Roles).Order(StringComparer.Ordinal)],
             serviceCodes,
             [.. ServiceSections.RequiredServiceCodes

@@ -1,5 +1,7 @@
 using System.Net;
 using ChRM.Application.Churches;
+using ChRM.Application.Elders;
+using ChRM.Application.People;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
 using ChRM.Application.Schedule;
@@ -11,6 +13,8 @@ namespace ChRM.IntegrationTests.Api;
 [Collection(ApiTestGroup.Name)]
 public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
 {
+    private static readonly string[] MemberRole = ["Clen"];
+
     [Fact]
     public async Task New_church_gets_default_rota_and_founder_is_admin()
     {
@@ -45,8 +49,48 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         var request = requests.Single(r => r.Email == email);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/church/join-requests/{request.Id}/approve", new { })).StatusCode);
 
+        // Po schválení je uvnitř, ale bez role nevidí nic – co uvidí, rozhodne admin.
+        var me = await applicant.GetJsonAsync<MeDto>("/api/account");
+        Assert.Equal("Kostel Ukázka", me.Church?.ChurchName);
+        Assert.Empty(me.Church!.Permissions);
+        Assert.Equal(HttpStatusCode.Forbidden, (await applicant.GetAsync("/api/schedule")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{me.Church.PersonId}/roles", new { roles = MemberRole })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await applicant.GetAsync("/api/schedule")).StatusCode);
-        Assert.Equal("Kostel Ukázka", (await applicant.GetJsonAsync<MeDto>("/api/account")).Church?.ChurchName);
+    }
+
+    [Fact]
+    public async Task Applicant_can_say_that_is_me_and_admin_links_the_existing_person()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var settings = await admin.GetJsonAsync<ChurchSettingsDto>("/api/church");
+        var fromRota = await admin.PostJsonAsync<PersonDetailDto>("/api/people", new { firstName = "Ondřejka", membershipStatus = "Member" });
+        var (_, email) = await factory.CreateAccountAsync("Ondrejka");
+        using var applicant = await factory.LoginAsAsync(email);
+
+        var suggestions = await applicant.GetJsonAsync<List<PersonSuggestionDto>>($"/api/churches/invite/{settings.InviteCode}/suggestions?name=ondrejka");
+        Assert.Contains(suggestions, s => s.PersonId == fromRota.Id && s.DisplayName == "Ondřejka");
+
+        await applicant.PostJsonAsync<JoinResultDto>($"/api/churches/invite/{settings.InviteCode}/join", new { claimedPersonId = fromRota.Id });
+        var request = (await admin.GetJsonAsync<List<JoinRequestDto>>("/api/church/join-requests")).Single(r => r.Email == email);
+        Assert.Equal(fromRota.Id, request.SuggestedPerson?.PersonId);
+        Assert.True(request.SuggestedPerson!.Claimed);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/church/join-requests/{request.Id}/approve", new { existingPersonId = fromRota.Id })).StatusCode);
+        Assert.Equal(fromRota.Id, (await applicant.GetJsonAsync<MeDto>("/api/account")).Church?.PersonId);
+    }
+
+    [Fact]
+    public async Task Only_elders_and_admin_see_elders_notes()
+    {
+        var (_, memberEmail) = await factory.CreateUserAsync("Clenka");
+        var (_, elderEmail) = await factory.CreateUserAsync("Starsi", "Starsi");
+        using var member = await factory.LoginAsAsync(memberEmail);
+        using var elder = await factory.LoginAsAsync(elderEmail);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/elders/notes")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await elder.PostAsync("/api/elders/notes", new { meetingOn = "2026-12-01", title = "Schůze", body = "Zápis" })).StatusCode);
+        Assert.Contains(await elder.GetJsonAsync<List<ElderNoteDto>>("/api/elders/notes"), n => n.Title == "Schůze");
     }
 
     [Fact]

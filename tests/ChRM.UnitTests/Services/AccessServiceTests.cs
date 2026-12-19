@@ -73,13 +73,14 @@ public sealed class AccessServiceTests
     }
 
     [Fact]
-    public async Task Member_role_is_always_kept()
+    public async Task All_roles_can_be_removed_so_the_person_waits_for_assignment()
     {
         GivenRoles(Roles.Member);
 
         await CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([]), CancellationToken.None);
 
-        Assert.Equal([Roles.Member], _person.Roles);
+        Assert.Empty(_person.Roles);
+        Assert.True(_person.HasAccess);
     }
 
     [Fact]

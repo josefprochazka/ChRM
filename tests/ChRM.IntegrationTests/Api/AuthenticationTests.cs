@@ -134,7 +134,7 @@ public sealed partial class AuthenticationTests(ChrmApiFactory factory)
 
         Assert.True(grant.AccountLinked);
         using var user = await factory.LoginAsAsync(email);
-        Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/api/schedule")).StatusCode);
+        Assert.Equal("Kostel Ukázka", (await user.GetJsonAsync<MeDto>("/api/account")).Church?.ChurchName);
     }
 
     [GeneratedRegex(@"confirm-email\?userId=(?<user>[0-9a-f-]+)&token=(?<token>[A-Za-z0-9_\-]+)")]

@@ -1,5 +1,6 @@
 using System.Reflection;
 using ChRM.Domain.Audit;
+using ChRM.Domain.Elders;
 using ChRM.Domain.Groups;
 using ChRM.Domain.Notes;
 using ChRM.Domain.Organizations;
@@ -42,6 +43,8 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
     public DbSet<PersonNote> Notes => Set<PersonNote>();
 
     public DbSet<CareAssignment> CareAssignments => Set<CareAssignment>();
+
+    public DbSet<ElderNote> ElderNotes => Set<ElderNote>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 

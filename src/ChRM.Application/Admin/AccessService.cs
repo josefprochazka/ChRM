@@ -51,6 +51,7 @@ internal sealed class AccessService(
             var roles = row.HasAccess ? row.Roles : [];
             var serviceCodes = row.Services.Select(s => s.Code).ToHashSet(StringComparer.Ordinal);
             var isAdmin = roles.Contains(Roles.Admin);
+            IReadOnlyList<string> effectiveRoles = row.HasAccess && row.Services.Count > 0 ? [.. roles, Roles.Serving] : roles;
 
             return new AdminUserDto(
                 row.PersonId,
@@ -64,7 +65,7 @@ internal sealed class AccessService(
                 row.Services,
                 roles,
                 account is null ? null : new AccountStatusDto(account.HasPassword, account.HasGoogleLogin, account.EmailConfirmed, account.IsLockedOut),
-                [.. RolePermissions.ForRoles(roles).Order(StringComparer.Ordinal)],
+                [.. RolePermissions.ForRoles(effectiveRoles).Order(StringComparer.Ordinal)],
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)]);
