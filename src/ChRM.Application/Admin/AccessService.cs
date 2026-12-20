@@ -65,7 +65,7 @@ internal sealed class AccessService(
                 row.Services,
                 roles,
                 account is null ? null : new AccountStatusDto(account.HasPassword, account.HasGoogleLogin, account.EmailConfirmed, account.IsLockedOut),
-                [.. RolePermissions.ForRoles(effectiveRoles).Order(StringComparer.Ordinal)],
+                [.. RolePermissions.Effective(effectiveRoles, currentUser.Modules).Order(StringComparer.Ordinal)],
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)]);

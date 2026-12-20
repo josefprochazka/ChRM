@@ -33,6 +33,9 @@ public sealed class Organization : Entity
 
     public bool IsBlocked => BlockedAt is not null;
 
+    /// <summary>Zapnuté moduly (<see cref="ChurchModules"/>).</summary>
+    public List<string> Modules { get; private set; } = [];
+
     public static Organization Create(string name, string? city, Guid? createdByUserId, DateTimeOffset now)
     {
         var organization = new Organization
@@ -40,6 +43,7 @@ public sealed class Organization : Entity
             CreatedAt = now,
             CreatedByUserId = createdByUserId,
             InviteCode = SecureCode.Create(InviteCodeLength),
+            Modules = [.. ChurchModules.Default],
         };
         organization.Rename(name, city);
         return organization;
@@ -53,6 +57,17 @@ public sealed class Organization : Entity
 
     /// <summary>Nový pozvánkový odkaz – starý přestane platit (např. když unikl ven).</summary>
     public void RegenerateInviteCode() => InviteCode = SecureCode.Create(InviteCodeLength);
+
+    public void SetModules(IEnumerable<string> modules)
+    {
+        var desired = modules.ToList();
+        if (desired.FirstOrDefault(m => !ChurchModules.IsKnown(m)) is { } unknown)
+        {
+            throw new DomainException(L.T($"Neznámý modul: {unknown}", $"Unknown module: {unknown}"));
+        }
+
+        Modules = ChurchModules.Normalize(desired);
+    }
 
     public void Block(DateTimeOffset now) => BlockedAt ??= now;
 

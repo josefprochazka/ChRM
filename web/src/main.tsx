@@ -18,6 +18,11 @@ const queryClient = new QueryClient({
   },
 })
 
+// Service worker je podmínka instalace appky (PWA) – jen na HTTPS nebo localhostu.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

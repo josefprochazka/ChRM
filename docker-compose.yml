@@ -1,26 +1,30 @@
-# Ukázka: lokální vývoj jedním příkazem – `docker compose up --build`
+# Lokální běh jedním příkazem – `docker compose up --build -d`
 #   aplikace (API + React):  http://localhost:8090
 #   e-maily (Mailpit):       http://localhost:8025
-#   PostgreSQL:              localhost:5433 (chrm / heslo z .env; 5433, ať se nepere s lokálním PostgreSQL)
+#   MySQL 8.0:               localhost:3307 (chrm / heslo z .env; 3307, ať se nepere s lokální MySQL)
+# Databáze je nastavená stejně jako na produkčním serveru (MySQL 8.0, utf8mb4, česká kolace).
+# Data zůstávají ve svazku mysql-data i po vypnutí. Záloha/obnova: scripts\zaloha.ps1, scripts\obnova.ps1.
 
 name: chrm
 
 services:
   db:
-    image: postgres:17
+    image: mysql:8.0
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_cs_0900_ai_ci"]
     environment:
-      POSTGRES_DB: chrm
-      POSTGRES_USER: chrm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chrm_dev_password}
+      MYSQL_DATABASE: chrm
+      MYSQL_USER: chrm
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-chrm_dev_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-chrm_dev_root_password}
     ports:
-      - "${DB_PORT:-5433}:5432"
+      - "${DB_PORT:-3307}:3306"
     volumes:
-      - pg-data:/var/lib/postgresql/data
+      - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U chrm -d chrm"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u chrm -p$$MYSQL_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
 
   mailpit:
     image: axllent/mailpit:v1.27
@@ -41,12 +45,12 @@ services:
       - "${APP_PORT:-8090}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Host=db;Port=5432;Database=chrm;Username=chrm;Password=${POSTGRES_PASSWORD:-chrm_dev_password}"
+      ConnectionStrings__Database: "Server=db;Port=3306;Database=chrm;User=chrm;Password=${MYSQL_PASSWORD:-chrm_dev_password}"
       Database__ApplyMigrationsOnStartup: "true"
       App__PublicBaseUrl: "http://localhost:${APP_PORT:-8090}"
       Bootstrap__PlatformAdminEmail: ${ADMIN_EMAIL:-admin@chrm.local}
-      Bootstrap__DevelopmentPassword: ${DEV_PASSWORD:-Demo-heslo-123}
-      Bootstrap__DevelopmentDemoData: "true"
+      Bootstrap__DevelopmentPassword: ${DEV_PASSWORD-Demo-heslo-123}
+      Bootstrap__DevelopmentDemoData: ${DEMO_DATA-true}
       Email__Provider: Smtp
       Email__Smtp__Host: mailpit
       Email__Smtp__Port: "1025"
@@ -57,5 +61,5 @@ services:
       - dp-keys:/keys
 
 volumes:
-  pg-data:
+  mysql-data:
   dp-keys:

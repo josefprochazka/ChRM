@@ -56,7 +56,7 @@ public sealed class RolePermissionsTests
     }
 
     [Theory]
-    [InlineData("Hudebnik")]
+    [InlineData("Kuchar")]
     [InlineData("admin")] // role jsou case-sensitive, nic se nedomýšlí
     [InlineData("")]
     public void Unknown_role_gets_nothing(string role)

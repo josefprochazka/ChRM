@@ -51,14 +51,26 @@ public static class Permissions
     /// <summary>Zápisky ze staršovstva (čtení i psaní).</summary>
     public const string EldersNotes = "elders.notes";
 
-    /// <summary>Nastavení kostela – název, pozvánkový odkaz.</summary>
+    /// <summary>Nastavení kostela – název, pozvánkový odkaz, moduly.</summary>
     public const string ChurchManage = "church.manage";
+
+    /// <summary>Písně – seznam, co se kdy zpívalo, statistiky (jen čtení).</summary>
+    public const string SongsRead = "songs.read";
+
+    /// <summary>Písně – přidávání písní a zapisování, co se v neděli zpívalo, import.</summary>
+    public const string SongsEdit = "songs.edit";
+
+    /// <summary>Kapely a jejich vedoucí (čtení).</summary>
+    public const string BandsRead = "bands.read";
+
+    /// <summary>Zakládání kapel, členové a vedoucí.</summary>
+    public const string BandsManage = "bands.manage";
 
     public static IReadOnlyList<string> All { get; } =
     [
         ScheduleRead, ScheduleEdit, ScheduleSetup, PeopleDirectory, PeopleDetails, PeopleManage, PeopleImport,
         GroupsManage, GroupsLead, NotesReadAll, CareManage, ServiceTypesManage, AccessManage, ChurchManage, AuditRead,
-        EldersNotes,
+        EldersNotes, SongsRead, SongsEdit, BandsRead, BandsManage,
     ];
 
     public static string Describe(string permission) => permission switch
@@ -79,6 +91,10 @@ public static class Permissions
         ChurchManage => L.T("Nastavení kostela a pozvánkový odkaz", "Church settings and invite link"),
         AuditRead => L.T("Auditní záznam", "Audit log"),
         EldersNotes => L.T("Zápisky ze staršovstva", "Elders' meeting notes"),
+        SongsRead => L.T("Písně (čtení, statistiky)", "Songs (read, statistics)"),
+        SongsEdit => L.T("Zapisování písní a co se zpívalo", "Editing songs and what was sung"),
+        BandsRead => L.T("Kapely a jejich vedoucí", "Bands and their leaders"),
+        BandsManage => L.T("Správa kapel", "Managing bands"),
         _ => permission,
     };
 }

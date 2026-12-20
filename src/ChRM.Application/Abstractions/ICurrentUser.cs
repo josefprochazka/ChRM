@@ -25,6 +25,9 @@ public interface ICurrentUser
     /// <summary>Role v aktuálním kostele.</summary>
     IReadOnlyCollection<string> Roles { get; }
 
+    /// <summary>Zapnuté moduly aktuálního kostela – vypnutý modul = jeho oprávnění nemá nikdo.</summary>
+    IReadOnlyCollection<string> Modules { get; }
+
     bool IsPlatformAdmin { get; }
 }
 
@@ -33,7 +36,10 @@ public static class CurrentUserExtensions
     public static bool IsAdmin(this ICurrentUser user) => user.Roles.Contains(RoleNames.Admin);
 
     public static bool HasPermission(this ICurrentUser user, string permission) =>
-        RolePermissions.HasPermission(user.Roles, permission);
+        RolePermissions.HasEffectivePermission(user.Roles, user.Modules, permission);
+
+    public static IReadOnlySet<string> EffectivePermissions(this ICurrentUser user) =>
+        RolePermissions.Effective(user.Roles, user.Modules);
 
     public static void EnsurePermission(this ICurrentUser user, string permission)
     {

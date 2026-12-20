@@ -18,6 +18,7 @@ public sealed record ChurchMeDto(
     string? Email,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> Modules,
     IReadOnlyList<string> ServiceCodes,
     IReadOnlyList<string> Sections,
     IReadOnlyList<Guid> LedGroupIds,
@@ -77,7 +78,8 @@ internal sealed class MeService(
             person.LastName,
             person.Email,
             [.. currentUser.Roles.Where(Domain.Access.Roles.IsKnown)],
-            [.. RolePermissions.ForRoles(currentUser.Roles).Order(StringComparer.Ordinal)],
+            [.. currentUser.EffectivePermissions().Order(StringComparer.Ordinal)],
+            [.. Domain.Organizations.ChurchModules.Normalize(currentUser.Modules)],
             serviceCodes,
             [.. ServiceSections.RequiredServiceCodes
                 .Where(s => isAdmin || serviceCodes.Contains(s.Value, StringComparer.Ordinal))

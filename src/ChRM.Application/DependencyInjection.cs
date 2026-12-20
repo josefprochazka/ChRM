@@ -1,4 +1,6 @@
 using ChRM.Application.Admin;
+using ChRM.Application.Bands;
+using ChRM.Application.Songs;
 using ChRM.Application.Churches;
 using ChRM.Application.Elders;
 using ChRM.Application.Common;
@@ -29,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<IServiceTypeService, ServiceTypeService>();
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<IElderNoteService, ElderNoteService>();
+        services.AddScoped<ISongService, SongService>();
+        services.AddScoped<IBandService, BandService>();
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<IMeService, MeService>();

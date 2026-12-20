@@ -1,0 +1,115 @@
+using System.Globalization;
+using System.Text;
+using ChRM.Domain.Common;
+
+namespace ChRM.Domain.Songs;
+
+/// <summary>Píseň ve zpěvníku kostela. Název je v kostele jedinečný (bez ohledu na velikost písmen a diakritiku).</summary>
+public sealed class Song : OrganizationScopedEntity
+{
+    public const int NameMaxLength = 200;
+    public const int AuthorMaxLength = 200;
+    public const int KeyMaxLength = 20;
+    public const int LinkMaxLength = 500;
+    public const int NoteMaxLength = 2000;
+    public const int LyricsMaxLength = 20000;
+
+    private Song()
+    {
+    }
+
+    public string Name { get; private set; } = null!;
+
+    /// <summary>Název bez diakritiky a malými písmeny – pro hledání a kontrolu duplicit.</summary>
+    public string NormalizedName { get; private set; } = null!;
+
+    public string? Author { get; private set; }
+
+    /// <summary>Tónina (např. „G“, „Ami“).</summary>
+    public string? Key { get; private set; }
+
+    /// <summary>Odkaz na nahrávku nebo akordy.</summary>
+    public string? Link { get; private set; }
+
+    public string? Note { get; private set; }
+
+    /// <summary>Text s akordy (zpěvník).</summary>
+    public string? Lyrics { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Vyřazená píseň – nenabízí se, historie zůstává.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public static Song Create(string name, DateTimeOffset now)
+    {
+        var song = new Song { CreatedAt = now };
+        song.Rename(name);
+        return song;
+    }
+
+    public void Rename(string name)
+    {
+        Name = Guard.Required(name, NameMaxLength, L.T("Název písně", "Song name"));
+        NormalizedName = NormalizeName(Name);
+    }
+
+    public void SetDetails(string? author, string? key, string? link, string? note, string? lyrics)
+    {
+        Author = Guard.Optional(author, AuthorMaxLength, L.T("Autor", "Author"));
+        Key = Guard.Optional(key, KeyMaxLength, L.T("Tónina", "Key"));
+        Link = Guard.Optional(link, LinkMaxLength, L.T("Odkaz", "Link"));
+        Note = Guard.Optional(note, NoteMaxLength, L.T("Poznámka", "Note"));
+        Lyrics = Guard.Optional(lyrics, LyricsMaxLength, L.T("Text", "Lyrics"));
+    }
+
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    public void Restore() => ArchivedAt = null;
+
+    /// <summary>„Ať požehnán je Bůh“ → „at pozehnan je buh“ (pro duplicity a hledání).</summary>
+    public static string NormalizeName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var decomposed = name.Trim().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        var lastWasSpace = false;
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!lastWasSpace)
+                {
+                    builder.Append(' ');
+                }
+
+                lastWasSpace = true;
+                continue;
+            }
+
+            builder.Append(char.ToLowerInvariant(ch));
+            lastWasSpace = false;
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+}
+
+/// <summary>Píseň zazněla v daný den (neděle, akce). Jeden den = nejvýš jednou.</summary>
+public sealed class SongPlay : OrganizationScopedEntity
+{
+    private SongPlay()
+    {
+    }
+
+    public Guid SongId { get; private set; }
+
+    public DateOnly PlayedOn { get; private set; }
+
+    public static SongPlay Create(Guid songId, DateOnly playedOn) => new() { SongId = songId, PlayedOn = playedOn };
+}

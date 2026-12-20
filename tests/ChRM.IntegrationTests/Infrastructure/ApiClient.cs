@@ -49,6 +49,20 @@ public sealed class ApiClient(HttpClient http) : IDisposable
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
     }
 
+    /// <summary>Nahrání souboru (multipart/form-data, pole „file“).</summary>
+    public async Task<HttpResponseMessage> PostFileAsync(string url, string fileName, byte[] content)
+    {
+        if (_csrfToken is null)
+        {
+            await RefreshCsrfAsync();
+        }
+
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(content), "file", fileName } };
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+        request.Headers.Add("X-XSRF-TOKEN", _csrfToken);
+        return await http.SendAsync(request);
+    }
+
     public void Dispose() => http.Dispose();
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)

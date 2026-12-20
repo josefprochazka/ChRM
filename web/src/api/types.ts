@@ -2,7 +2,11 @@
 
 export type MembershipStatus = 'Member' | 'NonMember'
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
-export type Role = 'Admin' | 'Vedouci' | 'Starsi' | 'Clen'
+export type Role = 'Admin' | 'Vedouci' | 'Starsi' | 'Hudebnik' | 'Clen'
+
+/** Moduly kostela – admin zapíná jen to, co sbor používá. */
+export type ChurchModule = 'schedule' | 'songs' | 'bands' | 'people' | 'groups' | 'elders'
+export const allModules: ChurchModule[] = ['schedule', 'songs', 'bands', 'people', 'groups', 'elders']
 
 export interface PagedResult<T> {
   items: T[]
@@ -22,6 +26,7 @@ export interface ChurchMe {
   email: string | null
   roles: Role[]
   permissions: string[]
+  modules: ChurchModule[]
   serviceCodes: string[]
   sections: string[]
   ledGroupIds: string[]
@@ -279,6 +284,7 @@ export interface ChurchSettings {
   inviteCode: string
   pendingRequests: number
   createdAt: string
+  modules: ChurchModule[]
 }
 
 // --- Rozpis ---
@@ -391,4 +397,60 @@ export interface PlatformOverview {
   users: number
   churches: number
   items: { id: string; name: string; city: string | null; createdAt: string; isBlocked: boolean; membersWithAccess: number; peopleCount: number }[]
+}
+
+// --- Písně a kapely ---
+
+export interface SongListItem {
+  id: string
+  name: string
+  author: string | null
+  key: string | null
+  hasLyrics: boolean
+  isArchived: boolean
+  playedOn: string[]
+}
+
+export interface SongDetail {
+  id: string
+  name: string
+  author: string | null
+  key: string | null
+  link: string | null
+  note: string | null
+  lyrics: string | null
+  isArchived: boolean
+  playedOn: string[]
+}
+
+export interface SongInput {
+  name: string
+  author: string | null
+  key: string | null
+  link: string | null
+  note: string | null
+  lyrics: string | null
+}
+
+export interface SongImportResult {
+  songsCreated: number
+  songsMatched: number
+  playsAdded: number
+  playsSkipped: number
+  unknownReferences: number
+}
+
+export interface BandMember {
+  personId: string
+  firstName: string
+  lastName: string
+  instrument: string | null
+  isLeader: boolean
+}
+
+export interface Band {
+  id: string
+  name: string
+  note: string | null
+  members: BandMember[]
 }

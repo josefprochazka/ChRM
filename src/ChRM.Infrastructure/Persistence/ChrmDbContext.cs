@@ -1,5 +1,7 @@
 using System.Reflection;
 using ChRM.Domain.Audit;
+using ChRM.Domain.Bands;
+using ChRM.Domain.Songs;
 using ChRM.Domain.Elders;
 using ChRM.Domain.Groups;
 using ChRM.Domain.Notes;
@@ -46,6 +48,14 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<ElderNote> ElderNotes => Set<ElderNote>();
 
+    public DbSet<Song> Songs => Set<Song>();
+
+    public DbSet<SongPlay> SongPlays => Set<SongPlay>();
+
+    public DbSet<Band> Bands => Set<Band>();
+
+    public DbSet<BandMember> BandMembers => Set<BandMember>();
+
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     public DbSet<ScheduleColumn> ScheduleColumns => Set<ScheduleColumn>();
@@ -61,14 +71,53 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
     /// <summary>Čte se při každém dotazu (EF ho parametrizuje), ne jednou při sestavení modelu.</summary>
     private Guid? CurrentOrganizationId => tenant.OrganizationId;
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        BumpVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        BumpVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Optimistická souběžnost: změněná osoba dostane novou verzi. EF do UPDATE přidá WHERE Version = původní,
+    /// takže když ji mezitím uložil někdo jiný, změní se 0 řádků → DbUpdateConcurrencyException (→ 409).
+    /// </summary>
+    private void BumpVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<Person>().Where(e => e.State == EntityState.Modified))
+        {
+            var version = entry.Property(p => p.Version);
+            version.CurrentValue = unchecked(version.OriginalValue + 1);
+        }
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Provider MySQL neumí spolehlivě DateOnly a DateTimeOffset → explicitní převody.
+        // Časy se ukládají v UTC na mikrosekundy (výchozí MySQL datetime je jen na celé sekundy).
+        configurationBuilder.Properties<DateOnly>().HaveConversion<DateOnlyConverter>().HaveColumnType("date");
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>().HaveColumnType("datetime(6)");
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
 
-        // Hledání bez ohledu na diakritiku („novak“ najde „Novák“).
-        builder.HasPostgresExtension("unaccent");
-
         builder.ApplyConfigurationsFromAssembly(typeof(ChrmDbContext).Assembly);
+
+        // Textové sloupce bez vlastní kolace porovnávají přesně (nezávisle na výchozí kolaci databáze).
+        foreach (var property in builder.Model.GetEntityTypes()
+                     .SelectMany(t => t.GetProperties())
+                     .Where(p => p.ClrType == typeof(string) && p.GetCollation() is null))
+        {
+            property.SetCollation(Configurations.ChrmCollations.Exact);
+        }
+
 
         foreach (var entityType in builder.Model.GetEntityTypes()
                      .Where(t => typeof(IOrganizationScoped).IsAssignableFrom(t.ClrType))

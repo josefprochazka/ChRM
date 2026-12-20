@@ -195,6 +195,10 @@ public sealed class ChurchAdminController(IChurchAdminService church) : Controll
     public Task<ChurchSettingsDto> Update(UpdateChurchRequest request, CancellationToken cancellationToken) =>
         church.UpdateAsync(request, cancellationToken);
 
+    [HttpPut("modules")]
+    public Task<ChurchSettingsDto> SetModules(SetModulesRequest request, CancellationToken cancellationToken) =>
+        church.SetModulesAsync(request, cancellationToken);
+
     [HttpPost("invite-code")]
     public Task<ChurchSettingsDto> RegenerateInviteCode(CancellationToken cancellationToken) =>
         church.RegenerateInviteCodeAsync(cancellationToken);

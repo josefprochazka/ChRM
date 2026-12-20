@@ -4,6 +4,7 @@ using ChRM.Application.Common;
 using ChRM.Application.People;
 using ChRM.Domain.Access;
 using ChRM.Domain.People;
+using ChRM.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChRM.Infrastructure.Persistence.Repositories;
@@ -49,12 +50,14 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
         {
             foreach (var term in filter.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                // Ukázka: PostgreSQL ILIKE + unaccent → „novak“ najde „Novák“ (bez ohledu na velikost písmen a diakritiku).
+                // Ukázka: porovnání v kolaci bez diakritiky → „sarka novak“ najde „Šárka Nováková“.
+                // E-mail se porovnává přesně – hledá se v NormalizedEmail (velká písmena) vzorem převedeným na velká.
                 var pattern = SearchPatterns.Contains(term);
+                var emailPattern = pattern.ToUpperInvariant();
                 query = query.Where(p =>
-                    EF.Functions.ILike(EF.Functions.Unaccent(p.FirstName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
-                    || EF.Functions.ILike(EF.Functions.Unaccent(p.LastName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
-                    || (includeContact && p.Email != null && EF.Functions.ILike(p.Email, pattern, SearchPatterns.Escape)));
+                    EF.Functions.Like(EF.Functions.Collate(p.FirstName, ChrmCollations.Search), pattern, SearchPatterns.Escape)
+                    || EF.Functions.Like(EF.Functions.Collate(p.LastName, ChrmCollations.Search), pattern, SearchPatterns.Escape)
+                    || (includeContact && p.NormalizedEmail != null && EF.Functions.Like(p.NormalizedEmail, emailPattern, SearchPatterns.Escape)));
             }
         }
 
@@ -217,6 +220,13 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                     .ToList()))
             .ToListAsync(cancellationToken);
 
-    public Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken) =>
-        db.People.CountAsync(p => p.HasAccess && p.ArchivedAt == null && p.Roles.Contains(Roles.Admin), cancellationToken);
+    public async Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken)
+    {
+        // Role jsou v DB jako JSON text → filtr až v paměti (lidí s přístupem v jednom kostele je málo).
+        var roles = await db.People
+            .Where(p => p.HasAccess && p.ArchivedAt == null)
+            .Select(p => p.Roles)
+            .ToListAsync(cancellationToken);
+        return roles.Count(r => r.Contains(Roles.Admin));
+    }
 }

@@ -1,8 +1,11 @@
 using ChRM.Domain.Access;
+using ChRM.Domain.Bands;
 using ChRM.Domain.Groups;
 using ChRM.Domain.Notes;
+using ChRM.Domain.Organizations;
 using ChRM.Domain.People;
 using ChRM.Domain.Schedule;
+using ChRM.Domain.Songs;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Tenancy;
@@ -38,7 +41,10 @@ internal static class DemoDataSeeder
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var (_, founder) = ChurchSetup.Create(db, tenant, admin, "Kostel Ukázka", "Praha", now);
+        var (church, founder) = ChurchSetup.Create(db, tenant, admin, "Kostel Ukázka", "Praha", now);
+
+        // Ukázkový kostel má zapnuté všechny moduly (nový kostel začíná jen rozpisem, písněmi a kapelami).
+        church.SetModules(ChurchModules.All);
         await db.SaveChangesAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);
@@ -156,6 +162,23 @@ internal static class DemoDataSeeder
         db.Groups.Add(group);
         db.CareAssignments.Add(CareAssignment.Create(tereza.Id, marie.Id, today.AddDays(-14)));
         db.Notes.Add(PersonNote.Create(tereza.Id, jan.Id, "Poprvé na skupince, zajímá se o kurz Alfa.", now));
+
+        var band = Band.Create("Nedělní kapela", null, now);
+        band.SetMember(david.Id, "kytara", isLeader: true);
+        band.SetMember(marie.Id, "zpěv", isLeader: false);
+        db.Bands.Add(band);
+
+        string[] songNames = ["Ať požehnán je Bůh", "Jak velký jsi", "Milost úžasná", "Ty jsi můj Pán", "Svatý, svatý, svatý"];
+        var songs = songNames.Select(name => Song.Create(name, now)).ToList();
+        db.Songs.AddRange(songs);
+        for (var week = 1; week <= 6; week++)
+        {
+            var sunday = today.AddDays(-(int)today.DayOfWeek - (7 * week));
+            foreach (var song in songs.Where((_, i) => (i + week) % 2 == 0))
+            {
+                db.SongPlays.Add(SongPlay.Create(song.Id, sunday));
+            }
+        }
 
         await db.SaveChangesAsync(cancellationToken);
     }

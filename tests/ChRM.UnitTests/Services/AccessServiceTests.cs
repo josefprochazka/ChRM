@@ -87,7 +87,7 @@ public sealed class AccessServiceTests
     public async Task Unknown_role_is_rejected_by_validation()
     {
         await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
-            CreateService().SetRolesAsync(_person.Id, new SetRolesRequest(["Hudebnik"]), CancellationToken.None));
+            CreateService().SetRolesAsync(_person.Id, new SetRolesRequest(["Kuchar"]), CancellationToken.None));
     }
 
     [Fact]

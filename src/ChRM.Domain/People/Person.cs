@@ -59,7 +59,7 @@ public sealed class Person : OrganizationScopedEntity
 
     public DateTimeOffset? UpdatedAt { get; private set; }
 
-    /// <summary>Optimistická souběžnost – dva admini si nepřepíšou změny (v PostgreSQL systémový sloupec xmin).</summary>
+    /// <summary>Optimistická souběžnost – dva admini si nepřepíšou změny (zvyšuje ji persistence při každé změně).</summary>
     public uint Version { get; private set; }
 
     public IReadOnlyCollection<PersonService> Services => _services;

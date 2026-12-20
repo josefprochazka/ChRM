@@ -514,3 +514,6 @@ src/ChRM.Api/wwwroot/
 
 # Osobní poznámky pro Claude
 CLAUDE.local.md
+
+# ChRM: lokální nastavení nasazení (adresa serveru) – necommitovat
+deploy/*.local.*

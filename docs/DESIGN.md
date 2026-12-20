@@ -1,14 +1,20 @@
 # ChRM – návrh
 
-> **V2 (prosinec 2026)** – rozpis služeb, kostely jako skupiny na Facebooku, PostgreSQL, CZ/EN. Změny proti V1
+> **V2 (prosinec 2026)** – rozpis služeb, kostely jako skupiny na Facebooku, MySQL 8, CZ/EN. Změny proti V1
 > shrnuje kapitola 0; kapitoly 1–11 popisují původní návrh V1 (16. 10. 2026) a platí, pokud je kapitola 0 nemění.
 > Aktuální spuštění a technologie jsou v [README](../README.md).
 
 ## 0. Změny ve V2
 
-**Databáze: PostgreSQL místo SQL Serveru** – kvůli nasazení zdarma (Neon, Render, vlastní server).
-`xmin` místo `rowversion`, kolace `cs-x-icu`, hledání `ILIKE` + `unaccent`, filtrované indexy s uvozovkami,
-role osoby jako `text[]`. Lokálně Docker na portu 5433.
+**Databáze: MySQL 8** (prosinec 2026; předtím krátce PostgreSQL) – kvůli serveru, kde už MySQL běží a je
+zálohovaná. Provider `MySql.EntityFrameworkCore` (Oracle; Pomelo pro EF Core 10 zatím není).
+- Kolace: jména a názvy `utf8mb4_cs_0900_ai_ci` (české řazení), ostatní texty `utf8mb4_0900_bin` (přesná shoda –
+  tokeny, kódy). Provider kolace v migracích ignoruje → po migraci je srovná `CollationReconciler`.
+- Hledání: `LIKE` v kolaci `utf8mb4_0900_ai_ci` (česká kolace bere Š/Č/Ř/Ž jako samostatná písmena).
+- Souběžnost osob: `Version` zvyšuje `ChrmDbContext` při každé změně (concurrency token).
+- Filtrované unikátní indexy (MySQL je nemá) → uložený počítaný sloupec `…Flag` (1 / NULL) v indexu.
+- Role osoby a moduly kostela jako JSON text; `DateOnly`/`DateTimeOffset` přes převodníky (UTC, mikrosekundy).
+- Lokálně Docker `mysql:8.0` na portu 3307. Nasazení bez Dockeru: [deploy/NASAZENI.md](../deploy/NASAZENI.md).
 
 **Účty a kostely (model „skupina na Facebooku“)**
 - Účet (`AspNetUsers`) je jen totožnost: jméno, jazyk, aktuální kostel, šifrovaný AI klíč.

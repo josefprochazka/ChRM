@@ -11,19 +11,21 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ChRM.Domain.Access;
-using Testcontainers.PostgreSql;
+using Testcontainers.MySql;
 
 namespace ChRM.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Ukázka: integrační testy přes WebApplicationFactory + Testcontainers – skutečné API, skutečný
-/// PostgreSQL v Dockeru, skutečné přihlášení (cookie + antiforgery). Jen e-maily jdou do paměti.
+/// MySQL 8 v Dockeru (nastavený jako produkční server – utf8mb4 + česká kolace), skutečné přihlášení (cookie + antiforgery). Jen e-maily jdou do paměti.
 /// </summary>
 public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Password = "Test-heslo-123";
 
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17").Build();
+    private readonly MySqlContainer _database = new MySqlBuilder("mysql:8.0")
+        .WithCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_cs_0900_ai_ci")
+        .Build();
 
     public FakeEmailSender Emails { get; } = new();
 

@@ -38,6 +38,16 @@ public sealed class ChrmClaimsPrincipalFactory(
             {
                 identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, Domain.Access.Roles.Serving));
             }
+
+            if (membership.LeadsBand)
+            {
+                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, Domain.Access.Roles.BandLeader));
+            }
+
+            foreach (var module in membership.Modules)
+            {
+                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchModule, module));
+            }
         }
 
         return identity;
@@ -52,7 +62,7 @@ public sealed class ChrmClaimsPrincipalFactory(
         var memberships = await db.People
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
             .Where(p => p.UserId == user.Id && p.HasAccess && p.ArchivedAt == null)
-            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name })
+            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name, o.Modules })
             .OrderBy(m => m.Name)
             .ToListAsync();
 
@@ -65,8 +75,12 @@ public sealed class ChrmClaimsPrincipalFactory(
         var hasServices = await db.PersonServices
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
             .AnyAsync(s => s.PersonId == chosen.Id && s.OrganizationId == chosen.OrganizationId && s.ServiceType.IsActive);
-        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices);
+        var leadsBand = await db.BandMembers
+            .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
+            .AnyAsync(m => m.PersonId == chosen.Id && m.OrganizationId == chosen.OrganizationId && m.IsLeader);
+        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices, leadsBand, chosen.Modules);
     }
 
-    internal sealed record ChurchMembership(Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices);
+    internal sealed record ChurchMembership(
+        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices, bool LeadsBand, IReadOnlyList<string> Modules);
 }

@@ -7,6 +7,7 @@ import {
   Columns3,
   FileUp,
   Globe,
+  Guitar,
   Home,
   Inbox,
   LogOut,
@@ -27,7 +28,6 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { useCanViewSection } from '../auth/abilityHooks'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { currentLanguage, setLanguage } from '../i18n'
 import { api } from '../api/client'
@@ -56,30 +56,31 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   const { t } = useTranslation()
   const { me, church } = useAuth()
   const ability = useAppAbility()
-  const canSeeMusic = useCanViewSection('music')
 
   const home: NavItem = { to: '/', label: t('nav.home'), icon: Home, end: true }
   const groups: NavGroup[] = []
+  const has = (module: string) => !!church?.modules.includes(module as never)
 
   if (church) {
-    // Co člověk nesmí, to v menu nevidí. Bez role a služby tu nezůstane nic (čeká na přiřazení).
-    const items: NavItem[] = []
+    // Co člověk nesmí, to v menu nevidí (vypnuté moduly taky ne). Bez role a služby zbude jen přehled.
+    const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church }]
+    if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
+    if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
     if (ability.can('read', 'Schedule')) {
       items.push({ to: '/schedule', label: t('nav.schedule'), icon: CalendarDays })
       items.push({ to: '/my', label: t('nav.myDuties'), icon: CalendarHeart })
     }
-    if (ability.can('read', 'Person')) {
-      items.push({ to: '/people', label: t('nav.people'), icon: Users })
-      items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
-    }
-    if (canSeeMusic) items.push({ to: '/music', label: t('nav.music'), icon: Music })
+    if (has('people') && ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
+    if (has('groups') && ability.can('read', 'Person')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
-    if (items.length) groups.push({ key: 'church', label: church.churchName, icon: Church, items })
+    groups.push({ key: 'church', label: church.churchName, icon: Church, items })
 
     const admin: NavItem[] = []
     if (ability.can('manage', 'Access')) {
       admin.push({ to: '/church/requests', label: t('nav.joinRequests'), icon: Inbox, badge: church.pendingJoinRequests })
       admin.push({ to: '/admin', label: t('nav.access'), icon: UserCog })
+      // Bez modulu Lidé má správce seznam lidí (matriku) tady ve správě.
+      if (!has('people') && ability.can('read', 'Person')) admin.push({ to: '/people', label: t('nav.people'), icon: Users })
     }
     if (ability.can('manage', 'Church')) admin.push({ to: '/church/settings', label: t('nav.churchSettings'), icon: Settings })
     if (ability.can('setup', 'Schedule')) {
@@ -94,25 +95,27 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     label: t('nav.personal'),
     icon: BookOpen,
     items: [
-      { to: '/reading', label: t('nav.reading'), icon: BookOpen, soon: true },
-      { to: '/commentary', label: t('nav.commentary'), icon: MessageSquareQuote, soon: true },
+      { to: '/reading', label: t('nav.reading'), icon: BookOpen },
+      { to: '/commentary', label: t('nav.commentary'), icon: MessageSquareQuote },
       { to: '/settings', label: t('nav.settings'), icon: Settings },
       ...(me?.isPlatformAdmin ? [{ to: '/platform', label: t('nav.platform'), icon: Shield }] : []),
     ],
   })
 
+  // Spodní lišta na mobilu: nejvýš 4 položky + Menu. Hudebník tu má hned Písně.
   const bottom: NavItem[] = church
     ? [
         home,
+        ...(ability.can('read', 'Song') ? [{ to: '/songs', label: t('nav.songs'), icon: Music }] : []),
         ...(ability.can('read', 'Schedule')
           ? [
               { to: '/schedule', label: t('nav.scheduleShort'), icon: CalendarDays },
               { to: '/my', label: t('nav.myShort'), icon: CalendarHeart },
             ]
           : []),
-        ...(ability.can('read', 'Person') ? [{ to: '/people', label: t('nav.people'), icon: Users }] : []),
-        ...(ability.can('read', 'Elders') && !ability.can('read', 'Schedule') ? [{ to: '/elders', label: t('nav.elders'), icon: NotebookPen }] : []),
-      ]
+        ...(ability.can('read', 'Band') ? [{ to: '/bands', label: t('nav.bands'), icon: Guitar }] : []),
+        ...(ability.can('read', 'Elders') ? [{ to: '/elders', label: t('nav.elders'), icon: NotebookPen }] : []),
+      ].slice(0, 4)
     : [home, { to: '/settings', label: t('nav.settings'), icon: Settings }]
 
   return { home, groups, bottom }

@@ -38,7 +38,7 @@ docker compose up --build
 |---|---|
 | Aplikace (API + React) | http://localhost:8090 |
 | E-maily (Mailpit) – potvrzení registrace, pozvánky, reset hesla | http://localhost:8025 |
-| PostgreSQL | `localhost:5433` (chrm / heslo z `.env`; port 5433, ať se nepere s lokálním PostgreSQL) |
+| MySQL 8.0 | `localhost:3307` (chrm / heslo z `.env`; port 3307, ať se nepere s lokální MySQL) – nastavená jako produkční server |
 
 Při prvním spuštění se vytvoří databáze a v prostředí Development **demo kostel „Kostel Ukázka“** se smyšlenými
 lidmi a rozpisem na 12 nedělí. Všechny demo účty mají heslo `Demo-heslo-123`:
@@ -51,16 +51,18 @@ lidmi a rozpisem na 12 nedělí. Všechny demo účty mají heslo `Demo-heslo-12
 
 Nový účet si můžeš i zaregistrovat – potvrzovací e-mail přijde do Mailpitu.
 Nastavení (hesla, e-mail správce platformy, Google OAuth) lze změnit v `.env` – viz [`.env.example`](.env.example).
+Pro **ostrá data na PC** (bez demo kostela a účtů se známým heslem): v `.env` `DEMO_DATA=false`, prázdné `DEV_PASSWORD`
+a `ADMIN_EMAIL` = tvůj e-mail – účet si pak zaregistruješ. Záloha/obnova: `scripts\zaloha.ps1`, `scripts\obnova.ps1`.
 
 ### Lokální vývoj (`dotnet run` + Vite)
 
 ```bash
-docker compose up -d db mailpit                          # PostgreSQL + Mailpit
+docker compose up -d db mailpit                          # MySQL + Mailpit
 dotnet run --project src/ChRM.Api --launch-profile http   # API na http://localhost:5157 (migrace + seed automaticky)
 cd web && npm install && npm run dev                      # React na http://localhost:5173 (proxy /api, /cal → API)
 ```
 
-Testy: `dotnet test` (integrační testy potřebují běžící Docker – Testcontainers si spustí vlastní PostgreSQL).
+Testy: `dotnet test` (integrační testy potřebují běžící Docker – Testcontainers si spustí vlastní MySQL 8).
 
 ### Přihlášení přes Google (volitelné)
 
@@ -76,7 +78,7 @@ Bez Google údajů funguje přihlášení e-mailem a heslem (tlačítko Google s
 |---|---|
 | **.NET 10 (LTS), ASP.NET Core, C#** | aktuální LTS, controllery + vestavěné OpenAPI |
 | **Clean Architecture** (Domain / Application / Infrastructure / Api) | business pravidla nezávislá na databázi a webu, snadno testovatelná; moduly ve složkách (People, Groups, Schedule…) → nový modul = nová složka |
-| **EF Core 10 + PostgreSQL (Npgsql)** | relační data, migrace, pojmenované globální filtry (EF Core 10) pro izolaci kostelů, `xmin` pro souběžnost, česká ICU kolace, `unaccent` pro hledání bez diakritiky; zdarma i v cloudu (Neon, Render) |
+| **EF Core 10 + MySQL 8** (MySql.EntityFrameworkCore) | relační data, migrace, pojmenované globální filtry (EF Core 10) pro izolaci kostelů, česká kolace pro řazení, přesná kolace pro tokeny, hledání bez diakritiky; MySQL už běží na cílovém serveru |
 | **ASP.NET Core Identity** | hashování hesel, lockout, potvrzení e-mailu, reset hesla, externí přihlášení |
 | **Cookie autentizace** (ne JWT) | React je na stejné doméně → HttpOnly cookie, žádný token v JavaScriptu (XSS ho neukradne), okamžité odebrání přístupu |
 | **Data Protection** | šifrování uloženého AI klíče uživatele |
@@ -84,7 +86,7 @@ Bez Google údajů funguje přihlášení e-mailem a heslem (tlačítko Google s
 | **React 19 + TypeScript + Vite, Tailwind 4, lucide** | typově bezpečný frontend, mobile-first vzhled |
 | **TanStack Query, React Hook Form + Zod, react-i18next** | cache dat ze serveru, formuláře s validací, překlady CZ/EN |
 | **CASL** | viditelnost UI podle oprávnění, která spočítal server |
-| **xUnit + Moq, Testcontainers** | unit testy business logiky bez DB, integrační testy proti skutečnému PostgreSQL |
+| **xUnit + Moq, Testcontainers** | unit testy business logiky bez DB, integrační testy proti skutečné MySQL 8 |
 | **Docker, docker compose, GitHub Actions** | spuštění jedním příkazem, CI pro každý push |
 | **Mailpit / SMTP / Azure Communication Services Email** | lokálně se e-maily zachytí, v provozu se opravdu odešlou |
 
@@ -145,8 +147,9 @@ vztahů typu „je vedoucí této skupinky“) → **Repository** (EF Core dotaz
 
 ## Nasazení
 
-Plán: zdarma na **Render** (aplikace v Dockeru) + **Neon** (PostgreSQL), později na vlastní server.
-Aplikace je jeden Docker image (API + React), konfigurace přes proměnné prostředí
+Vlastní server bez Dockeru: self-contained build (linux-x64) jako systemd služba za Apache, MySQL 8 na localhostu,
+noční šifrovaná záloha (GPG) e-mailem. Postup, skripty a návrhy konfigurace: [deploy/NASAZENI.md](deploy/NASAZENI.md).
+Lokálně (a pro jiné hostingy) jeden Docker image (API + React), konfigurace přes proměnné prostředí
 (`ConnectionStrings__Database`, `App__PublicBaseUrl`, `Bootstrap__PlatformAdminEmail`, SMTP, Google).
 Podrobněji v [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -165,10 +168,10 @@ Podrobněji v [docs/DESIGN.md](docs/DESIGN.md).
 | Role → oprávnění, „vše zakázáno“ | [RolePermissions.cs](src/ChRM.Application/Authorization/RolePermissions.cs) |
 | Multi-tenant global query filter (EF Core 10) | [ChrmDbContext.cs](src/ChRM.Infrastructure/Persistence/ChrmDbContext.cs) |
 | SaveChangesInterceptor | [TenantSaveChangesInterceptor.cs](src/ChRM.Infrastructure/Persistence/TenantSaveChangesInterceptor.cs) |
-| Optimistická souběžnost (`xmin`) | [PeopleService.cs](src/ChRM.Application/People/PeopleService.cs), [PeopleConfiguration.cs](src/ChRM.Infrastructure/Persistence/Configurations/PeopleConfiguration.cs) |
-| Projekce do DTO, ILIKE + unaccent | [PersonRepository.cs](src/ChRM.Infrastructure/Persistence/Repositories/PersonRepository.cs) |
+| Optimistická souběžnost (concurrency token) | [PeopleService.cs](src/ChRM.Application/People/PeopleService.cs), [PeopleConfiguration.cs](src/ChRM.Infrastructure/Persistence/Configurations/PeopleConfiguration.cs) |
+| Projekce do DTO, hledání bez diakritiky (kolace) | [PersonRepository.cs](src/ChRM.Infrastructure/Persistence/Repositories/PersonRepository.cs) |
 | Execution strategy + transakce | [UnitOfWork.cs](src/ChRM.Infrastructure/Persistence/UnitOfWork.cs) |
-| Česká ICU kolace v PostgreSQL | [ChrmCollations.cs](src/ChRM.Infrastructure/Persistence/Configurations/ChrmCollations.cs) |
+| Kolace v MySQL (české řazení, přesná shoda) | [ChrmCollations.cs](src/ChRM.Infrastructure/Persistence/Configurations/ChrmCollations.cs), [CollationReconciler.cs](src/ChRM.Infrastructure/Persistence/CollationReconciler.cs) |
 | Parser vložené tabulky (datumy, jména, zkratky sloupců) | [ScheduleSheetParser.cs](src/ChRM.Application/Schedule/ScheduleSheetParser.cs) |
 | iCal feed do kalendáře | [CalendarWriter.cs](src/ChRM.Application/Schedule/CalendarWriter.cs), [CalendarFeed.cs](src/ChRM.Infrastructure/Persistence/CalendarFeed.cs) |
 | Šifrování tajemství (Data Protection) | [AccountProfileService.cs](src/ChRM.Infrastructure/Identity/AccountProfileService.cs) |
@@ -187,11 +190,11 @@ Podrobněji v [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Testy
 
-- **62 unit testů** (xUnit + Moq): mapa oprávnění, vedoucí skupinky, poslední správce, docházka, import CSV,
+- **86 unit testů** (xUnit + Moq): mapa oprávnění, vedoucí skupinky, poslední správce, docházka, import CSV,
   parser vloženého rozpisu (datumy, jména, sloupce), iCal, doménová pravidla.
-- **37 integračních testů** (WebApplicationFactory + Testcontainers PostgreSQL, skutečné přihlášení přes cookie):
+- **48 integračních testů** (WebApplicationFactory + Testcontainers MySQL 8, skutečné přihlášení přes cookie):
   registrace s potvrzením e-mailu, založení kostela, pozvánka a schválení žádosti, rozpis a zapsání se,
-  401/403, okamžité odebrání přístupu, lockout, antiforgery, izolace kostelů.
+  401/403, okamžité odebrání přístupu, lockout, antiforgery, izolace kostelů, moduly a písně, hledání bez diakritiky,
 
 ## Známá omezení
 

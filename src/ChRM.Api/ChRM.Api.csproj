@@ -2,6 +2,11 @@
 
   <PropertyGroup>
     <UserSecretsId>chrm-api-7d4b9f1e</UserSecretsId>
+    <!-- Malý server se sdílenou pamětí: workstation GC bez vlákna na pozadí = menší paměťová stopa. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Do publikace jen čeština a angličtina (menší build). -->
+    <SatelliteResourceLanguages>cs;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,6 +27,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ChRM.IntegrationTests" />
+  </ItemGroup>
+
+  <!-- Vývojové nastavení (demo heslo, lokální DB) nepatří do produkčního buildu. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>

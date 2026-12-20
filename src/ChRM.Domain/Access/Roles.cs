@@ -12,13 +12,19 @@ public static class Roles
     public const string Elder = "Starsi";
     public const string Member = "Clen";
 
+    /// <summary>Hudebník – vidí písně, kapely a jejich vedoucí, rozpis.</summary>
+    public const string Musician = "Hudebnik";
+
     /// <summary>
     /// Odvozená role (nepřiděluje se): člověk má aspoň jednu službu (hudebník, vítač…), takže vidí rozpis.
     /// Doplňuje se do claimů při každém požadavku, v databázi uložená není.
     /// </summary>
     public const string Serving = "Sluzba";
 
-    public static IReadOnlyList<string> All { get; } = [Admin, Leader, Elder, Member];
+    /// <summary>Odvozená role (nepřiděluje se): vede aspoň jednu kapelu, takže smí zapisovat písně.</summary>
+    public const string BandLeader = "VedouciKapely";
+
+    public static IReadOnlyList<string> All { get; } = [Admin, Leader, Elder, Musician, Member];
 
     public static bool IsKnown(string role) => All.Contains(role, StringComparer.Ordinal);
 }

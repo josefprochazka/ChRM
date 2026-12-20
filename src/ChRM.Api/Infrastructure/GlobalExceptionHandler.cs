@@ -5,7 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using MySql.Data.MySqlClient;
 
 namespace ChRM.Api.Infrastructure;
 
@@ -15,6 +15,9 @@ internal sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    /// <summary>MySQL ER_DUP_ENTRY – porušený unikátní index.</summary>
+    private const int DuplicateKeyError = 1062;
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
@@ -35,7 +38,7 @@ internal sealed partial class GlobalExceptionHandler(
                 StatusCodes.Status409Conflict,
                 L.T("Konflikt", "Conflict"),
                 L.T("Záznam mezitím změnil někdo jiný. Načti ho znovu.", "Someone else changed the record in the meantime. Reload it.")),
-            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => Problem(
+            DbUpdateException { InnerException: MySqlException { Number: DuplicateKeyError } } => Problem(
                 StatusCodes.Status409Conflict, L.T("Konflikt", "Conflict"), L.T("Záznam už existuje.", "The record already exists.")),
             BadHttpRequestException bad => Problem(bad.StatusCode, L.T("Neplatný požadavek", "Bad request"), null),
             UnauthorizedAccessException => Problem(StatusCodes.Status401Unauthorized, L.T("Nepřihlášen", "Not signed in"), null),

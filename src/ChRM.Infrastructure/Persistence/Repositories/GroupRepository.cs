@@ -2,6 +2,7 @@ using ChRM.Application.Abstractions;
 using ChRM.Application.Groups;
 using ChRM.Application.People;
 using ChRM.Domain.Groups;
+using ChRM.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChRM.Infrastructure.Persistence.Repositories;
@@ -30,9 +31,9 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
         {
             var pattern = SearchPatterns.Contains(filter.Search.Trim());
             query = query.Where(g =>
-                EF.Functions.ILike(EF.Functions.Unaccent(g.Name), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
-                || EF.Functions.ILike(EF.Functions.Unaccent(g.Leader.FirstName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape)
-                || EF.Functions.ILike(EF.Functions.Unaccent(g.Leader.LastName), EF.Functions.Unaccent(pattern), SearchPatterns.Escape));
+                EF.Functions.Like(EF.Functions.Collate(g.Name, ChrmCollations.Search), pattern, SearchPatterns.Escape)
+                || EF.Functions.Like(EF.Functions.Collate(g.Leader.FirstName, ChrmCollations.Search), pattern, SearchPatterns.Escape)
+                || EF.Functions.Like(EF.Functions.Collate(g.Leader.LastName, ChrmCollations.Search), pattern, SearchPatterns.Escape));
         }
 
         return await query

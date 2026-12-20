@@ -25,12 +25,17 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<TenantSaveChangesInterceptor>();
 
-        var connectionString = configuration.GetConnectionString("Database")
-            ?? throw new InvalidOperationException("Chybí connection string 'Database'.");
+        // Spojení vždy v utf8mb4 (čeština, emoji) – nezávisle na tom, co je v connection stringu.
+        var connectionString = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(
+            configuration.GetConnectionString("Database")
+                ?? throw new InvalidOperationException("Chybí connection string 'Database'."))
+        {
+            CharacterSet = "utf8mb4",
+        }.ConnectionString;
 
-        // Ukázka: EF Core + PostgreSQL (Npgsql) s automatickým opakováním při přechodných chybách (cloudová DB, např. Neon).
+        // Ukázka: EF Core + MySQL 8 (oficiální provider MySql.EntityFrameworkCore) s opakováním při přechodných chybách.
         services.AddDbContext<ChrmDbContext>((sp, options) => options
-            .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+            .UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure())
             .AddInterceptors(sp.GetRequiredService<TenantSaveChangesInterceptor>()));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -40,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<IServiceTypeRepository, ServiceTypeRepository>();
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<IElderNoteRepository, ElderNoteRepository>();
+        services.AddScoped<Application.Songs.ISongRepository, SongRepository>();
+        services.AddScoped<Application.Bands.IBandRepository, BandRepository>();
         services.AddScoped<ICareAssignmentRepository, CareAssignmentRepository>();
         services.AddScoped<IAuditLog, AuditLogRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
@@ -63,7 +70,9 @@ public static class DependencyInjection
         await using var scope = services.CreateAsyncScope();
         if (applyMigrations)
         {
-            await scope.ServiceProvider.GetRequiredService<ChrmDbContext>().Database.MigrateAsync(cancellationToken);
+            var db = scope.ServiceProvider.GetRequiredService<ChrmDbContext>();
+            await db.Database.MigrateAsync(cancellationToken);
+            await CollationReconciler.ReconcileAsync(db, cancellationToken);
         }
 
         await scope.ServiceProvider.GetRequiredService<BootstrapSeeder>().SeedAsync(cancellationToken);

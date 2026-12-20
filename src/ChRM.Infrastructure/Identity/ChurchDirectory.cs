@@ -225,9 +225,10 @@ internal sealed partial class ChurchDirectory(
         var admins = await (
                 from person in db.People
                 join user in db.Users on person.UserId equals user.Id
-                where person.HasAccess && person.ArchivedAt == null && person.Roles.Contains(Roles.Admin)
-                select new { user.Email, user.Language })
+                where person.HasAccess && person.ArchivedAt == null
+                select new { user.Email, user.Language, person.Roles })
             .ToListAsync(cancellationToken);
+        admins.RemoveAll(a => !a.Roles.Contains(Roles.Admin)); // role jsou v DB jako JSON text → filtr v paměti
 
         var link = $"{appOptions.Value.PublicBaseUrl.TrimEnd('/')}/admin/requests";
         foreach (var admin in admins.Where(a => a.Email is not null))

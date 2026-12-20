@@ -17,6 +17,7 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(o => o.InviteCode).HasMaxLength(Organization.InviteCodeLength);
         builder.HasIndex(o => o.InviteCode).IsUnique();
         builder.HasIndex(o => o.CreatedByUserId);
+        builder.Property(o => o.Modules).HasStringListConversion();
         builder.Ignore(o => o.IsBlocked);
     }
 }
@@ -34,7 +35,7 @@ internal sealed class JoinRequestConfiguration : IEntityTypeConfiguration<JoinRe
         builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
 
         // Jeden účet může mít v kostele nejvýš jednu nevyřízenou žádost.
-        builder.HasIndex(r => new { r.OrganizationId, r.UserId }).IsUnique().HasFilter("\"Status\" = 'Pending'");
+        builder.HasUniqueIndexWhere("PendingFlag", "`Status` = 'Pending'", nameof(JoinRequest.OrganizationId), nameof(JoinRequest.UserId));
     }
 }
 
@@ -51,24 +52,22 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.MembershipStatus).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.CalendarToken).HasMaxLength(Person.CalendarTokenLength);
 
-        // Role v kostele jako pole textů (PostgreSQL text[]) – žádná další tabulka.
-        builder.PrimitiveCollection(p => p.Roles);
+        // Role v kostele jako seznam textů (v MySQL sloupec s JSON polem) – žádná další tabulka.
+        builder.Property(p => p.Roles).HasStringListConversion();
 
-        // Ukázka: optimistická souběžnost v PostgreSQL – systémový sloupec xmin se mění při každém UPDATE.
-        builder.Property(p => p.Version).IsRowVersion();
+        // Ukázka: optimistická souběžnost – verzi zvedá ChrmDbContext při každé změně osoby, EF ji hlídá v UPDATE … WHERE.
+        builder.Property(p => p.Version).IsConcurrencyToken();
 
         // E-mail je unikátní v rámci kostela (ne globálně) – filtrovaný index ignoruje lidi bez e-mailu.
         builder.HasIndex(p => new { p.OrganizationId, p.NormalizedEmail })
-            .IsUnique()
-            .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+            .IsUnique(); // MySQL v unikátním indexu NULL hodnoty neporovnává → lidi bez e-mailu nevadí.
 
         // Jeden účet = nejvýš jedna osoba v kostele.
         builder.HasIndex(p => new { p.OrganizationId, p.UserId })
-            .IsUnique()
-            .HasFilter("\"UserId\" IS NOT NULL");
+            .IsUnique();
         builder.HasIndex(p => p.UserId);
         builder.HasIndex(p => p.NormalizedEmail);
-        builder.HasIndex(p => p.CalendarToken).IsUnique().HasFilter("\"CalendarToken\" IS NOT NULL");
+        builder.HasIndex(p => p.CalendarToken).IsUnique();
         builder.HasIndex(p => new { p.OrganizationId, p.LastName, p.FirstName });
 
         // Smazání účtu (GDPR) jen odpojí osobu – data kostela zůstanou.

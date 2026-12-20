@@ -8,8 +8,9 @@ import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { EldersPage } from './pages/EldersPage'
 import { GroupsPage } from './pages/GroupsPage'
-import { ComingSoonPage, HomePage } from './pages/HomePage'
-import { MusicPage } from './pages/MusicPage'
+import { ChurchHomePage, ExternalAppPage, HomePage } from './pages/HomePage'
+import { SongsPage } from './pages/SongsPage'
+import { BandsPage } from './pages/BandsPage'
 import { PeoplePage } from './pages/PeoplePage'
 import { PersonDetailPage } from './pages/PersonDetailPage'
 import { MySchedulePage } from './pages/schedule/MySchedulePage'
@@ -35,8 +36,8 @@ export function App() {
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="platform" element={<PlatformPage />} />
-          <Route path="reading" element={<ComingSoonPage kind="reading" />} />
-          <Route path="commentary" element={<ComingSoonPage kind="commentary" />} />
+          <Route path="reading" element={<ExternalAppPage kind="reading" />} />
+          <Route path="commentary" element={<ExternalAppPage kind="commentary" />} />
 
           <Route element={<RequireChurch />}>
             <Route path="schedule" element={<SchedulePage />} />
@@ -45,7 +46,9 @@ export function App() {
             <Route path="people/:id" element={<PersonDetailPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:id" element={<GroupDetailPage />} />
-            <Route path="music" element={<MusicPage />} />
+            <Route path="church" element={<ChurchHomePage />} />
+            <Route path="songs" element={<SongsPage />} />
+            <Route path="bands" element={<BandsPage />} />
             <Route path="elders" element={<EldersPage />} />
             <Route path="church/settings" element={<ChurchSettingsPage />} />
             <Route path="church/requests" element={<JoinRequestsPage />} />

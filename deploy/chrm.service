@@ -1,0 +1,48 @@
+# Návrh systemd služby ChRM – kontroluje a instaluje správce serveru:
+#   /etc/systemd/system/chrm.service, pak: systemctl daemon-reload && systemctl enable --now chrm
+# Aplikace je self-contained build (linux-x64) v /opt/chrm/current (symlink na poslední verzi v /opt/chrm/releases).
+
+[Unit]
+Description=ChRM (správa sboru)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=chrm
+Group=chrm
+WorkingDirectory=/opt/chrm/current
+ExecStart=/opt/chrm/current/ChRM.Api
+EnvironmentFile=/etc/chrm/chrm.env
+
+# Jen localhost – ven jde přes Apache (reverzní proxy s HTTPS).
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=ASPNETCORE_ENVIRONMENT=Production
+
+# Paměť: workstation GC (je i v buildu) + strop haldy 200 MB; systemd navíc tvrdě 300 MB.
+Environment=DOTNET_gcServer=0
+Environment=DOTNET_GCHeapHardLimit=0xC800000
+MemoryMax=300M
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=chrm
+
+# Zabezpečení (požadavky správce serveru).
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chrm
+PrivateTmp=true
+# Navíc (aplikace je nepotřebuje, klidně ponech nebo vyhoď):
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# Pozor: MemoryDenyWriteExecute=true nepoužívat – .NET JIT potřebuje spustitelnou paměť.
+
+[Install]
+WantedBy=multi-user.target

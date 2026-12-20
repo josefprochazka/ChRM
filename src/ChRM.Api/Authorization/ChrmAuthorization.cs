@@ -53,7 +53,8 @@ internal sealed class PermissionHandler : AuthorizationHandler<PermissionRequire
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
         var roles = context.User.FindAll(ChrmClaimTypes.ChurchRole).Select(c => c.Value);
-        if (RolePermissions.HasPermission(roles, requirement.Permission))
+        var modules = context.User.FindAll(ChrmClaimTypes.ChurchModule).Select(c => c.Value);
+        if (RolePermissions.HasEffectivePermission(roles, modules, requirement.Permission))
         {
             context.Succeed(requirement);
         }

@@ -1,0 +1,136 @@
+using ChRM.Api.Authorization;
+using ChRM.Application.Authorization;
+using ChRM.Application.Bands;
+using ChRM.Application.Songs;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ChRM.Api.Controllers;
+
+/// <summary>Modul Písně – číst smí hudebníci (a kdo má songs.read), zapisovat vedoucí kapel a admin.</summary>
+[ApiController]
+[Route("api/songs")]
+[Produces("application/json")]
+[HasPermission(Permissions.SongsRead)]
+public sealed class SongsController(ISongService songs) : ControllerBase
+{
+    /// <summary>Záloha ze songs-names-analyzer má kolem 70 kB; víc nepustíme.</summary>
+    private const long MaxImportBytes = 5 * 1024 * 1024;
+
+    [HttpGet]
+    public Task<IReadOnlyList<SongListItemDto>> List(CancellationToken cancellationToken) => songs.ListAsync(cancellationToken);
+
+    [HttpGet("{id:guid}")]
+    public Task<SongDetailDto> Get(Guid id, CancellationToken cancellationToken) => songs.GetAsync(id, cancellationToken);
+
+    [HttpPost]
+    [HasPermission(Permissions.SongsEdit)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Create(UpsertSongRequest request, CancellationToken cancellationToken)
+    {
+        var id = await songs.CreateAsync(request, cancellationToken);
+        return Created($"/api/songs/{id}", new { id });
+    }
+
+    [HttpPut("{id:guid}")]
+    [HasPermission(Permissions.SongsEdit)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Update(Guid id, UpsertSongRequest request, CancellationToken cancellationToken)
+    {
+        await songs.UpdateAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/archive")]
+    [HasPermission(Permissions.SongsEdit)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
+    {
+        await songs.SetArchivedAsync(id, true, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/restore")]
+    [HasPermission(Permissions.SongsEdit)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken)
+    {
+        await songs.SetArchivedAsync(id, false, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Co se v daný den zpívalo (nahradí seznam pro ten den).</summary>
+    [HttpPut("plays")]
+    [HasPermission(Permissions.SongsEdit)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SetPlays(SetPlaysRequest request, CancellationToken cancellationToken)
+    {
+        await songs.SetPlaysAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Import JSON zálohy ze songs-names-analyzer (songs + history). Opakovaný import nic nezdvojí.</summary>
+    [HttpPost("import/songs-analyzer")]
+    [HasPermission(Permissions.SongsEdit)]
+    [RequestSizeLimit(MaxImportBytes)]
+    public async Task<ActionResult<SongImportResultDto>> Import(IFormFile file, CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        return await songs.ImportSongsAnalyzerAsync(stream, cancellationToken);
+    }
+}
+
+/// <summary>Modul Kapely – číst smí hudebníci, spravovat admin.</summary>
+[ApiController]
+[Route("api/bands")]
+[Produces("application/json")]
+[HasPermission(Permissions.BandsRead)]
+public sealed class BandsController(IBandService bands) : ControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<BandDto>> List(CancellationToken cancellationToken) => bands.ListAsync(cancellationToken);
+
+    [HttpPost]
+    [HasPermission(Permissions.BandsManage)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Create(UpsertBandRequest request, CancellationToken cancellationToken)
+    {
+        var id = await bands.CreateAsync(request, cancellationToken);
+        return Created($"/api/bands/{id}", new { id });
+    }
+
+    [HttpPut("{id:guid}")]
+    [HasPermission(Permissions.BandsManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Update(Guid id, UpsertBandRequest request, CancellationToken cancellationToken)
+    {
+        await bands.UpdateAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}")]
+    [HasPermission(Permissions.BandsManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        await bands.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPut("{id:guid}/members/{personId:guid}")]
+    [HasPermission(Permissions.BandsManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SetMember(Guid id, Guid personId, SetBandMemberRequest request, CancellationToken cancellationToken)
+    {
+        await bands.SetMemberAsync(id, personId, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}/members/{personId:guid}")]
+    [HasPermission(Permissions.BandsManage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveMember(Guid id, Guid personId, CancellationToken cancellationToken)
+    {
+        await bands.RemoveMemberAsync(id, personId, cancellationToken);
+        return NoContent();
+    }
+}

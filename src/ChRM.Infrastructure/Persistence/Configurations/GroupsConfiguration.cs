@@ -32,7 +32,7 @@ internal sealed class GroupMembershipConfiguration : IEntityTypeConfiguration<Gr
         builder.HasOne(m => m.Person).WithMany().HasForeignKey(m => m.PersonId).OnDelete(DeleteBehavior.Restrict);
 
         // Člověk může být ve skupince aktivně jen jednou; historie (LeftOn) se nepočítá.
-        builder.HasIndex(m => new { m.GroupId, m.PersonId }).IsUnique().HasFilter("\"LeftOn\" IS NULL");
+        builder.HasUniqueIndexWhere("ActiveFlag", "`LeftOn` IS NULL", nameof(GroupMembership.GroupId), nameof(GroupMembership.PersonId));
         builder.HasIndex(m => m.PersonId);
 
         builder.Ignore(m => m.IsActive);

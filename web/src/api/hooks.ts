@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api, query } from './client'
 import type {
   AdminUser,
+  Band,
+  SongDetail,
+  SongListItem,
   AttendanceOverview,
   AuditEntry,
   ChurchSettings,
@@ -77,9 +80,6 @@ export const useCaregivers = (personId: string | undefined, enabled = true) =>
 
 export const useMyPeople = () => useQuery({ queryKey: ['my-people'], queryFn: () => api.get<PersonRef[]>('/api/me/people') })
 
-export const useMusicians = (enabled: boolean) =>
-  useQuery({ queryKey: ['musicians'], queryFn: () => api.get<PersonRef[]>('/api/sections/music/musicians'), enabled })
-
 export const useAdminUsers = (enabled = true) =>
   useQuery({ queryKey: ['admin-users'], queryFn: () => api.get<AdminUser[]>('/api/admin/users'), enabled })
 
@@ -128,3 +128,12 @@ export const useJoinRequests = (enabled = true) =>
   useQuery({ queryKey: ['join-requests'], queryFn: () => api.get<JoinRequest[]>('/api/church/join-requests'), enabled })
 
 export const usePlatform = () => useQuery({ queryKey: ['platform'], queryFn: () => api.get<PlatformOverview>('/api/platform/churches') })
+
+// --- Písně a kapely ---
+
+export const useSongs = (enabled = true) => useQuery({ queryKey: ['songs'], queryFn: () => api.get<SongListItem[]>('/api/songs'), enabled })
+
+export const useSong = (id: string | undefined) =>
+  useQuery({ queryKey: ['song', id], queryFn: () => api.get<SongDetail>(`/api/songs/${id}`), enabled: !!id })
+
+export const useBands = (enabled = true) => useQuery({ queryKey: ['bands'], queryFn: () => api.get<Band[]>('/api/bands'), enabled })

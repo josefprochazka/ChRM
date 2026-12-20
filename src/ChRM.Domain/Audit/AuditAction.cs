@@ -23,4 +23,6 @@ public enum AuditAction
     AccountLinked = 19,
     ScheduleImported = 20,
     ScheduleColumnsChanged = 21,
+    ModulesChanged = 22,
+    SongsImported = 23,
 }

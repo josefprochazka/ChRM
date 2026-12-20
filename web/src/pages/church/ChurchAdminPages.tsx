@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, Check, EyeOff, Inbox, Link2, Pencil, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Blocks, Check, EyeOff, Inbox, Link2, Pencil, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { useApiMutation, useChurchSettings, useJoinRequests, useScheduleColumns, useServiceTypes } from '../../api/hooks'
-import type { ColumnInput, JoinRequest, ScheduleColumn } from '../../api/types'
+import { allModules, type ChurchModule, type ColumnInput, type JoinRequest, type ScheduleColumn } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
 import { RequireAbility } from '../../auth/guards'
 import { PersonPicker } from '../../components/PersonPicker'
@@ -44,6 +44,8 @@ export function ChurchSettingsPage() {
               </div>
             </Card>
 
+            <ModulesCard modules={settings.data.modules} />
+
             <Card title={t('church.basics')}>
               <div className="space-y-4">
                 <Field label={t('fields.churchName')}>
@@ -71,6 +73,42 @@ export function ChurchSettingsPage() {
         )}
       </div>
     </RequireAbility>
+  )
+}
+
+/** Moduly kostela – vypnutý modul nikdo nevidí, data zůstanou. */
+function ModulesCard({ modules }: { modules: ChurchModule[] }) {
+  const { t } = useTranslation()
+  const { reload } = useAuth()
+  const save = useApiMutation((next: ChurchModule[]) => api.put('/api/church/modules', { modules: next }), [['church-settings']])
+
+  const toggle = async (module: ChurchModule, on: boolean) => {
+    await save.mutateAsync(on ? [...modules, module] : modules.filter((m) => m !== module))
+    await reload()
+  }
+
+  return (
+    <Card title={<span className="flex items-center gap-2"><Blocks size={18} className="text-indigo-600" />{t('modules.title')}</span>}>
+      <p className="mb-3 text-sm text-slate-600">{t('modules.text')}</p>
+      <div className="divide-y divide-slate-100">
+        {allModules.map((module) => (
+          <div key={module} className="py-1.5">
+            <Toggle
+              checked={modules.includes(module)}
+              disabled={save.isPending}
+              onChange={(on) => void toggle(module, on)}
+              label={
+                <span>
+                  <span className="block font-medium text-slate-900">{t(`modules.${module}`)}</span>
+                  <span className="block text-xs text-slate-500">{t(`modules.${module}Text`)}</span>
+                </span>
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <ErrorMessage error={save.error} />
+    </Card>
   )
 }
 

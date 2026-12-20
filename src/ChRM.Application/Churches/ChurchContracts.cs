@@ -1,3 +1,4 @@
+using ChRM.Domain.Common;
 using ChRM.Domain.Organizations;
 using FluentValidation;
 
@@ -38,9 +39,22 @@ public sealed record JoinRequestMatchDto(Guid PersonId, string FirstName, string
 /// <param name="ExistingPersonId">Propojit s osobou, která už v seznamu je (např. z rozpisu). Jinak se založí nová.</param>
 public sealed record ApproveJoinRequest(Guid? ExistingPersonId);
 
-public sealed record ChurchSettingsDto(Guid Id, string Name, string? City, string InviteCode, int PendingRequests, DateTimeOffset CreatedAt);
+public sealed record ChurchSettingsDto(
+    Guid Id, string Name, string? City, string InviteCode, int PendingRequests, DateTimeOffset CreatedAt, IReadOnlyList<string> Modules);
 
 public sealed record UpdateChurchRequest(string Name, string? City);
+
+public sealed record SetModulesRequest(IReadOnlyList<string> Modules);
+
+internal sealed class SetModulesRequestValidator : AbstractValidator<SetModulesRequest>
+{
+    public SetModulesRequestValidator()
+    {
+        RuleFor(x => x.Modules).NotNull();
+        RuleForEach(x => x.Modules).Must(ChurchModules.IsKnown)
+            .WithMessage(_ => L.T("Neznámý modul.", "Unknown module."));
+    }
+}
 
 internal sealed class CreateChurchRequestValidator : AbstractValidator<CreateChurchRequest>
 {
