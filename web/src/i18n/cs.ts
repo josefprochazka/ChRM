@@ -87,6 +87,8 @@ export const cs = {
     registerSubtitle: 'Zabere to minutu. Do kostela se pak přidáš odkazem od správce.',
     register: 'Založit účet',
     passwordHint: 'aspoň 10 znaků',
+    showPassword: 'Zobrazit heslo',
+    hidePassword: 'Skrýt heslo',
     checkEmailTitle: 'Mrkni do e-mailu',
     checkEmailText: 'Poslali jsme odkaz na {{email}}. Klikni na něj a jsi uvnitř.',
     checkEmailSpam: 'Nic nepřišlo? Podívej se i do spamu.',

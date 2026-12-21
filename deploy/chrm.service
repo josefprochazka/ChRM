@@ -1,41 +1,36 @@
-# Návrh systemd služby ChRM – kontroluje a instaluje správce serveru:
-#   /etc/systemd/system/chrm.service, pak: systemctl daemon-reload && systemctl enable --now chrm
-# Aplikace je self-contained build (linux-x64) v /opt/chrm/current (symlink na poslední verzi v /opt/chrm/releases).
+# systemd služba ChRM – tak, jak ji nainstaloval správce serveru (2026-12-20). Kopie pro přehled;
+# platná verze je /etc/systemd/system/chrm.service a mění ji jen správce serveru.
+# Josef řídí, CO se spouští: /opt/chrm/start (zapisuje deploy.ps1) a /etc/chrm/chrm.env (nastavení).
+# Build je framework-dependent (.NET 10 runtime na serveru, aktualizuje ho správce; po updatu restartuje službu).
 
 [Unit]
-Description=ChRM (správa sboru)
+Description=ChRM
 After=network.target mysql.service
 Wants=mysql.service
+# Spadne-li 5× za 5 minut, systemd přestane restartovat → sudo systemctl reset-failed chrm && sudo systemctl restart chrm
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
-Type=simple
 User=chrm
 Group=chrm
-WorkingDirectory=/opt/chrm/current
-ExecStart=/opt/chrm/current/ChRM.Api
+WorkingDirectory=/opt/chrm
+# Adresa, prostředí a limity GC jsou v chrm.env (ASPNETCORE_URLS, DOTNET_GCHeapHardLimit …).
 EnvironmentFile=/etc/chrm/chrm.env
-
-# Jen localhost – ven jde přes Apache (reverzní proxy s HTTPS).
-Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
-Environment=ASPNETCORE_ENVIRONMENT=Production
-
-# Paměť: workstation GC (je i v buildu) + strop haldy 200 MB; systemd navíc tvrdě 300 MB.
-Environment=DOTNET_gcServer=0
-Environment=DOTNET_GCHeapHardLimit=0xC800000
-MemoryMax=300M
-
+Environment=HOME=/var/lib/chrm DOTNET_CLI_TELEMETRY_OPTOUT=1
+ExecStart=/opt/chrm/start
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 SyslogIdentifier=chrm
 
-# Zabezpečení (požadavky správce serveru).
+MemoryMax=300M
 NoNewPrivileges=true
 ProtectSystem=strict
+ProtectHome=true
+# Appka smí zapisovat jen sem (keys, backups); /opt/chrm je pro ni jen ke čtení.
 ReadWritePaths=/var/lib/chrm
 PrivateTmp=true
-# Navíc (aplikace je nepotřebuje, klidně ponech nebo vyhoď):
-ProtectHome=true
 PrivateDevices=true
 ProtectKernelTunables=true
 ProtectKernelModules=true

@@ -2,11 +2,13 @@
 
 Cílový stav: VPS s Ubuntu 22.04, Apache 2.4 jako reverzní proxy s HTTPS, MySQL 8 na localhostu.
 ChRM běží jako systemd služba pod uživatelem `chrm`, jen na `127.0.0.1:5080`.
+Build je **framework-dependent**: .NET 10 runtime je na serveru, aktualizuje ho správce serveru a po updatu službu restartuje.
 
 ```
-/opt/chrm/releases/<verze>/   self-contained build (linux-x64) + wwwroot (React) + deploy/*.sh
+/opt/chrm/start               spouštěcí skript služby (exec dotnet current/ChRM.Api.dll) – zapisuje deploy.ps1
+/opt/chrm/releases/<verze>/   build (ChRM.Api.dll …) + wwwroot (React) + deploy/*.sh
 /opt/chrm/current             symlink na aktuální verzi (návrat = přepnutí symlinku)
-/etc/chrm/chrm.env            konfigurace a hesla (root:chrm, 640) – šablona chrm.env.example
+/etc/chrm/chrm.env            konfigurace a hesla (chrm, 600) – šablona chrm.env.example
 /var/lib/chrm/keys            klíče přihlašovacích cookies (chrm, 700)
 /var/lib/chrm/backups         posledních 7 šifrovaných záloh (chrm, 700)
 ```
@@ -15,7 +17,7 @@ Soubory v této složce:
 
 | Soubor | K čemu |
 |---|---|
-| [chrm.service](chrm.service) | návrh systemd služby (instaluje správce serveru) |
+| [chrm.service](chrm.service) | kopie systemd služby, jak ji nainstaloval správce serveru (platná je na serveru) |
 | [apache-chrm.conf](apache-chrm.conf) | návrh vhostu (finální config je na správci serveru) |
 | [chrm.env.example](chrm.env.example) | šablona `/etc/chrm/chrm.env` |
 | [deploy.ps1](deploy.ps1) | build na PC → nahrání → přepnutí verze → restart → kontrola `/health` |
@@ -25,17 +27,20 @@ Soubory v této složce:
 
 ## 1. Správce serveru (jednou)
 
-1. Uživatel `chrm` (přihlášení jen SSH klíčem), složky `/opt/chrm/releases`, `/var/lib/chrm/{keys,backups}`.
-2. MySQL: `CREATE DATABASE chrm CHARACTER SET utf8mb4 COLLATE utf8mb4_cs_0900_ai_ci;` + uživatel `chrm@localhost` s `ALL ON chrm.*`.
-3. `/etc/chrm/chrm.env` podle [chrm.env.example](chrm.env.example).
-4. sudo bez hesla (kvůli neinteraktivnímu nasazení) přesně na:
-   `systemctl restart chrm`, `systemctl stop chrm`, `systemctl status chrm --no-pager`,
+Hotovo správcem serveru 2026-12-20:
+
+1. Uživatel `chrm` (přihlášení jen SSH klíčem, bez hesla), vlastní `/opt/chrm`, `/var/lib/chrm/{keys,backups}`, `/etc/chrm`.
+2. MySQL: databáze `chrm` (`utf8mb4_cs_0900_ai_ci`) + uživatel `chrm@localhost` s právy jen na `chrm.*`.
+3. `/etc/chrm/chrm.env` – názvy proměnných opravil Josef 2026-12-21 podle [chrm.env.example](chrm.env.example)
+   (původní verze od správce: `/etc/chrm/chrm.env.puvodni-od-spravce`).
+4. sudo bez hesla přesně na: `systemctl restart|start|stop|reset-failed chrm`, `systemctl status chrm --no-pager`,
    `journalctl -u chrm --no-pager -n 500`, `journalctl -u chrm -f`.
-5. [chrm.service](chrm.service) → `/etc/systemd/system/`, `systemctl daemon-reload && systemctl enable chrm`
-   (zatím **nespouštět** – nejdřív se nahrají data, viz krok 3).
-6. Vhost podle [apache-chrm.conf](apache-chrm.conf) + certbot; výjimka z fail2ban limitu.
-7. Ověřit, že na serveru je: `libicu` (`ldconfig -p | grep libicu`), `tzdata` (`ls /usr/share/zoneinfo/Europe/Prague`),
-   `curl`, `gpg`, `mysqldump`, `/usr/sbin/sendmail`.
+5. Služba [chrm.service](chrm.service) – spouští `/opt/chrm/start`.
+6. Apache vhost + Let's Encrypt (obnovuje se sám) + fail2ban (log appky je vyjmutý z limitu 100 požadavků/min na IP kvůli wifi v kostele).
+7. Na serveru je `libicu`, `tzdata`, `curl`, `gpg`, `mysqldump`, `/usr/sbin/sendmail` (ověřeno 2026-12-21).
+
+Pozn.: příkaz `mysql` bez parametrů na serveru padá (chybný řádek v `/etc/mysql/conf.d/mysql.cnf`);
+`mysql --no-defaults …` nebo `--defaults-file=…` funguje, `mysqldump` a zálohy to neovlivňuje.
 
 ## 2. Josef: příprava na PC (jednou)
 
@@ -51,9 +56,11 @@ Soubory v této složce:
 
 ## 3. První nasazení
 
-1. **Nasadit aplikaci** (spustí se s prázdnou DB a vytvoří tabulky):
+1. **Nasadit aplikaci** (spustí se s prázdnou DB a vytvoří tabulky) – hotovo 2026-12-21:
    `powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1`
-2. **Data z PC** (lokální Docker s ostrými daty): `scripts\zaloha.ps1` → zip → rozbalit (`chrm.sql`, `keys\`), pak:
+   Pak se na webu zaregistrovat e-mailem z `Bootstrap__PlatformAdminEmail` → účet dostane roli správce platformy.
+2. *(Volitelné)* **Data z PC** (lokální Docker s ostrými daty), když se nezadávají rovnou na serveru:
+   `scripts\zaloha.ps1` → zip → rozbalit (`chrm.sql`, `keys\`), pak:
    ```
    scp chrm.sql chrm@<server>:~/
    scp -r keys chrm@<server>:~/
@@ -82,9 +89,11 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Rollback   # zpět n
 ```
 Migrace DB provede aplikace při startu. Na serveru zůstává posledních 5 verzí.
 
-**Bezpečnostní aktualizace .NET** hlídá Josef (build je self-contained, runtime je v něm): jednou měsíčně
-po „Patch Tuesday“ aktualizovat .NET SDK a balíčky (`dotnet list package --vulnerable --include-transitive`),
-pustit testy a nasadit.
+**Bezpečnostní aktualizace:** runtime .NET na serveru aktualizuje správce serveru (služba se pak sama restartuje).
+Josef jednou měsíčně po „Patch Tuesday“ zkontroluje balíčky (`dotnet list package --vulnerable --include-transitive`),
+případně je aktualizuje, pustí testy a nasadí.
+
+Když appka spadne 5× za 5 minut, systemd ji přestane restartovat: `sudo systemctl reset-failed chrm && sudo systemctl restart chrm`.
 
 ## 5. Obnova ze zálohy
 

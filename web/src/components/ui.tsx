@@ -1,5 +1,5 @@
-import { Check, Copy, X } from 'lucide-react'
-import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Check, Copy, Eye, EyeOff, X } from 'lucide-react'
+import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { t } from '../i18n'
@@ -35,6 +35,27 @@ const fieldClass =
 export const Input = ({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) => (
   <input {...props} className={cx(fieldClass, className)} />
 )
+
+/** Pole pro heslo s okem – klik heslo ukáže, další klik zase skryje (hlavně kvůli psaní na mobilu). */
+export function PasswordInput({ className, ref, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { ref?: Ref<HTMLInputElement> }) {
+  const { t: tt } = useTranslation()
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} ref={ref} type={visible ? 'text' : 'password'} className={cx(fieldClass, 'pr-11', className)} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+        aria-label={visible ? tt('auth.hidePassword') : tt('auth.showPassword')}
+        aria-pressed={visible}
+        title={visible ? tt('auth.hidePassword') : tt('auth.showPassword')}
+      >
+        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
+  )
+}
 
 export const Select = ({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select {...props} className={cx(fieldClass, className)} />

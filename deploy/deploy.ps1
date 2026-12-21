@@ -1,4 +1,4 @@
-# Nasazeni ChRM na server (self-contained linux-x64, bez Dockeru). Spousti se na Josefove PC ve slozce ChRM:
+# Nasazeni ChRM na server (framework-dependent .NET 10 - runtime aktualizuje spravce serveru; bez Dockeru). Spousti se na Josefove PC ve slozce ChRM:
 #   powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1            # build + nahrani + restart
 #   powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1 -Rollback  # zpet na predchozi verzi
 #
@@ -6,6 +6,7 @@
 #   @{ Server = 'chrm@server.example.org' }
 #
 # Na serveru: /opt/chrm/releases/<verze>/ + symlink /opt/chrm/current -> releases/<verze>.
+# Sluzbu chrm (systemd, spravuje admin serveru) spousti /opt/chrm/start - ten zapisuje tento skript.
 # Restart pres omezeny sudo: 'sudo systemctl restart chrm'. Migrace DB provede aplikace pri startu.
 
 param(
@@ -25,8 +26,10 @@ if (-not $Server) {
 }
 
 function Invoke-Remote([string]$script) {
-    # Skript jde pres stdin (bez CRLF) - zadne problemy s uvozovkami v argumentech.
-    $script.Replace("`r", "") | ssh -o BatchMode=yes $Server 'bash -s'
+    # Skript jde jako base64 (bez CRLF): zadne problemy s uvozovkami ani s BOM, ktery Windows PowerShell
+    # pridava do textu posilaneho rourou.
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script.Replace("`r", "")))
+    ssh -o BatchMode=yes $Server "echo $b64 | base64 -d | bash"
     if ($LASTEXITCODE -ne 0) { throw "Prikaz na serveru selhal (exit $LASTEXITCODE)" }
 }
 
@@ -71,8 +74,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'npm run build selhal' }
 } finally { Pop-Location }
 
-Write-Host "2/5 Backend (dotnet publish linux-x64, self-contained)..."
-dotnet publish src/ChRM.Api/ChRM.Api.csproj -c Release -r linux-x64 --self-contained true -o $out -p:DebugType=none | Out-Null
+Write-Host "2/5 Backend (dotnet publish linux-x64, framework-dependent)..."
+dotnet publish src/ChRM.Api/ChRM.Api.csproj -c Release -r linux-x64 --self-contained false -o $out -p:DebugType=none | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish selhal' }
 Copy-Item -Recurse -Force web\dist\* (New-Item -ItemType Directory -Force "$out\wwwroot")
 New-Item -ItemType Directory -Force "$out\deploy" | Out-Null
@@ -85,6 +88,7 @@ if ($LASTEXITCODE -ne 0) { throw 'tar selhal' }
 $mb = [math]::Round((Get-Item $tar).Length / 1MB, 1)
 
 Write-Host "4/5 Nahravam na $Server ($mb MB)..."
+Invoke-Remote 'mkdir -p /opt/chrm/releases'
 scp -o BatchMode=yes -q $tar "${Server}:/opt/chrm/releases/"
 if ($LASTEXITCODE -ne 0) { throw 'scp selhal' }
 
@@ -93,12 +97,20 @@ Invoke-Remote (@"
 set -euo pipefail
 cd /opt/chrm/releases
 mkdir -p '$version'
-tar -xzf 'chrm-$version.tar.gz' -C '$version'
+tar -xzmf 'chrm-$version.tar.gz' -C '$version'
 rm -f 'chrm-$version.tar.gz'
 # Konce radku z Windows pryc (bash skript musi mit LF).
 sed -i 's/\r$//' '$version'/deploy/*.sh
-chmod 755 '$version/ChRM.Api' '$version'/deploy/*.sh
+chmod 755 '$version'/deploy/*.sh
 cd /opt/chrm
+# Spousteci skript sluzby (zapise se pri kazdem nasazeni, at je vzdy aktualni).
+cat > start.new <<'START'
+#!/bin/sh
+# Spousti ho systemd sluzba chrm. Aktualni verze = symlink /opt/chrm/current (prepina deploy.ps1).
+cd /opt/chrm/current || exit 1
+exec /usr/bin/dotnet /opt/chrm/current/ChRM.Api.dll
+START
+chmod 755 start.new && mv -f start.new start
 ln -sfn 'releases/$version' current.new && mv -T current.new current
 sudo systemctl restart chrm
 # Stare verze pryc (necha poslednich $Keep).

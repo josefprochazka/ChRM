@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { usePlatform, useApiMutation } from '../api/hooks'
 import { useAuth } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
-import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, Spinner, cx } from '../components/ui'
+import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordInput, Spinner, cx } from '../components/ui'
 import { setLanguage, type Language } from '../i18n'
 import { formatDate } from '../lib/labels'
 
@@ -108,7 +108,7 @@ export function SettingsPage() {
         ) : (
           <div className="space-y-3">
             <Field label={t('settings.aiKey')}>
-              <Input type="password" autoComplete="off" value={aiKey} onChange={(e) => setAiKey(e.target.value)} placeholder="sk-ant-… / AIza…" />
+              <PasswordInput autoComplete="off" value={aiKey} onChange={(e) => setAiKey(e.target.value)} placeholder="sk-ant-… / AIza…" />
             </Field>
             <ErrorMessage error={saveKey.error} />
             <div className="flex justify-end">
@@ -134,11 +134,11 @@ export function SettingsPage() {
         <div className="space-y-3">
           {me.hasPassword && (
             <Field label={t('fields.currentPassword')}>
-              <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+              <PasswordInput autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
             </Field>
           )}
           <Field label={t('fields.newPassword')}>
-            <Input type="password" autoComplete="new-password" placeholder={t('auth.passwordHint')} value={next} onChange={(e) => setNext(e.target.value)} />
+            <PasswordInput autoComplete="new-password" placeholder={t('auth.passwordHint')} value={next} onChange={(e) => setNext(e.target.value)} />
           </Field>
           <ErrorMessage error={password.error} />
           <div className="flex items-center justify-end gap-3">

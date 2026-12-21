@@ -147,7 +147,7 @@ vztahů typu „je vedoucí této skupinky“) → **Repository** (EF Core dotaz
 
 ## Nasazení
 
-Vlastní server bez Dockeru: self-contained build (linux-x64) jako systemd služba za Apache, MySQL 8 na localhostu,
+Vlastní server bez Dockeru: framework-dependent build (.NET 10 runtime na serveru) jako systemd služba za Apache, MySQL 8 na localhostu,
 noční šifrovaná záloha (GPG) e-mailem. Postup, skripty a návrhy konfigurace: [deploy/NASAZENI.md](deploy/NASAZENI.md).
 Lokálně (a pro jiné hostingy) jeden Docker image (API + React), konfigurace přes proměnné prostředí
 (`ConnectionStrings__Database`, `App__PublicBaseUrl`, `Bootstrap__PlatformAdminEmail`, SMTP, Google).

@@ -9,7 +9,8 @@ import { z } from 'zod'
 import { ApiError, api } from '../api/client'
 import { useAuth } from '../auth/authContext'
 import { LanguageSwitch } from '../components/Layout'
-import { Button, ErrorMessage, Field, Input, Spinner } from '../components/ui'
+import { InstallAppCard } from '../components/InstallApp'
+import { Button, ErrorMessage, Field, Input, PasswordInput, Spinner } from '../components/ui'
 import { currentLanguage, t as tr } from '../i18n'
 
 /** Úvodní obrazovka – vlevo (na počítači) proč se to vyplatí, vpravo formulář. */
@@ -64,6 +65,10 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle?: Re
               {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
             </div>
             {children}
+            {/* Na mobilu jde appku nainstalovat i bez přihlášení (Android tlačítko, iPhone návod). */}
+            <div className="lg:hidden">
+              <InstallAppCard compact />
+            </div>
           </div>
         </div>
       </div>
@@ -149,7 +154,7 @@ export function LoginPage() {
           <Input type="email" autoComplete="email" {...form.register('email')} />
         </Field>
         <Field label={t('fields.password')} error={form.formState.errors.password?.message}>
-          <Input type="password" autoComplete="current-password" {...form.register('password')} />
+          <PasswordInput autoComplete="current-password" {...form.register('password')} />
         </Field>
         <ErrorMessage error={error} />
         <Button type="submit" className="w-full py-2.5" disabled={form.formState.isSubmitting}>
@@ -220,7 +225,7 @@ export function RegisterPage() {
           <Input type="email" autoComplete="email" {...form.register('email')} />
         </Field>
         <Field label={t('fields.password')} error={form.formState.errors.password?.message}>
-          <Input type="password" autoComplete="new-password" placeholder={t('auth.passwordHint')} {...form.register('password')} />
+          <PasswordInput autoComplete="new-password" placeholder={t('auth.passwordHint')} {...form.register('password')} />
         </Field>
         <ErrorMessage error={error} />
         <Button type="submit" className="w-full py-2.5" disabled={form.formState.isSubmitting}>
@@ -357,7 +362,7 @@ export function ResetPasswordPage() {
     <AuthShell title={t('auth.resetTitle')}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label={t('fields.newPassword')} error={form.formState.errors.password?.message}>
-          <Input type="password" autoComplete="new-password" placeholder={t('auth.passwordHint')} {...form.register('password')} />
+          <PasswordInput autoComplete="new-password" placeholder={t('auth.passwordHint')} {...form.register('password')} />
         </Field>
         <ErrorMessage error={error} />
         <Button type="submit" className="w-full py-2.5" disabled={form.formState.isSubmitting}>

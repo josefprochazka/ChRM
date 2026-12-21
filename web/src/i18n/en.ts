@@ -90,6 +90,8 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     registerSubtitle: 'Takes a minute. You join your church with a link from its admin.',
     register: 'Create account',
     passwordHint: 'at least 10 characters',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     checkEmailTitle: 'Check your e-mail',
     checkEmailText: 'We sent a link to {{email}}. Click it and you are in.',
     checkEmailSpam: 'Nothing there? Check your spam folder too.',
