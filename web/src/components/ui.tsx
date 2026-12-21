@@ -1,5 +1,5 @@
-import { Check, Copy, Eye, EyeOff, X } from 'lucide-react'
-import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Check, Copy, Eye, EyeOff, FileUp, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { t } from '../i18n'
@@ -210,3 +210,35 @@ export function Avatar({ firstName, lastName, size = 'md' }: { firstName: string
   const sizes = { sm: 'h-6 w-6 text-[10px]', md: 'h-8 w-8 text-xs', lg: 'h-12 w-12 text-base' }
   return <span className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-semibold', color, sizes[size])}>{initials}</span>
 }
+
+/** Výběr souboru jako pořádné tlačítko „Vybrat soubor“ + název vybraného souboru vedle (místo holého input type=file). */
+export function FilePicker({ accept, file, onChange, disabled }: { accept: string; file: File | null; onChange: (file: File | null) => void; disabled?: boolean }) {
+  const { t: tt } = useTranslation()
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <input
+        ref={input}
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(e) => {
+          onChange(e.target.files?.[0] ?? null)
+          e.target.value = ''
+        }}
+      />
+      <Button variant="secondary" disabled={disabled} onClick={() => input.current?.click()}>
+        <FileUp size={16} /> {tt('common.chooseFile')}
+      </Button>
+      <span className={cx('truncate text-sm', file ? 'font-medium text-slate-800' : 'text-slate-500')}>{file ? file.name : tt('common.noFile')}</span>
+    </div>
+  )
+}
+
+/** Zelená hláška o úspěchu (např. „Hotovo: 98 písní, 668 zápisů“). */
+export const Success = ({ children }: { children: ReactNode }) => (
+  <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">
+    <Check size={18} className="mt-0.5 shrink-0" />
+    <div>{children}</div>
+  </div>
+)

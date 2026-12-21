@@ -6,7 +6,7 @@ import { api } from '../../api/client'
 import type { ScheduleImportResult } from '../../api/types'
 import { useAppAbility } from '../../auth/authContext'
 import { RequireAbility } from '../../auth/guards'
-import { Badge, Button, Card, ErrorMessage, PageHeader, Textarea, Toggle, cx } from '../../components/ui'
+import { Badge, Button, Card, ErrorMessage, FilePicker, PageHeader, Textarea, Toggle, cx } from '../../components/ui'
 
 /** Průvodce přenosem rozpisu ze sheetu: 1) vložit / nahrát, 2) náhled, 3) import. */
 export function ScheduleImportPage() {
@@ -91,7 +91,7 @@ export function ScheduleImportPage() {
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-slate-600">{t('import.fileText')}</p>
-              <input type="file" accept=".csv,.tsv,.txt" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null) }} className="block text-sm" />
+              <FilePicker accept=".csv,.tsv,.txt" file={file} onChange={(f) => { setFile(f); setPreview(null) }} />
             </div>
           )}
 

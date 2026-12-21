@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useApiMutation, useCaregivers, useMyPeople, useNotes, usePerson, useServiceTypes } from '../api/hooks'
@@ -13,6 +14,7 @@ import { personSchema, toPersonInput, type PersonFormValues } from '../lib/perso
 import { PersonFields } from './PeoplePage'
 
 export function PersonDetailPage() {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const ability = useAppAbility()
   const canSeeDetails = ability.can('readDetails', 'Person')
@@ -23,10 +25,10 @@ export function PersonDetailPage() {
   if (!canSeeDetails) {
     const mine = myPeople.data?.find((p) => p.id === id)
     if (myPeople.isLoading) return <Spinner />
-    if (!mine) return <p className="text-slate-600">Tohoto člověka nevidíte.</p>
+    if (!mine) return <p className="text-slate-600">{t('people.notVisible')}</p>
     return (
       <>
-        <PageHeader title={fullName(mine)} subtitle="Věnujete se mu" />
+        <PageHeader title={fullName(mine)} subtitle={t('people.youCareFor')} />
         <NotesCard personId={id!} />
       </>
     )
@@ -40,11 +42,11 @@ export function PersonDetailPage() {
     <>
       <PageHeader
         title={fullName(p)}
-        subtitle={p.isArchived ? 'Odebraný člověk' : undefined}
+        subtitle={p.isArchived ? t('people.archivedPerson') : undefined}
         actions={
           <>
             <Badge color={p.membershipStatus === 'Member' ? 'green' : 'gray'}>{membershipLabel[p.membershipStatus]}</Badge>
-            {p.hasAccess && <Badge color="indigo">přístup do aplikace</Badge>}
+            {p.hasAccess && <Badge color="indigo">{t('people.appAccess')}</Badge>}
           </>
         }
       />
@@ -52,9 +54,9 @@ export function PersonDetailPage() {
         <div className="space-y-4 lg:col-span-1">
           <InfoCard person={p} />
           <ServicesCard person={p} />
-          <Card title="Skupinky">
+          <Card title={t('people.groups')}>
             {p.groups.length === 0 ? (
-              <Empty>Není v žádné skupince.</Empty>
+              <Empty>{t('people.noGroups')}</Empty>
             ) : (
               <ul className="space-y-1 text-sm">
                 {p.groups.map((g) => (
@@ -62,7 +64,7 @@ export function PersonDetailPage() {
                     <Link to={`/groups/${g.groupId}`} className="text-indigo-700 hover:underline">
                       {g.name}
                     </Link>{' '}
-                    {g.isLeader && <Badge color="indigo">vedoucí</Badge>}
+                    {g.isLeader && <Badge color="indigo">{t('people.leader')}</Badge>}
                   </li>
                 ))}
               </ul>
@@ -79,6 +81,7 @@ export function PersonDetailPage() {
 }
 
 function InfoCard({ person }: { person: PersonDetail }) {
+  const { t } = useTranslation()
   const ability = useAppAbility()
   const canManage = ability.can('manage', 'Person')
   const [editing, setEditing] = useState(false)
@@ -103,7 +106,7 @@ function InfoCard({ person }: { person: PersonDetail }) {
 
   if (editing) {
     return (
-      <Card title="Upravit">
+      <Card title={t('people.editTitle')}>
         <form
           className="space-y-3"
           noValidate
@@ -116,10 +119,10 @@ function InfoCard({ person }: { person: PersonDetail }) {
           <ErrorMessage error={save.error} />
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
-              Uložit
+              {t('common.save')}
             </Button>
             <Button variant="secondary" onClick={() => setEditing(false)}>
-              Zrušit
+              {t('common.cancel')}
             </Button>
           </div>
         </form>
@@ -129,24 +132,24 @@ function InfoCard({ person }: { person: PersonDetail }) {
 
   return (
     <Card
-      title="Údaje"
-      actions={canManage && !person.isArchived && <Button variant="ghost" onClick={() => setEditing(true)}>Upravit</Button>}
+      title={t('people.info')}
+      actions={canManage && !person.isArchived && <Button variant="ghost" onClick={() => setEditing(true)}>{t('common.edit')}</Button>}
     >
       <dl className="space-y-1 text-sm">
         <div className="flex justify-between">
-          <dt className="text-slate-500">E-mail</dt>
+          <dt className="text-slate-500">{t('people.email')}</dt>
           <dd>{person.email ?? '—'}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">Telefon</dt>
+          <dt className="text-slate-500">{t('people.phone')}</dt>
           <dd>{person.phone ? <a href={`tel:${person.phone}`} className="text-indigo-700">{person.phone}</a> : "—"}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">První návštěva</dt>
+          <dt className="text-slate-500">{t('people.firstVisit')}</dt>
           <dd>{formatDate(person.firstVisitOn)}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">V seznamu od</dt>
+          <dt className="text-slate-500">{t('people.listedSince')}</dt>
           <dd>{formatDate(person.createdAt)}</dd>
         </div>
       </dl>
@@ -155,14 +158,14 @@ function InfoCard({ person }: { person: PersonDetail }) {
           <ErrorMessage error={archive.error ?? restore.error} />
           {person.isArchived ? (
             <Button variant="secondary" onClick={() => restore.mutate()}>
-              Obnovit
+              {t('people.restore')}
             </Button>
           ) : (
             <Button
               variant="danger"
-              onClick={() => confirm(`Odebrat ${fullName(person)}? Okamžitě ztratí přístup do aplikace.`) && archive.mutate()}
+              onClick={() => confirm(t('people.archiveConfirm', { name: fullName(person) })) && archive.mutate()}
             >
-              Odebrat člověka
+              {t('people.archive')}
             </Button>
           )}
         </div>
@@ -172,6 +175,7 @@ function InfoCard({ person }: { person: PersonDetail }) {
 }
 
 function ServicesCard({ person }: { person: PersonDetail }) {
+  const { t } = useTranslation()
   const ability = useAppAbility()
   const canManage = ability.can('manage', 'Person') && !person.isArchived
   const serviceTypes = useServiceTypes()
@@ -182,19 +186,19 @@ function ServicesCard({ person }: { person: PersonDetail }) {
   const available = (serviceTypes.data ?? []).filter((s) => !person.services.some((ps) => ps.serviceTypeId === s.id))
 
   return (
-    <Card title="Služby">
+    <Card title={t('people.services')}>
       {person.services.length === 0 ? (
-        <Empty>Žádné služby.</Empty>
+        <Empty>{t('people.noServices')}</Empty>
       ) : (
         <ul className="space-y-1 text-sm">
           {person.services.map((s) => (
             <li key={s.serviceTypeId} className="flex items-center justify-between">
               <span>
-                <Badge color="indigo">{s.name}</Badge> <span className="text-xs text-slate-500">od {formatDate(s.assignedOn)}</span>
+                <Badge color="indigo">{s.name}</Badge> <span className="text-xs text-slate-500">{t('people.since', { date: formatDate(s.assignedOn) })}</span>
               </span>
               {canManage && (
                 <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => remove.mutate(s.serviceTypeId)}>
-                  odebrat
+                  {t('people.removeLink')}
                 </button>
               )}
             </li>
@@ -204,7 +208,7 @@ function ServicesCard({ person }: { person: PersonDetail }) {
       {canManage && available.length > 0 && (
         <div className="mt-3 flex gap-2">
           <Select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            <option value="">Přidat službu…</option>
+            <option value="">{t('people.addService')}</option>
             {available.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -218,7 +222,7 @@ function ServicesCard({ person }: { person: PersonDetail }) {
               setSelected('')
             }}
           >
-            Přidat
+            {t('common.add')}
           </Button>
         </div>
       )}
@@ -228,6 +232,7 @@ function ServicesCard({ person }: { person: PersonDetail }) {
 }
 
 function CaregiversCard({ personId }: { personId: string }) {
+  const { t } = useTranslation()
   const ability = useAppAbility()
   const canManage = ability.can('manage', 'Care')
   const caregivers = useCaregivers(personId)
@@ -237,19 +242,19 @@ function CaregiversCard({ personId }: { personId: string }) {
   const active = (caregivers.data ?? []).filter((c) => !c.endedOn)
 
   return (
-    <Card title="Kdo se mu věnuje">
+    <Card title={t('people.caregivers')}>
       {active.length === 0 ? (
-        <Empty>Nikdo.</Empty>
+        <Empty>{t('people.nobody')}</Empty>
       ) : (
         <ul className="space-y-1 text-sm">
           {active.map((c) => (
             <li key={c.id} className="flex items-center justify-between">
               <span>
-                {fullName(c.caregiver)} <span className="text-xs text-slate-500">od {formatDate(c.assignedOn)}</span>
+                {fullName(c.caregiver)} <span className="text-xs text-slate-500">{t('people.since', { date: formatDate(c.assignedOn) })}</span>
               </span>
               {canManage && (
                 <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => end.mutate(c.id)}>
-                  ukončit
+                  {t('people.endLink')}
                 </button>
               )}
             </li>
@@ -261,7 +266,7 @@ function CaregiversCard({ personId }: { personId: string }) {
           <PersonPicker
             onlyWithAccess
             excludeIds={[personId, ...active.map((c) => c.caregiver.id)]}
-            placeholder="Přiřadit člověka, který se mu bude věnovat…"
+            placeholder={t('people.assignCaregiver')}
             onSelect={(p) => assign.mutate(p.id)}
           />
         </div>
@@ -272,6 +277,7 @@ function CaregiversCard({ personId }: { personId: string }) {
 }
 
 function NotesCard({ personId }: { personId: string }) {
+  const { t } = useTranslation()
   const notes = useNotes(personId)
   const [text, setText] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -282,7 +288,7 @@ function NotesCard({ personId }: { personId: string }) {
   const remove = useApiMutation((id: string) => api.delete(`/api/people/${personId}/notes/${id}`), invalidate)
 
   return (
-    <Card title="Poznámky a postup">
+    <Card title={t('people.notes')}>
       <form
         className="mb-4 space-y-2"
         onSubmit={async (e) => {
@@ -292,16 +298,16 @@ function NotesCard({ personId }: { personId: string }) {
           setText('')
         }}
       >
-        <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Nová poznámka…" maxLength={4000} />
+        <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('people.newNote')} maxLength={4000} />
         <Button type="submit" disabled={!text.trim() || create.isPending}>
-          Přidat poznámku
+          {t('people.addNote')}
         </Button>
       </form>
       <ErrorMessage error={notes.error ?? create.error ?? update.error ?? remove.error} />
       {notes.isLoading ? (
         <Spinner />
       ) : (notes.data ?? []).length === 0 ? (
-        <Empty>Zatím žádné poznámky.</Empty>
+        <Empty>{t('people.noNotes')}</Empty>
       ) : (
         <ul className="space-y-3">
           {notes.data!.map((note) => (
@@ -309,7 +315,7 @@ function NotesCard({ personId }: { personId: string }) {
               <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
                 <span>
                   {fullName(note.author)} · {formatDateTime(note.createdAt)}
-                  {note.updatedAt && ' (upraveno)'}
+                  {note.updatedAt && t('people.edited')}
                 </span>
                 {note.canEdit && editingId !== note.id && (
                   <span className="space-x-2">
@@ -321,10 +327,10 @@ function NotesCard({ personId }: { personId: string }) {
                         setEditText(note.text)
                       }}
                     >
-                      upravit
+                      {t('people.editLink')}
                     </button>
-                    <button type="button" className="text-rose-600 hover:underline" onClick={() => confirm('Smazat poznámku?') && remove.mutate(note.id)}>
-                      smazat
+                    <button type="button" className="text-rose-600 hover:underline" onClick={() => confirm(t('people.deleteNoteConfirm')) && remove.mutate(note.id)}>
+                      {t('people.deleteLink')}
                     </button>
                   </span>
                 )}
@@ -339,10 +345,10 @@ function NotesCard({ personId }: { personId: string }) {
                         setEditingId(null)
                       }}
                     >
-                      Uložit
+                      {t('common.save')}
                     </Button>
                     <Button variant="secondary" onClick={() => setEditingId(null)}>
-                      Zrušit
+                      {t('common.cancel')}
                     </Button>
                   </div>
                 </div>

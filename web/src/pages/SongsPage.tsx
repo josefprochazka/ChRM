@@ -1,12 +1,12 @@
 import { Archive, ExternalLink, FileUp, Music, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useApiMutation, useSong, useSongs } from '../api/hooks'
 import type { SongImportResult, SongInput, SongListItem } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
-import { Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, Toggle, cx } from '../components/ui'
+import { Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, FilePicker, Input, Modal, PageHeader, Select, Spinner, Success, Textarea, Toggle, cx } from '../components/ui'
 import { addDaysIso, formatDate, formatLongDate, todayIso } from '../lib/labels'
 
 type Tab = 'overview' | 'list' | 'stats' | 'record'
@@ -508,7 +508,7 @@ function SongForm({ id, onClose }: { id?: string; onClose: () => void }) {
 
 function ImportCard() {
   const { t } = useTranslation()
-  const input = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | null>(null)
   const [result, setResult] = useState<SongImportResult | null>(null)
   const upload = useApiMutation((file: File) => {
     const form = new FormData()
@@ -519,26 +519,36 @@ function ImportCard() {
   return (
     <Card title={t('songs.importTitle')} className="mt-8">
       <p className="mb-3 text-sm text-slate-600">{t('songs.importText')}</p>
-      <input
-        ref={input}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        onChange={async (e) => {
-          const file = e.target.files?.[0]
-          e.target.value = ''
-          if (file) setResult(await upload.mutateAsync(file))
-        }}
-      />
-      <Button variant="secondary" disabled={upload.isPending} onClick={() => input.current?.click()}>
-        <FileUp size={16} /> {t('songs.importButton')}
-      </Button>
-      <ErrorMessage error={upload.error} />
-      {result && (
-        <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-          {t('songs.importResult', { created: result.songsCreated, matched: result.songsMatched, added: result.playsAdded, skipped: result.playsSkipped })}
-        </p>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilePicker
+          accept=".json,application/json"
+          file={file}
+          disabled={upload.isPending}
+          onChange={(f) => {
+            setFile(f)
+            setResult(null)
+            upload.reset()
+          }}
+        />
+        <Button
+          disabled={!file || upload.isPending}
+          onClick={async () => {
+            setResult(await upload.mutateAsync(file!))
+            setFile(null)
+          }}
+        >
+          <FileUp size={16} /> {upload.isPending ? t('songs.importRunning') : t('songs.importButton')}
+        </Button>
+      </div>
+      <div className="mt-3 space-y-2">
+        <ErrorMessage error={upload.error} />
+        {result && (
+          <Success>
+            <p className="font-semibold">{t('songs.importDone', { songs: result.songsCreated + result.songsMatched, plays: result.playsAdded + result.playsSkipped })}</p>
+            <p>{t('songs.importResult', { created: result.songsCreated, matched: result.songsMatched, added: result.playsAdded, skipped: result.playsSkipped })}</p>
+          </Success>
+        )}
+      </div>
     </Card>
   )
 }

@@ -238,7 +238,10 @@ internal static partial class ScheduleSheetParser
         return textHints.Any(h => normalized.Contains(h, StringComparison.Ordinal)) ? ScheduleColumnKind.Text : ScheduleColumnKind.People;
     }
 
-    private static bool LooksLikeName(string token) => token.Length <= 40 && Name().IsMatch(token);
+    // Zkratky skupin dětí z buněk jako „St + Ml SPOJENÍ – besídka“ – vypadají jako jméno, ale nejsou to lidé.
+    private static readonly HashSet<string> GroupLabels = new(StringComparer.OrdinalIgnoreCase) { "St", "Ml", "Starší", "Mladší", "Starsi", "Mladsi" };
+
+    private static bool LooksLikeName(string token) => token.Length <= 40 && !GroupLabels.Contains(token) && Name().IsMatch(token);
 
     private static bool IsValid(int year, int month, int day) =>
         year is >= 2000 and <= 2100 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month);

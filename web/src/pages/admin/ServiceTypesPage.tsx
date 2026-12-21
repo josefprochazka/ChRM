@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { useApiMutation, useServiceTypes } from '../../api/hooks'
 import type { ServiceType } from '../../api/types'
 import { Badge, Button, Card, ErrorMessage, Field, Input, Spinner } from '../../components/ui'
 
 export function ServiceTypesPage() {
+  const { t } = useTranslation()
   const serviceTypes = useServiceTypes(true)
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -12,16 +14,16 @@ export function ServiceTypesPage() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Služby" className="lg:col-span-2">
+      <Card title={t('admin.servicesTitle')} className="lg:col-span-2">
         {serviceTypes.isLoading ? (
           <Spinner />
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-2">Název</th>
-                <th>Kód</th>
-                <th className="text-right">Lidí</th>
+                <th className="py-2">{t('admin.serviceName')}</th>
+                <th>{t('admin.serviceCode')}</th>
+                <th className="text-right">{t('admin.servicePeople')}</th>
                 <th />
               </tr>
             </thead>
@@ -33,7 +35,7 @@ export function ServiceTypesPage() {
           </table>
         )}
       </Card>
-      <Card title="Nová služba">
+      <Card title={t('admin.newService')}>
         <form
           className="space-y-3"
           onSubmit={async (e) => {
@@ -43,15 +45,15 @@ export function ServiceTypesPage() {
             setName('')
           }}
         >
-          <Field label="Název (např. Zvukař)">
+          <Field label={t('admin.newServiceName')}>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Kód – stálý klíč pro oprávnění (např. zvukar)">
+          <Field label={t('admin.newServiceCode')}>
             <Input value={code} onChange={(e) => setCode(e.target.value.toLowerCase())} pattern="[a-z0-9]+(-[a-z0-9]+)*" />
           </Field>
           <ErrorMessage error={create.error} />
           <Button type="submit" disabled={!code || !name || create.isPending}>
-            Přidat
+            {t('common.add')}
           </Button>
         </form>
       </Card>
@@ -60,6 +62,7 @@ export function ServiceTypesPage() {
 }
 
 function ServiceTypeRow({ serviceType }: { serviceType: ServiceType }) {
+  const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(serviceType.name)
   const update = useApiMutation(
@@ -84,12 +87,12 @@ function ServiceTypeRow({ serviceType }: { serviceType: ServiceType }) {
                 setEditing(false)
               }}
             >
-              Uložit
+              {t('common.save')}
             </Button>
           </div>
         ) : (
           <>
-            {serviceType.name} {!serviceType.isActive && <Badge>neaktivní</Badge>}
+            {serviceType.name} {!serviceType.isActive && <Badge>{t('admin.inactive')}</Badge>}
           </>
         )}
         <ErrorMessage error={update.error} />
@@ -99,11 +102,11 @@ function ServiceTypeRow({ serviceType }: { serviceType: ServiceType }) {
       <td className="space-x-2 text-right text-xs">
         {!editing && (
           <button type="button" className="text-indigo-700 hover:underline" onClick={() => setEditing(true)}>
-            přejmenovat
+            {t('admin.rename')}
           </button>
         )}
         <button type="button" className="text-indigo-700 hover:underline" onClick={() => update.mutate({ isActive: !serviceType.isActive })}>
-          {serviceType.isActive ? 'deaktivovat' : 'aktivovat'}
+          {serviceType.isActive ? t('admin.deactivate') : t('admin.activate')}
         </button>
       </td>
     </tr>

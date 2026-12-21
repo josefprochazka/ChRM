@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useApiMutation, useAttendanceOverview, useGroup, useWeekAttendance } from '../api/hooks'
@@ -11,6 +12,7 @@ import { addDaysIso, dayLabel, formatDate, fullName, membershipLabel, todayIso, 
 import { GroupForm } from './GroupsPage'
 
 export function GroupDetailPage() {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const ability = useAppAbility()
   const canLead = useCanLeadGroup(id)
@@ -28,22 +30,22 @@ export function GroupDetailPage() {
     <>
       <PageHeader
         title={g.name}
-        subtitle={`Vede ${fullName(g.leader)}${g.meetingDay ? ` · ${dayLabel[g.meetingDay]}` : ''}`}
+        subtitle={`${t('groups.ledBy', { name: fullName(g.leader) })}${g.meetingDay ? ` · ${dayLabel[g.meetingDay]}` : ''}`}
         actions={
           canManage && (
             <>
               <Button variant="secondary" onClick={() => setEditing((v) => !v)}>
-                Upravit
+                {t('common.edit')}
               </Button>
               <Button
                 variant="danger"
                 onClick={async () => {
-                  if (!confirm('Archivovat skupinku?')) return
+                  if (!confirm(t('groups.archiveConfirm'))) return
                   await archive.mutateAsync(undefined)
                   navigate('/groups')
                 }}
               >
-                Archivovat
+                {t('groups.archive')}
               </Button>
             </>
           )
@@ -67,14 +69,15 @@ export function GroupDetailPage() {
 }
 
 function MembersCard({ group, canLead }: { group: GroupDetail; canLead: boolean }) {
+  const { t } = useTranslation()
   const invalidate = [['group', group.id], ['groups'], ['attendance-week', group.id], ['attendance-overview', group.id]]
   const add = useApiMutation((personId: string) => api.post(`/api/groups/${group.id}/members`, { personId }), invalidate)
   const remove = useApiMutation((personId: string) => api.delete(`/api/groups/${group.id}/members/${personId}`), invalidate)
 
   return (
-    <Card title={`Členové (${group.members.length})`}>
+    <Card title={t('groups.members', { count: group.members.length })}>
       {group.members.length === 0 ? (
-        <Empty>Skupinka zatím nemá členy.</Empty>
+        <Empty>{t('groups.noMembers')}</Empty>
       ) : (
         <ul className="divide-y divide-slate-100 text-sm">
           {group.members.map((m) => (
@@ -93,9 +96,9 @@ function MembersCard({ group, canLead }: { group: GroupDetail; canLead: boolean 
                 <button
                   type="button"
                   className="text-xs text-rose-600 hover:underline"
-                  onClick={() => confirm(`Odebrat ${fullName(m)} ze skupinky?`) && remove.mutate(m.personId)}
+                  onClick={() => confirm(t('groups.removeConfirm', { name: fullName(m) })) && remove.mutate(m.personId)}
                 >
-                  odebrat
+                  {t('groups.removeLink')}
                 </button>
               )}
             </li>
@@ -104,7 +107,7 @@ function MembersCard({ group, canLead }: { group: GroupDetail; canLead: boolean 
       )}
       {canLead && (
         <div className="mt-3">
-          <PersonPicker excludeIds={group.members.map((m) => m.personId)} placeholder="Přidat člena…" onSelect={(p) => add.mutate(p.id)} />
+          <PersonPicker excludeIds={group.members.map((m) => m.personId)} placeholder={t('groups.addMember')} onSelect={(p) => add.mutate(p.id)} />
         </div>
       )}
       <ErrorMessage error={add.error ?? remove.error} />
@@ -113,19 +116,20 @@ function MembersCard({ group, canLead }: { group: GroupDetail; canLead: boolean 
 }
 
 function WeekAttendanceCard({ groupId }: { groupId: string }) {
+  const { t } = useTranslation()
   const currentWeek = weekStartIso(todayIso())
   const [week, setWeek] = useState(currentWeek)
   const attendance = useWeekAttendance(groupId, week, true)
 
   return (
     <Card
-      title="Docházka"
+      title={t('groups.attendance')}
       actions={
         <div className="flex items-center gap-2 text-sm">
           <Button variant="ghost" onClick={() => setWeek(addDaysIso(week, -7))}>
             ←
           </Button>
-          <span>týden od {formatDate(week)}</span>
+          <span>{t('groups.weekOf', { date: formatDate(week) })}</span>
           <Button variant="ghost" disabled={week >= currentWeek} onClick={() => setWeek(addDaysIso(week, 7))}>
             →
           </Button>
@@ -135,7 +139,7 @@ function WeekAttendanceCard({ groupId }: { groupId: string }) {
       {attendance.isLoading ? (
         <Spinner />
       ) : !attendance.data || attendance.data.rows.length === 0 ? (
-        <Empty>Skupinka nemá členy.</Empty>
+        <Empty>{t('groups.empty')}</Empty>
       ) : (
         // Klíč = týden + čas načtení → po změně dat se editor založí znovu s uloženými hodnotami.
         <WeekAttendanceEditor key={`${week}-${attendance.dataUpdatedAt}`} groupId={groupId} data={attendance.data} />
@@ -145,6 +149,7 @@ function WeekAttendanceCard({ groupId }: { groupId: string }) {
 }
 
 function WeekAttendanceEditor({ groupId, data }: { groupId: string; data: WeekAttendance }) {
+  const { t } = useTranslation()
   // Nezapsaní = nebyl; vedoucí jen zaškrtne přítomné.
   const [marks, setMarks] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(data.rows.map((r) => [r.personId, r.present ?? false])),
@@ -170,16 +175,16 @@ function WeekAttendanceEditor({ groupId, data }: { groupId: string; data: WeekAt
                 onChange={(e) => setMarks((m) => ({ ...m, [row.personId]: e.target.checked }))}
               />
               {fullName(row)}
-              {row.present === null && <span className="ml-auto text-xs text-slate-400">nezapsáno</span>}
+              {row.present === null && <span className="ml-auto text-xs text-slate-400">{t('groups.notRecorded')}</span>}
             </label>
           </li>
         ))}
       </ul>
       <div className="mt-3 flex items-center gap-3">
         <Button onClick={() => save.mutate(undefined)} disabled={save.isPending}>
-          Uložit docházku
+          {t('groups.saveAttendance')}
         </Button>
-        {save.isSuccess && <span className="text-sm text-emerald-700">Uloženo</span>}
+        {save.isSuccess && <span className="text-sm text-emerald-700">{t('common.saved')}</span>}
       </div>
       <ErrorMessage error={save.error} />
     </>
@@ -187,13 +192,14 @@ function WeekAttendanceEditor({ groupId, data }: { groupId: string; data: WeekAt
 }
 
 function AttendanceOverviewCard({ groupId }: { groupId: string }) {
+  const { t } = useTranslation()
   const [to, setTo] = useState(todayIso())
   const [from, setFrom] = useState(addDaysIso(todayIso(), -7 * 11))
   const overview = useAttendanceOverview(groupId, from, to, true)
 
   return (
     <Card
-      title="Kdo chodí a kdy"
+      title={t('groups.overview')}
       actions={
         <div className="flex items-center gap-2 text-sm">
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" />
@@ -208,13 +214,13 @@ function AttendanceOverviewCard({ groupId }: { groupId: string }) {
           <table className="text-sm">
             <thead>
               <tr className="text-xs text-slate-500">
-                <th className="py-1 pr-3 text-left">Jméno</th>
+                <th className="py-1 pr-3 text-left">{t('groups.name2')}</th>
                 {overview.data.weeks.map((w) => (
-                  <th key={w} className="px-1 font-normal" title={`týden od ${formatDate(w)}`}>
+                  <th key={w} className="px-1 font-normal" title={t('groups.weekOf', { date: formatDate(w) })}>
                     {formatDate(w).replace(/ \d{4}$/, '')}
                   </th>
                 ))}
-                <th className="pl-3 text-right">Celkem</th>
+                <th className="pl-3 text-right">{t('groups.total')}</th>
               </tr>
             </thead>
             <tbody>
@@ -225,7 +231,7 @@ function AttendanceOverviewCard({ groupId }: { groupId: string }) {
                     <td key={overview.data.weeks[i]} className="px-1 text-center">
                       <span
                         className={`inline-block h-4 w-4 rounded ${present === true ? 'bg-emerald-500' : present === false ? 'bg-rose-200' : 'bg-slate-100'}`}
-                        title={present === true ? 'byl' : present === false ? 'nebyl' : 'nezapsáno'}
+                        title={present === true ? t('groups.present') : present === false ? t('groups.absent') : t('groups.notRecorded')}
                       />
                     </td>
                   ))}

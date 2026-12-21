@@ -28,6 +28,15 @@ public sealed class ScheduleSheetParserTests
         Assert.NotNull(result.Note);
     }
 
+    [Fact]
+    public void Kids_group_labels_are_not_people()
+    {
+        var result = ScheduleSheetParser.SplitNames("St + Ml SPOJENÍ – Vánoční besídka");
+
+        Assert.Empty(result.Names);
+        Assert.Equal("St + Ml SPOJENÍ – Vánoční besídka", result.Note);
+    }
+
     [Theory]
     [InlineData("2026-08-23", 2026, 8, 23)]
     [InlineData("23.8.2026", 2026, 8, 23)]

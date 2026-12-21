@@ -78,7 +78,7 @@ internal sealed class ImportService(
             case ImportRowStatus.Create:
                 var data = row.Data!;
                 people.Add(Person.Create(
-                    data.FirstName, data.LastName, data.Email, data.Membership ?? MembershipStatus.NonMember, data.FirstVisitOn, clock.Now));
+                    data.FirstName, data.LastName, data.Email, data.Membership ?? MembershipStatus.Member, data.FirstVisitOn, clock.Now));
                 break;
             case ImportRowStatus.Update:
                 row.Existing!.FillMissing(row.Data!.Email, row.Data.FirstVisitOn, clock.Now);
