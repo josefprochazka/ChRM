@@ -83,7 +83,7 @@ chrm_write_client_cnf "$CNF"
 
 # --- Dump + klíče → tar.gz → gpg ---
 mkdir -p "$WORK/data" "$BACKUP_DIR"
-mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --set-gtid-purged=OFF --skip-dump-date \
+mysqldump --defaults-file="$CNF" --single-transaction --no-tablespaces --set-gtid-purged=OFF --skip-dump-date \
   --default-character-set=utf8mb4 "$DB_NAME" > "$WORK/data/chrm.sql"
 [[ -d "$KEYS_DIR" ]] && cp -r "$KEYS_DIR" "$WORK/data/keys"
 

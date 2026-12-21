@@ -28,7 +28,8 @@ trap 'rm -rf "$WORK"' EXIT
 chrm_write_client_cnf "$WORK/client.cnf"
 
 echo "Nahrávám databázi..."
-mysql --defaults-extra-file="$WORK/client.cnf" "$DB_NAME" < "$SQL"
+# --defaults-file: jen naše nastavení – globální /etc/mysql na serveru má pod [mysql] volbu, kterou klient nezná.
+mysql --defaults-file="$WORK/client.cnf" "$DB_NAME" < "$SQL"
 
 if [[ -n "$KEYS" && -d "$KEYS" ]]; then
   echo "Kopíruji klíče cookies..."
