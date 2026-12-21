@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
 import { CalendarCheck2, CalendarDays, MailCheck, Smartphone, Users } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
@@ -7,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { ApiError, api } from '../api/client'
+import { useAuthOptions } from '../api/hooks'
 import { useAuth } from '../auth/authContext'
 import { LanguageSwitch } from '../components/Layout'
 import { InstallAppCard } from '../components/InstallApp'
@@ -75,9 +75,6 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle?: Re
     </div>
   )
 }
-
-const useAuthOptions = () =>
-  useQuery({ queryKey: ['auth-options'], queryFn: () => api.get<{ googleEnabled: boolean }>('/api/auth/options'), staleTime: Infinity })
 
 function GoogleButton({ returnUrl }: { returnUrl: string }) {
   const { t } = useTranslation()

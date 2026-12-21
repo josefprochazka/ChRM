@@ -12,7 +12,6 @@ import {
   Inbox,
   LogOut,
   Menu,
-  MessageSquareQuote,
   Music,
   NotebookPen,
   Plus,
@@ -95,8 +94,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     label: t('nav.personal'),
     icon: BookOpen,
     items: [
-      { to: '/reading', label: t('nav.reading'), icon: BookOpen },
-      { to: '/commentary', label: t('nav.commentary'), icon: MessageSquareQuote },
+      // Čtecí plán a Komentáře jsou jen jako dlaždice na úvodní stránce (Josef 2026-12-21: v menu zbytečně dvakrát).
       { to: '/settings', label: t('nav.settings'), icon: Settings },
       ...(me?.isPlatformAdmin ? [{ to: '/platform', label: t('nav.platform'), icon: Shield }] : []),
     ],

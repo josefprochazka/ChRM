@@ -1,3 +1,4 @@
+using ChRM.Application.Common;
 using ChRM.Infrastructure.Identity;
 using FluentValidation;
 using Microsoft.AspNetCore.Antiforgery;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace ChRM.Api.Controllers;
 
@@ -21,7 +23,8 @@ public sealed record SetPasswordRequest(Guid UserId, string Token, string Passwo
 
 public sealed record AntiforgeryTokenResponse(string Token);
 
-public sealed record AuthOptionsResponse(bool GoogleEnabled);
+/// <param name="ChurchCreationOpen">false = nový kostel založí jen správce platformy.</param>
+public sealed record AuthOptionsResponse(bool GoogleEnabled, bool ChurchCreationOpen);
 
 internal sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
@@ -79,7 +82,8 @@ internal sealed class SetPasswordRequestValidator : AbstractValidator<SetPasswor
 public sealed class AuthController(
     ISignInService signIn,
     IAntiforgery antiforgery,
-    IAuthenticationSchemeProvider schemes) : ControllerBase
+    IAuthenticationSchemeProvider schemes,
+    IOptions<AppOptions> appOptions) : ControllerBase
 {
     private const string GoogleScheme = "Google";
 
@@ -92,11 +96,11 @@ public sealed class AuthController(
         return new AntiforgeryTokenResponse(tokens.RequestToken!);
     }
 
-    /// <summary>Které způsoby přihlášení jsou zapnuté (Google jen s nastaveným ClientId).</summary>
+    /// <summary>Které způsoby přihlášení jsou zapnuté (Google jen s nastaveným ClientId) a kdo smí zakládat kostely.</summary>
     [HttpGet("options")]
     [DisableRateLimiting]
     public async Task<AuthOptionsResponse> AuthOptions() =>
-        new(await schemes.GetSchemeAsync(GoogleScheme) is not null);
+        new(await schemes.GetSchemeAsync(GoogleScheme) is not null, !appOptions.Value.OnlyPlatformAdminCreatesChurches);
 
     [HttpPost("register")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

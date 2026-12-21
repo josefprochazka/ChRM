@@ -137,3 +137,10 @@ export const useSong = (id: string | undefined) =>
   useQuery({ queryKey: ['song', id], queryFn: () => api.get<SongDetail>(`/api/songs/${id}`), enabled: !!id })
 
 export const useBands = (enabled = true) => useQuery({ queryKey: ['bands'], queryFn: () => api.get<Band[]>('/api/bands'), enabled })
+/** Veřejné volby serveru: přihlášení přes Google, zda smí kostel založit kdokoli (jinak jen správce platformy). */
+export const useAuthOptions = () =>
+  useQuery({
+    queryKey: ['auth-options'],
+    queryFn: () => api.get<{ googleEnabled: boolean; churchCreationOpen: boolean }>('/api/auth/options'),
+    staleTime: Infinity,
+  })

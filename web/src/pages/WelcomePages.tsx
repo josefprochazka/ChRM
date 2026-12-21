@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, api } from '../api/client'
+import { useAuthOptions } from '../api/hooks'
 import type { InviteInfo, JoinResult, MyChurch, PersonSuggestion } from '../api/types'
 import { useAuth } from '../auth/authContext'
 import { LanguageSwitch } from '../components/Layout'
@@ -19,6 +20,8 @@ export function WelcomePage() {
   const [link, setLink] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const options = useAuthOptions()
+  const canCreate = !!me?.isPlatformAdmin || options.data?.churchCreationOpen === true
 
   const create = async () => {
     setError(null)
@@ -48,7 +51,7 @@ export function WelcomePage() {
         <p className="mt-1 text-slate-600">{t('welcome.subtitle')}</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={canCreate ? 'grid gap-4 md:grid-cols-2' : 'mx-auto max-w-md'}>
         <Card className="space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -68,6 +71,7 @@ export function WelcomePage() {
           <p className="text-xs text-slate-500">{t('welcome.joinHint')}</p>
         </Card>
 
+        {canCreate && (
         <Card className="space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -90,6 +94,7 @@ export function WelcomePage() {
           </Button>
           <p className="text-xs text-slate-500">{t('welcome.createHint')}</p>
         </Card>
+        )}
       </div>
     </div>
   )

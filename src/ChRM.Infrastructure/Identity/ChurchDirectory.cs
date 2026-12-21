@@ -47,8 +47,15 @@ internal sealed partial class ChurchDirectory(
     public async Task<MyChurchDto> CreateAsync(CreateChurchRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (appOptions.Value.OnlyPlatformAdminCreatesChurches && !currentUser.IsPlatformAdmin)
+        {
+            throw new DomainException(L.T(
+                "Nový kostel teď může založit jen správce. Do svého kostela se přidáš odkazem od jeho správce.",
+                "Only the administrator can create a new church right now. Join yours with a link from its admin."));
+        }
+
         var user = await GetUserAsync(cancellationToken);
-        var created = await db.Organizations.CountAsync(o => o.CreatedByUserId == user.Id, cancellationToken);
+        var created =await db.Organizations.CountAsync(o => o.CreatedByUserId == user.Id, cancellationToken);
         if (created >= MaxChurchesPerUser)
         {
             throw new DomainException(L.T(
