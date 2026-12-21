@@ -85,7 +85,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />{t('settings.aiTitle')}</span>}>
+      <Card title={<span className="flex items-center gap-2"><Sparkles size={18} className="text-indigo-600" />{t('settings.aiTitle')}</span>}>
         <p className="mb-3 text-sm text-slate-600">{t('settings.aiText')}</p>
         {me.aiKey ? (
           <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">

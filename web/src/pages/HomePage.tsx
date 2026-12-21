@@ -19,7 +19,7 @@ function Tile({ to, icon: Icon, title, text, soon, badge, tone = 'indigo' }: { t
   const { t } = useTranslation()
   const tones = {
     indigo: 'bg-indigo-50 text-indigo-600',
-    violet: 'bg-violet-50 text-violet-600',
+    violet: 'bg-emerald-50 text-emerald-700',
     emerald: 'bg-emerald-50 text-emerald-600',
     amber: 'bg-amber-50 text-amber-600',
     sky: 'bg-sky-50 text-sky-600',
@@ -71,7 +71,7 @@ function ThisSunday() {
         </Link>
       }
     >
-      {day?.title && <p className="mb-2 font-medium text-violet-700">{day.title}</p>}
+      {day?.title && <p className="mb-2 font-medium text-emerald-700">{day.title}</p>}
       {filled.length === 0 ? (
         <p className="text-sm text-slate-500">{t('home.nothingYet')}</p>
       ) : (
@@ -103,7 +103,7 @@ function NextDuty() {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Link to="/my" className="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-md transition hover:shadow-lg">
+      <Link to="/my" className="rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 p-5 text-white shadow-md transition hover:shadow-lg">
         <p className="text-sm text-white/80">{t('home.nextDuty')}</p>
         {next ? (
           <>
@@ -228,7 +228,7 @@ export function HomePage() {
     {
       key: 'devodash',
       label: t('apps.devodash'),
-      tile: <AppTile app="devodash" icon={Gamepad2} title={t('apps.devodash')} text={t('apps.devodashText')} soon gradient="from-pink-500 to-violet-600" />,
+      tile: <AppTile app="devodash" icon={Gamepad2} title={t('apps.devodash')} text={t('apps.devodashText')} soon gradient="from-emerald-500 to-emerald-700" />,
     },
   ]
   const visible = apps.filter((a) => !hidden.includes(a.key))

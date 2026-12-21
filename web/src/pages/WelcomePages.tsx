@@ -70,7 +70,7 @@ export function WelcomePage() {
 
         <Card className="space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <Sparkles size={22} />
             </span>
             <div>
@@ -151,7 +151,7 @@ export function JoinPage() {
           {info.data && (
             <Card className="space-y-5 p-6">
               <div className="flex flex-col items-center gap-3 text-center">
-                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg">
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-600 text-white shadow-lg">
                   <Church size={32} />
                 </span>
                 <div>

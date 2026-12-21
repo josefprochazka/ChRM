@@ -500,7 +500,7 @@ export const cs = {
   },
   apps: {
     title: 'Kam chceš jít?',
-    church: 'Můj kostel',
+    church: 'Můj Kostel',
     churchText: 'Rozpis, písně, kapely',
     reading: 'Čtecí plán',
     readingText: 'Bible za rok, s místem, kde jsi skončil',

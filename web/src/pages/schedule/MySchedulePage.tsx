@@ -27,7 +27,7 @@ function DutyRow({ duty }: { duty: MyDuty }) {
           <span className={cx('rounded-md px-2 py-0.5 text-sm font-semibold', paletteFor(duty.color).chip, duty.declined && 'line-through')}>{duty.columnName}</span>
           <span className="text-sm text-slate-500">{relativeDay(duty.date)}</span>
         </p>
-        {duty.dayTitle && <p className="text-sm text-violet-700">{duty.dayTitle}</p>}
+        {duty.dayTitle && <p className="text-sm text-emerald-700">{duty.dayTitle}</p>}
         {duty.text && <p className="text-sm text-slate-600">{duty.text}</p>}
         {duty.with.length > 0 && <p className="text-sm text-slate-500">{t('my.with', { names: duty.with.map(fullName).join(', ') })}</p>}
         {duty.declined && <p className="text-sm font-medium text-rose-700">{t('my.declinedInfo')}</p>}

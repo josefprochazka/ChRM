@@ -222,7 +222,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
                     <span className="mr-1 text-xs font-normal text-slate-400 uppercase">{formatWeekday(day.date)}</span>
                     {formatDayMonth(day.date)}
                   </span>
-                  {day.title && <span className="block max-w-32 text-xs leading-tight text-violet-700">{day.title}</span>}
+                  {day.title && <span className="block max-w-32 text-xs leading-tight text-emerald-700">{day.title}</span>}
                   {day.note && (
                     <span className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500" title={day.note}>
                       <StickyNote size={11} /> {t('schedule.note')}
@@ -280,7 +280,7 @@ function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
             <header className={cx('flex items-center justify-between gap-2 px-4 py-3', isNext ? 'bg-indigo-50' : 'bg-slate-50')}>
               <button type="button" className="min-w-0 text-left" onClick={() => data.canEdit && onDay(day)}>
                 <p className="font-semibold first-letter:uppercase">{formatLongDate(day.date)}</p>
-                {day.title && <p className="truncate text-sm text-violet-700">{day.title}</p>}
+                {day.title && <p className="truncate text-sm text-emerald-700">{day.title}</p>}
                 {isNext && <p className="text-xs font-medium text-indigo-600">{t('schedule.next')}</p>}
               </button>
               <div className="flex items-center gap-1">

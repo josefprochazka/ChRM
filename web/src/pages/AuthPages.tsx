@@ -24,7 +24,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle?: Re
   ]
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-12 text-white lg:flex">
+      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-700 via-indigo-600 to-emerald-600 p-12 text-white lg:flex">
         <div className="text-2xl font-bold">ChRM</div>
         <div className="space-y-6">
           <h2 className="max-w-md text-4xl leading-tight font-bold">{t('auth.heroTitle')}</h2>
@@ -49,7 +49,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle?: Re
         <div className="flex flex-1 items-start justify-center px-4 pb-10 sm:items-center">
           <div className="w-full max-w-sm space-y-6">
             <div>
-              <div className="-mx-4 -mt-2 mb-6 rounded-b-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-5 pt-4 pb-5 text-white sm:mx-0 sm:rounded-3xl lg:hidden">
+              <div className="-mx-4 -mt-2 mb-6 rounded-b-3xl bg-gradient-to-br from-indigo-700 via-indigo-600 to-emerald-600 px-5 pt-4 pb-5 text-white sm:mx-0 sm:rounded-3xl lg:hidden">
                 <p className="text-lg font-bold">ChRM</p>
                 <p className="mt-2 text-xl leading-snug font-bold">{t('auth.heroTitle')}</p>
                 <ul className="mt-3 space-y-1.5 text-sm text-white/90">
