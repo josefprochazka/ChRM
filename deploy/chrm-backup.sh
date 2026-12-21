@@ -4,22 +4,23 @@
 #
 # Co dělá:
 #   1. mysqldump databáze chrm + klíče přihlašovacích cookies,
-#   2. zabalí a ZAŠIFRUJE veřejným GPG klíčem (server zálohu umí jen zašifrovat, ne přečíst),
+#   2. zabalí a ZAŠIFRUJE heslem (gpg --symmetric, AES-256),
 #   3. nechá posledních 7 kopií ve /var/lib/chrm/backups,
+#      (když se data od minulé zálohy nezměnila, nic nedělá a mail neposílá),
 #   4. pošle zálohu e-mailem přes lokální Postfix (pokud je nastavený BACKUP_EMAIL).
 #
 # Potřebuje (nic se neinstaluje – vše je na Ubuntu se serverem MySQL):
 #   /etc/chrm/chrm.env            – odtud se čte connection string (skupina chrm má čtení)
-#   /var/lib/chrm/backup-key.asc  – veřejný GPG klíč příjemce (Josef)
+#   /var/lib/chrm/backup.pass     – heslo k zálohám (chmod 600; Josef ho má i u sebe)
 #   /var/lib/chrm/backup.conf     – BACKUP_EMAIL=..., BACKUP_FROM=... (volitelné)
 #
-# Obnova: gpg --decrypt chrm-….tar.gz.gpg | tar -xz   →  chrm.sql + keys/  (postup v deploy/NASAZENI.md)
+# Obnova: gpg --decrypt chrm-….tar.gz.gpg (zeptá se na heslo) | tar -xz   →  chrm.sql + keys/  (postup v deploy/NASAZENI.md)
 
 set -euo pipefail
 umask 077
 
 ENV_FILE=/etc/chrm/chrm.env
-KEY_FILE=/var/lib/chrm/backup-key.asc
+PASS_FILE=/var/lib/chrm/backup.pass
 CONF_FILE=/var/lib/chrm/backup.conf
 KEYS_DIR=/var/lib/chrm/keys
 BACKUP_DIR=/var/lib/chrm/backups
@@ -71,7 +72,7 @@ on_error() {
 }
 trap 'on_error $LINENO' ERR
 
-[[ -f "$KEY_FILE" ]] || { log "Chybí $KEY_FILE (veřejný GPG klíč) – nešifrovanou zálohu nedělám."; exit 1; }
+[[ -s "$PASS_FILE" ]] || { log "Chybí $PASS_FILE (heslo k zálohám) – nešifrovanou zálohu nedělám."; exit 1; }
 
 # --- Připojení k DB (z connection stringu v $ENV_FILE) ---
 # shellcheck source=chrm-db.sh
@@ -82,14 +83,23 @@ chrm_write_client_cnf "$CNF"
 
 # --- Dump + klíče → tar.gz → gpg ---
 mkdir -p "$WORK/data" "$BACKUP_DIR"
-mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --set-gtid-purged=OFF \
+mysqldump --defaults-extra-file="$CNF" --single-transaction --no-tablespaces --set-gtid-purged=OFF --skip-dump-date \
   --default-character-set=utf8mb4 "$DB_NAME" > "$WORK/data/chrm.sql"
 [[ -d "$KEYS_DIR" ]] && cp -r "$KEYS_DIR" "$WORK/data/keys"
+
+# --- Změnilo se něco od minulé zálohy? (otisk dumpu + klíčů) ---
+HASH_FILE="$BACKUP_DIR/last.sha256"
+HASH=$( cd "$WORK/data" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1 )
+if [[ -f "$HASH_FILE" && "$(cat "$HASH_FILE")" == "$HASH" ]]; then
+  log "Data se od minulé zálohy nezměnila – zálohu nedělám."
+  exit 0
+fi
 
 STAMP=$(date +%F_%H%M)
 OUT="$BACKUP_DIR/chrm-$STAMP.tar.gz.gpg"
 tar -czf - -C "$WORK/data" . \
-  | gpg --batch --yes --no-tty --quiet --trust-model always --recipient-file "$KEY_FILE" --encrypt --output "$OUT"
+  | gpg --batch --yes --no-tty --quiet --pinentry-mode loopback --passphrase-file "$PASS_FILE" \
+      --symmetric --cipher-algo AES256 --output "$OUT"
 
 # --- Rotace: posledních $KEEP kopií ---
 ls -1t "$BACKUP_DIR"/chrm-*.tar.gz.gpg 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f --
@@ -103,3 +113,6 @@ if (( SIZE <= MAX_MAIL_BYTES )); then
 else
   send_mail "ChRM: záloha $STAMP (bez přílohy)" "Záloha má $SIZE B – na e-mail je moc velká. Leží na serveru: $OUT"
 fi
+
+# Otisk ukládám až po odeslání – když mail selže, další noc se záloha zkusí znovu.
+echo "$HASH" > "$HASH_FILE"

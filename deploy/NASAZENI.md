@@ -46,13 +46,8 @@ Pozn.: příkaz `mysql` bez parametrů na serveru padá (chybný řádek v `/etc
 
 1. `deploy\deploy.local.psd1` (necommituje se): `@{ Server = 'chrm@<server>' }`.
 2. Ověřit SSH: `ssh chrm@<server> 'echo ok'`.
-3. **GPG klíč pro zálohy** (gpg je součástí Gitu pro Windows):
-   ```
-   gpg --quick-gen-key "ChRM zalohy" default default never      # zeptá se na heslo ke klíči
-   gpg --armor --export "ChRM zalohy" > chrm-backup-key.asc       # VEŘEJNÝ klíč → na server
-   gpg --armor --export-secret-keys "ChRM zalohy" > SOUKROMY.asc  # SOUKROMÝ klíč → KeePass / bezpečné místo, NE na server
-   ```
-   Bez soukromého klíče a jeho hesla nejdou zálohy přečíst – uložit ho na dvě místa.
+3. **Heslo k zálohám** – dlouhé náhodné heslo, Josef ho má uložené u sebe (správce hesel).
+   Bez něj zálohy nejdou přečíst. Na serveru leží v `/var/lib/chrm/backup.pass` (viz krok 3.3).
 
 ## 3. První nasazení
 
@@ -72,7 +67,11 @@ Pozn.: příkaz `mysql` bez parametrů na serveru padá (chybný řádek v `/etc
    ```
    Lokální data nesmí obsahovat ukázkový kostel s demo účty (známé heslo) – ostrá lokální instance běží
    s `DEMO_DATA=false` a prázdným `DEV_PASSWORD` (viz README).
-3. Zálohy: na server `/var/lib/chrm/backup-key.asc` (veřejný klíč) a `/var/lib/chrm/backup.conf`:
+3. Zálohy: na server heslo (čte ho jen uživatel chrm a root):
+   ```
+   ssh chrm@<server> 'umask 077; cat > /var/lib/chrm/backup.pass'    # vložit heslo, Enter, Ctrl+D
+   ```
+   a `/var/lib/chrm/backup.conf`:
    ```
    BACKUP_EMAIL=<adresa pro zálohy>
    BACKUP_FROM=<odesílací adresa sboru>
@@ -97,7 +96,7 @@ Když appka spadne 5× za 5 minut, systemd ji přestane restartovat: `sudo syste
 
 ## 5. Obnova ze zálohy
 
-1. Na PC rozšifrovat (zeptá se na heslo ke klíči) a rozbalit:
+1. Na PC v Git Bashi rozšifrovat (zeptá se na heslo k zálohám) a rozbalit:
    ```
    gpg --decrypt chrm-RRRR-MM-DD_HHMM.tar.gz.gpg > zaloha.tar.gz
    tar -xzf zaloha.tar.gz          # → chrm.sql + keys\
