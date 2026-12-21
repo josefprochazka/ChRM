@@ -140,17 +140,21 @@ function UserRow({ user }: { user: AdminUser }) {
       <td className="align-top">
         {user.hasAccess && (
           <div className="space-y-1">
-            {assignableRoles.map((role) => (
-              <label key={role} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={user.roles.includes(role)}
-                  disabled={setRoles.isPending}
-                  onChange={(e) => toggleRole(role, e.target.checked)}
-                />
-                {roleLabel[role]}
-              </label>
-            ))}
+            {assignableRoles.map((role) => {
+              // Správce má všechna oprávnění – ostatní role mu jen ukážeme zaškrtnuté (neukládají se).
+              const implied = role !== 'Admin' && user.roles.includes('Admin')
+              return (
+                <label key={role} className={implied ? 'flex items-center gap-2 text-slate-400' : 'flex items-center gap-2'} title={implied ? t('admin.impliedByAdmin') : undefined}>
+                  <input
+                    type="checkbox"
+                    checked={implied || user.roles.includes(role)}
+                    disabled={implied || setRoles.isPending}
+                    onChange={(e) => toggleRole(role, e.target.checked)}
+                  />
+                  {roleLabel[role]}
+                </label>
+              )
+            })}
           </div>
         )}
       </td>

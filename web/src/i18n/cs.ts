@@ -658,6 +658,7 @@ export const cs = {
     grantAndInvite: 'Dát přístup a pozvat',
     permissionsCount: '{{count}} oprávnění',
     nothing: 'nic',
+    impliedByAdmin: 'Správce má všechno, co tato role.',
     servicesTitle: 'Služby',
     serviceName: 'Název',
     serviceCode: 'Kód',

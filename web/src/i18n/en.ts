@@ -658,6 +658,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     grantAndInvite: 'Grant access and invite',
     permissionsCount: '{{count}} permissions',
     nothing: 'nothing',
+    impliedByAdmin: 'Admins have everything this role has.',
     servicesTitle: 'Services',
     serviceName: 'Name',
     serviceCode: 'Code',
