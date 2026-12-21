@@ -9,7 +9,7 @@ import { Badge, Button, Card, ErrorMessage, Input, Spinner } from '../../compone
 import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
 
 // Bez role (a bez služby) člověk nic nevidí – čeká, až mu admin roli přidělí.
-const assignableRoles: Role[] = ['Clen', 'Starsi', 'Vedouci', 'Admin']
+const assignableRoles: Role[] = ['Clen', 'Hudebnik', 'Starsi', 'Vedouci', 'Admin']
 
 export function UsersPage() {
   const { t } = useTranslation()
