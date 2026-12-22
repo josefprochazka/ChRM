@@ -13,14 +13,18 @@ namespace ChRM.IntegrationTests.Api;
 public sealed class SongsAndModulesTests(ChrmApiFactory factory)
 {
     [Fact]
-    public async Task Musician_reads_songs_and_bands_but_cannot_edit_or_see_people()
+    public async Task Musician_reads_and_edits_songs_but_cannot_manage_bands_or_see_people()
     {
         var (_, email) = await factory.CreateUserAsync("Misa", Roles.Musician);
         using var musician = await factory.LoginAsAsync(email);
 
         Assert.Equal(HttpStatusCode.OK, (await musician.GetAsync("/api/songs")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await musician.GetAsync("/api/bands")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await musician.PostAsync("/api/songs", new { name = "Nová píseň" })).StatusCode);
+        var created = await musician.PostJsonAsync<IdResponse>("/api/songs", new { name = "Píseň od hudebníka", key = "Em", lyrics = "[Em]Ahoj [Fis]světe\r\n[2x]" });
+        var song = await musician.GetJsonAsync<SongDetailDto>($"/api/songs/{created.Id}");
+        Assert.Equal("Emi", song.Key);
+        Assert.Equal("[Emi]Ahoj [F#]světe\n[2x]", song.Lyrics);
+        Assert.Equal(HttpStatusCode.Forbidden, (await musician.PostAsync("/api/bands", new { name = "Kapela" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await musician.GetAsync("/api/people")).StatusCode);
     }
 
@@ -31,6 +35,37 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
         using var member = await factory.LoginAsAsync(email);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/songs")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync("/api/songs", new { name = "Nesmím" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostFilesAsync("/api/songs/import/chordpro", "files", ("a.cho", "{title: A}\n[C]a"u8.ToArray()))).StatusCode);
+    }
+
+    [Fact]
+    public async Task ChordPro_import_fills_missing_lyrics_creates_new_songs_and_never_overwrites()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var existing = await admin.PostJsonAsync<IdResponse>("/api/songs", new { name = "Hle náš import", author = "Autor z appky" });
+        (string, byte[])[] files =
+        [
+            ("hle.cho", Encoding.UTF8.GetBytes("{title: Hle, Náš Import}\n{artist: Někdo jiný}\n{key: G}\n{c: V1}\n[G]Hle [Bm]náš")),
+            ("nova.cho", Encoding.UTF8.GetBytes("{title: Úplně nová z importu}\n{subtitle: Brand new}\n{key: C}\n[C]A [B]b [F]c")),
+            ("bez-nazvu.cho", Encoding.UTF8.GetBytes("[C]text")),
+        ];
+
+        var first = await admin.PostFilesAsync("/api/songs/import/chordpro", "files", files);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var result = (await first.Content.ReadFromJsonAsync<ChordProImportResultDto>(ApiClient.Json))!;
+        Assert.Equal((1, 1), (result.Created, result.Filled));
+        Assert.Equal(["bez-nazvu.cho"], result.Unreadable);
+
+        var song = await admin.GetJsonAsync<SongDetailDto>($"/api/songs/{existing.Id}");
+        Assert.Equal("Hle náš import", song.Name);
+        Assert.Equal("Autor z appky", song.Author);
+        Assert.Equal("{c: Sloka 1}\n[G]Hle [Hmi]náš", song.Lyrics);
+
+        var again = (await (await admin.PostFilesAsync("/api/songs/import/chordpro", "files", files))
+            .Content.ReadFromJsonAsync<ChordProImportResultDto>(ApiClient.Json))!;
+        Assert.Equal((0, 0), (again.Created, again.Filled));
+        Assert.Equal(2, again.AlreadyHadLyrics.Count);
     }
 
     [Fact]

@@ -9,14 +9,15 @@ namespace ChRM.UnitTests.Authorization;
 public sealed class ModuleRulesTests
 {
     [Fact]
-    public void Musician_sees_songs_bands_and_schedule_but_cannot_edit_songs()
+    public void Musician_edits_songs_and_sees_bands_and_schedule_but_not_people()
     {
         var permissions = RolePermissions.Effective([Roles.Musician], ChurchModules.Default);
 
         Assert.Contains(Permissions.SongsRead, permissions);
         Assert.Contains(Permissions.BandsRead, permissions);
         Assert.Contains(Permissions.ScheduleRead, permissions);
-        Assert.DoesNotContain(Permissions.SongsEdit, permissions);
+        Assert.Contains(Permissions.SongsEdit, permissions);
+        Assert.DoesNotContain(Permissions.BandsManage, permissions);
         Assert.DoesNotContain(Permissions.PeopleDirectory, permissions);
     }
 

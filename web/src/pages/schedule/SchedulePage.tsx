@@ -1,12 +1,14 @@
 import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, StickyNote, Table2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSchedule } from '../../api/hooks'
+import { Link } from 'react-router'
+import { useSchedule, useSongs } from '../../api/hooks'
 import type { Schedule, ScheduleColumn, ScheduleDay } from '../../api/types'
-import { useAuth } from '../../auth/authContext'
+import { useAppAbility, useAuth } from '../../auth/authContext'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
 import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, shortName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
+import { isSongColumn, linkSongs } from '../../lib/songLinks'
 import { AddDayDialog, CellEditor, DayEditor } from './ScheduleEditors'
 
 const WINDOW_DAYS = 7 * 16
@@ -146,6 +148,27 @@ function useUnavailable(data: Schedule) {
   return useMemo(() => new Set(data.unavailability.map((u) => `${u.personId}|${u.date}`)), [data])
 }
 
+/** Text buňky; ve sloupcích s písněmi jde na název písně kliknout (kdo písně smí vidět). */
+function CellText({ text, column }: { text: string; column: ScheduleColumn }) {
+  const canRead = useAppAbility().can('read', 'Song')
+  const linkable = canRead && isSongColumn(column.name)
+  const songs = useSongs(linkable)
+  const parts = useMemo(() => (linkable ? linkSongs(text, songs.data ?? []) : [{ text }]), [linkable, text, songs.data])
+  return (
+    <span className="text-[13px] leading-snug text-slate-700">
+      {parts.map((part, i) =>
+        part.songId ? (
+          <Link key={i} to={`/songs/${part.songId}`} onClick={(e) => e.stopPropagation()} className="font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700">
+            {part.text}
+          </Link>
+        ) : (
+          part.text
+        ),
+      )}
+    </span>
+  )
+}
+
 function CellContent({ data, day, column, myId, unavailable }: { data: Schedule; day: ScheduleDay; column: ScheduleColumn; myId?: string; unavailable: Set<string> }) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
@@ -172,7 +195,7 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
           </span>
         )
       })}
-      {cell.text && <span className="text-[13px] leading-snug text-slate-700">{cell.text}</span>}
+      {cell.text && <CellText text={cell.text} column={column} />}
     </span>
   )
 }
@@ -292,18 +315,24 @@ function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
             <ul className="divide-y divide-slate-100">
               {data.columns.map((column) => (
                 <li key={column.id}>
-                  <button
-                    type="button"
-                    disabled={!data.canEdit}
-                    onClick={() => onCell({ day, column })}
-                    className="flex w-full items-start gap-3 px-4 py-2 text-left enabled:hover:bg-slate-50"
+                  {/* Ne <button>: uvnitř může být odkaz na píseň, ten by v (vypnutém) tlačítku nefungoval. */}
+                  <div
+                    role={data.canEdit ? 'button' : undefined}
+                    tabIndex={data.canEdit ? 0 : undefined}
+                    onClick={() => data.canEdit && onCell({ day, column })}
+                    onKeyDown={(e) => {
+                      if (!data.canEdit || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                      e.preventDefault()
+                      onCell({ day, column })
+                    }}
+                    className={cx('flex w-full items-start gap-3 px-4 py-2 text-left', data.canEdit && 'cursor-pointer hover:bg-slate-50')}
                   >
                     <span className={cx('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', paletteFor(column.color).dot)} />
                     <span className="w-28 shrink-0 text-sm text-slate-500">{column.name}</span>
                     <span className="min-w-0 flex-1">
                       <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} />
                     </span>
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>

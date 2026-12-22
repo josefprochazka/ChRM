@@ -18,10 +18,10 @@ public static class RolePermissions
         // Kdo slouží (hudebník, vítač…), vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
 
-        // Hudebník vidí písně, kapely (kdo je vede) a rozpis.
-        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.BandsRead, Permissions.ScheduleRead),
+        // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a rozpis.
+        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead),
 
-        // Vedoucí kapely (odvozeno z kapel) navíc zapisuje písně a co se zpívalo.
+        // Vedoucí kapely (odvozeno z kapel) má totéž, i když roli Hudebník nemá.
         [Roles.BandLeader] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead),
         [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.EldersNotes),
         [Roles.Leader] = FrozenSet.Create(

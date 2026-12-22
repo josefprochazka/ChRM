@@ -12,7 +12,7 @@ public static class Roles
     public const string Elder = "Starsi";
     public const string Member = "Clen";
 
-    /// <summary>Hudebník – vidí písně, kapely a jejich vedoucí, rozpis.</summary>
+    /// <summary>Hudebník – vidí a upravuje písně, vidí kapely a jejich vedoucí, rozpis.</summary>
     public const string Musician = "Hudebnik";
 
     /// <summary>

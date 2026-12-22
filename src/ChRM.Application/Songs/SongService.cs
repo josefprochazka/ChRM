@@ -36,6 +36,12 @@ public sealed record SetPlaysRequest(DateOnly Date, IReadOnlyList<Guid> SongIds)
 
 public sealed record SongImportResultDto(int SongsCreated, int SongsMatched, int PlaysAdded, int PlaysSkipped, int UnknownReferences);
 
+/// <summary>Soubor .cho/.pro z importu.</summary>
+public sealed record ChordProUpload(string FileName, string Content);
+
+/// <summary>Výsledek importu textů: kolik písní vzniklo, kolika se doplnil text, které už text měly a které soubory nešly načíst.</summary>
+public sealed record ChordProImportResultDto(int Created, int Filled, IReadOnlyList<string> AlreadyHadLyrics, IReadOnlyList<string> Unreadable);
+
 internal sealed class UpsertSongRequestValidator : AbstractValidator<UpsertSongRequest>
 {
     public UpsertSongRequestValidator()
@@ -95,6 +101,9 @@ public interface ISongService
 
     /// <summary>Import zálohy ze songs-names-analyzer (JSON se songs + history). Dá se pustit opakovaně – nic nezdvojí.</summary>
     Task<SongImportResultDto> ImportSongsAnalyzerAsync(Stream json, CancellationToken cancellationToken);
+
+    /// <summary>Import textů s akordy (ChordPro). Páruje podle názvu, existující text nikdy nepřepíše.</summary>
+    Task<ChordProImportResultDto> ImportChordProAsync(IReadOnlyList<ChordProUpload> files, CancellationToken cancellationToken);
 }
 
 /// <summary>Modul Písně: zpěvník kostela a co se kdy zpívalo (nástupce appky songs-names-analyzer).</summary>
@@ -265,6 +274,57 @@ internal sealed class SongService(
             AuditAction.SongsImported, currentUser.PersonId, null, $"+{created} / {added}", clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new SongImportResultDto(created, matched, added, skipped, unknownRefs);
+    }
+
+    public async Task<ChordProImportResultDto> ImportChordProAsync(IReadOnlyList<ChordProUpload> files, CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.SongsEdit);
+
+        var byKey = new Dictionary<string, Song>(StringComparer.Ordinal);
+        foreach (var song in await songs.ListAsync(cancellationToken))
+        {
+            byKey.TryAdd(Song.MatchKey(song.Name), song);
+        }
+
+        var created = 0;
+        var filled = 0;
+        var alreadyHadLyrics = new List<string>();
+        var unreadable = new List<string>();
+        foreach (var upload in files)
+        {
+            var file = ChordPro.Parse(upload.Content);
+            if (file.Title is not { Length: <= Song.NameMaxLength } title || file.Lyrics is not { Length: <= Song.LyricsMaxLength }
+                || file.Artist?.Length > Song.AuthorMaxLength || file.Key?.Length > Song.KeyMaxLength
+                || Song.MatchKey(title).Length == 0)
+            {
+                unreadable.Add(upload.FileName);
+                continue;
+            }
+
+            if (!byKey.TryGetValue(Song.MatchKey(title), out var song))
+            {
+                song = Song.Create(title, clock.Now);
+                songs.Add(song);
+                byKey[Song.MatchKey(title)] = song;
+                created++;
+            }
+            else if (song.Lyrics is not null)
+            {
+                alreadyHadLyrics.Add(song.Name);
+                continue;
+            }
+            else
+            {
+                filled++;
+            }
+
+            song.FillMissing(file);
+        }
+
+        auditLog.Add(AuditLogEntry.Create(
+            AuditAction.SongsImported, currentUser.PersonId, null, $"ChordPro: +{created} / {filled}", clock.Now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new ChordProImportResultDto(created, filled, alreadyHadLyrics, unreadable);
     }
 
     /// <summary>songs-names-analyzer ukládá půlnoc českého času v UTC („2023-09-16T22:00Z“ = 17. 9.).</summary>

@@ -50,14 +50,22 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     }
 
     /// <summary>Nahrání souboru (multipart/form-data, pole „file“).</summary>
-    public async Task<HttpResponseMessage> PostFileAsync(string url, string fileName, byte[] content)
+    public Task<HttpResponseMessage> PostFileAsync(string url, string fileName, byte[] content) =>
+        PostFilesAsync(url, "file", (fileName, content));
+
+    public async Task<HttpResponseMessage> PostFilesAsync(string url, string field, params (string Name, byte[] Content)[] files)
     {
         if (_csrfToken is null)
         {
             await RefreshCsrfAsync();
         }
 
-        using var form = new MultipartFormDataContent { { new ByteArrayContent(content), "file", fileName } };
+        using var form = new MultipartFormDataContent();
+        foreach (var (name, content) in files)
+        {
+            form.Add(new ByteArrayContent(content), field, name);
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
         request.Headers.Add("X-XSRF-TOKEN", _csrfToken);
         return await http.SendAsync(request);

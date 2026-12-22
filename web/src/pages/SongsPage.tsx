@@ -1,12 +1,14 @@
-import { Archive, ExternalLink, FileUp, Music, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { FileUp, Plus, Search, X } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
-import { useApiMutation, useSong, useSongs } from '../api/hooks'
-import type { SongImportResult, SongInput, SongListItem } from '../api/types'
+import { useApiMutation, useSongs } from '../api/hooks'
+import type { ChordProImportResult, SongImportResult, SongListItem } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
-import { Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, FilePicker, Input, Modal, PageHeader, Select, Spinner, Success, Textarea, Toggle, cx } from '../components/ui'
+import { SongForm } from '../components/SongForm'
+import { Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, FilePicker, Input, PageHeader, Select, Spinner, Success, Toggle, cx } from '../components/ui'
 import { addDaysIso, formatDate, formatLongDate, todayIso } from '../lib/labels'
 
 type Tab = 'overview' | 'list' | 'stats' | 'record'
@@ -37,9 +39,11 @@ export function SongsPage() {
   const canRead = ability.can('read', 'Song')
   const canEdit = ability.can('edit', 'Song')
   const songs = useSongs(canRead)
-  const [tab, setTab] = useState<Tab>('overview')
-  const [editing, setEditing] = useState<string | 'new' | null>(null)
-  const [detail, setDetail] = useState<string | null>(null)
+  const navigate = useNavigate()
+  // Záložka je v adrese – po návratu z písně je člověk tam, kde byl.
+  const [params, setParams] = useSearchParams()
+  const [adding, setAdding] = useState(false)
+  const open = (id: string) => navigate(`/songs/${id}`)
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: t('songs.tabOverview') },
@@ -47,6 +51,7 @@ export function SongsPage() {
     { id: 'stats', label: t('songs.tabStats') },
     ...(canEdit ? [{ id: 'record' as Tab, label: t('songs.tabRecord') }] : []),
   ]
+  const tab = tabs.find((item) => item.id === params.get('tab'))?.id ?? 'overview'
 
   return (
     <RequireAbility allowed={canRead}>
@@ -56,7 +61,7 @@ export function SongsPage() {
           subtitle={t('songs.subtitle')}
           actions={
             canEdit && (
-              <Button onClick={() => setEditing('new')}>
+              <Button onClick={() => setAdding(true)}>
                 <Plus size={16} /> {t('songs.add')}
               </Button>
             )
@@ -69,7 +74,7 @@ export function SongsPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => setParams({ tab: item.id }, { replace: true })}
                 className={cx(
                   'rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition',
                   tab === item.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900',
@@ -92,29 +97,19 @@ export function SongsPage() {
                 <Empty>{t('songs.empty')}</Empty>
               </Card>
             )}
-            {tab === 'overview' && <Overview songs={songs.data ?? []} onOpen={setDetail} />}
-            {tab === 'list' && <SongList songs={songs.data ?? []} onOpen={setDetail} />}
-            {tab === 'stats' && <Stats songs={songs.data ?? []} onOpen={setDetail} />}
+            {tab === 'overview' && <Overview songs={songs.data ?? []} onOpen={open} />}
+            {tab === 'list' && <SongList songs={songs.data ?? []} onOpen={open} />}
+            {tab === 'stats' && <Stats songs={songs.data ?? []} onOpen={open} />}
             {tab === 'record' && canEdit && <RecordDay songs={songs.data ?? []} />}
           </>
         )}
 
         {!canEdit && <p className="mt-6 text-center text-xs text-slate-400">{t('songs.readOnly')}</p>}
+        {canEdit && <ChordProImportCard />}
         {canEdit && <ImportCard />}
       </div>
 
-      {detail && (
-        <SongDetailModal
-          id={detail}
-          canEdit={canEdit}
-          onClose={() => setDetail(null)}
-          onEdit={() => {
-            setEditing(detail)
-            setDetail(null)
-          }}
-        />
-      )}
-      {editing && <SongForm id={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {adding && <SongForm onClose={() => setAdding(false)} onSaved={open} />}
     </RequireAbility>
   )
 }
@@ -130,6 +125,7 @@ function SongRow({ song, onOpen, right }: { song: SongListItem; onOpen: (id: str
           <span className="block text-xs text-slate-500">
             {t('songs.lastSung')}: {last ? formatDate(last) : t('songs.never')}
             {song.key && ` · ${song.key}`}
+            {!song.hasLyrics && ` · ${t('songs.withoutLyrics')}`}
           </span>
         </span>
         {right ?? <Badge color="indigo">{t('songs.timesSung', { count: song.playedOn.length })}</Badge>}
@@ -314,7 +310,7 @@ function RecordDay({ songs }: { songs: SongListItem[] }) {
               {current.map((id, index) => (
                 <li key={id} className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm">
                   <span className="w-5 text-indigo-400 tabular-nums">{index + 1}.</span>
-                  <span className="flex-1 font-medium text-indigo-900">{byId.get(id)?.name ?? '…'}</span>
+                  <Link to={`/songs/${id}`} className="flex-1 font-medium text-indigo-900 hover:underline">{byId.get(id)?.name ?? '…'}</Link>
                   <button type="button" onClick={() => commit(current.filter((x) => x !== id))} className="rounded p-1 text-indigo-400 hover:bg-white hover:text-rose-600" aria-label={t('common.remove')}>
                     <X size={16} />
                   </button>
@@ -369,140 +365,48 @@ function RecordDay({ songs }: { songs: SongListItem[] }) {
   )
 }
 
-function SongDetailModal({ id, canEdit, onClose, onEdit }: { id: string; canEdit: boolean; onClose: () => void; onEdit: () => void }) {
+/** Hromadný import textů s akordy (.cho/.pro, např. export ze SongBooku na iPadu). */
+function ChordProImportCard() {
   const { t } = useTranslation()
-  const song = useSong(id)
-  const setArchived = useApiMutation((archive: boolean) => api.post(`/api/songs/${id}/${archive ? 'archive' : 'restore'}`), [['songs'], ['song', id]])
-  const data = song.data
+  const input = useRef<HTMLInputElement>(null)
+  const [result, setResult] = useState<ChordProImportResult | null>(null)
+  const upload = useApiMutation((files: File[]) => {
+    const form = new FormData()
+    for (const file of files) form.append('files', file)
+    return api.post<ChordProImportResult>('/api/songs/import/chordpro', form)
+  }, [['songs'], ['song']])
 
   return (
-    <Modal
-      wide
-      title={
-        <span className="flex items-center gap-2">
-          <Music size={18} className="text-indigo-500" /> {data?.name ?? '…'}
-          {data?.isArchived && <Badge>{t('songs.archived')}</Badge>}
-        </span>
-      }
-      onClose={onClose}
-      footer={
-        canEdit &&
-        data && (
-          <>
-            <Button variant="secondary" onClick={() => setArchived.mutate(!data.isArchived)}>
-              {data.isArchived ? <RotateCcw size={16} /> : <Archive size={16} />}
-              {data.isArchived ? t('songs.restore') : t('songs.archive')}
-            </Button>
-            <Button onClick={onEdit}>
-              <Pencil size={16} /> {t('common.edit')}
-            </Button>
-          </>
-        )
-      }
-    >
-      {song.isLoading || !data ? (
-        <Spinner />
-      ) : (
-        <div className="space-y-4 text-sm">
-          {(data.author || data.key) && (
-            <p className="text-slate-600">
-              {data.author}
-              {data.author && data.key && ' · '}
-              {data.key && `${t('songs.key')}: ${data.key}`}
-            </p>
-          )}
-          {data.link && (
-            <a href={data.link} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-indigo-700 hover:underline">
-              <ExternalLink size={15} /> {data.link}
-            </a>
-          )}
-          {data.note && <p className="rounded-lg bg-amber-50 p-3 text-amber-900">{data.note}</p>}
-          {data.lyrics && <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 font-mono text-[13px] leading-relaxed whitespace-pre-wrap">{data.lyrics}</pre>}
-          <div>
-            <p className="mb-1 font-medium text-slate-700">
-              {t('songs.history')} ({data.playedOn.length}×)
-            </p>
-            {data.playedOn.length === 0 ? (
-              <p className="text-slate-500">{t('songs.never')}</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {[...data.playedOn].reverse().map((d) => (
-                  <span key={d} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700 tabular-nums">
-                    {formatDate(d)}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </Modal>
-  )
-}
-
-function SongForm({ id, onClose }: { id?: string; onClose: () => void }) {
-  const { t } = useTranslation()
-  const existing = useSong(id)
-  const [form, setForm] = useState<SongInput | null>(id ? null : { name: '', author: null, key: null, link: null, note: null, lyrics: null })
-  const value: SongInput | null =
-    form ?? (existing.data ? { name: existing.data.name, author: existing.data.author, key: existing.data.key, link: existing.data.link, note: existing.data.note, lyrics: existing.data.lyrics } : null)
-
-  const save = useApiMutation(
-    (input: SongInput) => (id ? api.put(`/api/songs/${id}`, input) : api.post('/api/songs', input)),
-    [['songs'], ['song', id]],
-  )
-  const set = (key: keyof SongInput, v: string) => setForm({ ...value!, [key]: v || null })
-
-  return (
-    <Modal
-      wide
-      title={id ? t('songs.edit') : t('songs.add')}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            disabled={!value?.name.trim() || save.isPending}
-            onClick={async () => {
-              await save.mutateAsync(value!)
-              onClose()
-            }}
-          >
-            {t('common.save')}
-          </Button>
-        </>
-      }
-    >
-      {!value ? (
-        <Spinner />
-      ) : (
-        <div className="space-y-3">
-          <Field label={t('songs.name')}>
-            <Input value={value.name} onChange={(e) => setForm({ ...value, name: e.target.value })} autoFocus />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-            <Field label={t('songs.author')}>
-              <Input value={value.author ?? ''} onChange={(e) => set('author', e.target.value)} />
-            </Field>
-            <Field label={t('songs.key')}>
-              <Input value={value.key ?? ''} onChange={(e) => set('key', e.target.value)} />
-            </Field>
-          </div>
-          <Field label={t('songs.link')}>
-            <Input type="url" value={value.link ?? ''} onChange={(e) => set('link', e.target.value)} placeholder="https://" />
-          </Field>
-          <Field label={t('songs.note')}>
-            <Input value={value.note ?? ''} onChange={(e) => set('note', e.target.value)} />
-          </Field>
-          <Field label={t('songs.lyrics')}>
-            <Textarea rows={8} value={value.lyrics ?? ''} onChange={(e) => set('lyrics', e.target.value)} className="font-mono" />
-          </Field>
-          <ErrorMessage error={save.error} />
-        </div>
-      )}
-    </Modal>
+    <Card title={t('songs.chordProTitle')} className="mt-8">
+      <p className="mb-3 text-sm text-slate-600">{t('songs.chordProText')}</p>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept=".cho,.chopro,.chordpro,.crd,.pro,.txt"
+        className="hidden"
+        onChange={async (e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (!files.length || !confirm(t('songs.chordProConfirm', { count: files.length }))) return
+          setResult(null)
+          setResult(await upload.mutateAsync(files))
+        }}
+      />
+      <Button variant="secondary" disabled={upload.isPending} onClick={() => input.current?.click()}>
+        <FileUp size={16} /> {upload.isPending ? t('songs.importRunning') : t('songs.chordProButton')}
+      </Button>
+      <div className="mt-3 space-y-2">
+        <ErrorMessage error={upload.error} />
+        {result && (
+          <Success>
+            <p className="font-semibold">{t('songs.chordProDone', { created: result.created, filled: result.filled })}</p>
+            {result.alreadyHadLyrics.length > 0 && <p>{t('songs.chordProSkipped', { names: result.alreadyHadLyrics.join(', ') })}</p>}
+            {result.unreadable.length > 0 && <p>{t('songs.chordProUnreadable', { names: result.unreadable.join(', ') })}</p>}
+          </Success>
+        )}
+      </div>
+    </Card>
   )
 }
 

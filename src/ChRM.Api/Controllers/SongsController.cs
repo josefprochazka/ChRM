@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ChRM.Api.Controllers;
 
-/// <summary>Modul Písně – číst smí hudebníci (a kdo má songs.read), zapisovat vedoucí kapel a admin.</summary>
+/// <summary>Modul Písně – číst i upravovat smí hudebníci, vedoucí kapel a admin.</summary>
 [ApiController]
 [Route("api/songs")]
 [Produces("application/json")]
@@ -15,6 +15,8 @@ public sealed class SongsController(ISongService songs) : ControllerBase
 {
     /// <summary>Záloha ze songs-names-analyzer má kolem 70 kB; víc nepustíme.</summary>
     private const long MaxImportBytes = 5 * 1024 * 1024;
+
+    private const int MaxChordProFiles = 500;
 
     [HttpGet]
     public Task<IReadOnlyList<SongListItemDto>> List(CancellationToken cancellationToken) => songs.ListAsync(cancellationToken);
@@ -76,6 +78,29 @@ public sealed class SongsController(ISongService songs) : ControllerBase
     {
         await using var stream = file.OpenReadStream();
         return await songs.ImportSongsAnalyzerAsync(stream, cancellationToken);
+    }
+
+    /// <summary>Import textů s akordy – víc souborů ChordPro najednou. Existující texty nepřepisuje.</summary>
+    [HttpPost("import/chordpro")]
+    [HasPermission(Permissions.SongsEdit)]
+    [RequestSizeLimit(MaxImportBytes)]
+    public async Task<ActionResult<ChordProImportResultDto>> ImportChordPro(IFormFileCollection files, CancellationToken cancellationToken)
+    {
+        if (files.Count is 0 or > MaxChordProFiles)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: L.T($"Vyber 1 až {MaxChordProFiles} souborů.", $"Choose 1 to {MaxChordProFiles} files."));
+        }
+
+        var uploads = new List<ChordProUpload>(files.Count);
+        foreach (var file in files)
+        {
+            using var reader = new StreamReader(file.OpenReadStream());
+            uploads.Add(new ChordProUpload(file.FileName, await reader.ReadToEndAsync(cancellationToken)));
+        }
+
+        return await songs.ImportChordProAsync(uploads, cancellationToken);
     }
 }
 

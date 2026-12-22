@@ -33,7 +33,7 @@ public sealed class Song : OrganizationScopedEntity
 
     public string? Note { get; private set; }
 
-    /// <summary>Text s akordy (zpěvník).</summary>
+    /// <summary>Text s akordy ve formátu ChordPro, akordy v jednotném zápisu (viz <see cref="ChordPro"/>).</summary>
     public string? Lyrics { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -57,15 +57,32 @@ public sealed class Song : OrganizationScopedEntity
     public void SetDetails(string? author, string? key, string? link, string? note, string? lyrics)
     {
         Author = Guard.Optional(author, AuthorMaxLength, L.T("Autor", "Author"));
-        Key = Guard.Optional(key, KeyMaxLength, L.T("Tónina", "Key"));
+        Key = Guard.Optional(key is null ? null : ChordNotation.Normalize(key) ?? key, KeyMaxLength, L.T("Tónina", "Key"));
         Link = Guard.Optional(link, LinkMaxLength, L.T("Odkaz", "Link"));
         Note = Guard.Optional(note, NoteMaxLength, L.T("Poznámka", "Note"));
-        Lyrics = Guard.Optional(lyrics, LyricsMaxLength, L.T("Text", "Lyrics"));
+        Lyrics = Guard.Optional(ChordPro.Normalize(lyrics), LyricsMaxLength, L.T("Text", "Lyrics"));
+    }
+
+    /// <summary>Doplní z importu jen to, co v appce chybí – nic nepřepisuje.</summary>
+    public void FillMissing(ChordProFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        SetDetails(
+            Author ?? file.Artist,
+            Key ?? file.Key,
+            Link,
+            Note ?? (file.Subtitle is null ? null : L.T($"Originál: {file.Subtitle}", $"Original: {file.Subtitle}")),
+            Lyrics ?? file.Lyrics);
     }
 
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 
     public void Restore() => ArchivedAt = null;
+
+    /// <summary>Volnější klíč pro párování importu: navíc bez interpunkce („Hle, náš Bůh“ = „Hle náš Bůh“).</summary>
+    public static string MatchKey(string name) =>
+        string.Join(' ', new string([.. NormalizeName(name).Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>„Ať požehnán je Bůh“ → „at pozehnan je buh“ (pro duplicity a hledání).</summary>
     public static string NormalizeName(string name)

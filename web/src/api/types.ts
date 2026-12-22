@@ -440,6 +440,13 @@ export interface SongImportResult {
   unknownReferences: number
 }
 
+export interface ChordProImportResult {
+  created: number
+  filled: number
+  alreadyHadLyrics: string[]
+  unreadable: string[]
+}
+
 export interface BandMember {
   personId: string
   firstName: string
