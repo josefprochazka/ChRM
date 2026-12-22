@@ -284,6 +284,10 @@ export function ChurchHomePage() {
   // Uvnitř kostela, ale bez role i služby – admin ještě nerozhodl, co uvidí.
   const waiting = church.permissions.length === 0 && church.sections.length === 0
   const has = (module: string) => church.modules.includes(module as never)
+  const canSchedule = ability.can('read', 'Schedule')
+  const requestsTile = ability.can('manage', 'Access') && (
+    <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests} tone="rose" />
+  )
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -303,11 +307,15 @@ export function ChurchHomePage() {
         </Card>
       )}
 
-      {ability.can('read', 'Schedule') && <NextDuty />}
-      {ability.can('read', 'Schedule') && <ThisSunday />}
+      {/* Na počítači jsou žádosti schované v menu pod Správou – připomenout, jen když někdo opravdu čeká. */}
+      {canSchedule && church.pendingJoinRequests > 0 && requestsTile && <div className="hidden lg:block">{requestsTile}</div>}
 
+      {canSchedule && <NextDuty />}
+      {canSchedule && <ThisSunday />}
+
+      {/* Dlaždice nahrazují menu na mobilu a tabletu. Na počítači je menu vlevo (bez rozpisu by tam ale stránka byla prázdná). */}
       {!waiting && (
-        <section className="space-y-3">
+        <section className={cx('space-y-3', canSchedule && 'lg:hidden')}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ability.can('read', 'Song') && <Tile to="/songs" icon={Music} title={t('nav.songs')} text={t('home.songsText')} tone="violet" />}
             {ability.can('read', 'Band') && <Tile to="/bands" icon={Guitar} title={t('nav.bands')} text={t('home.bandsText')} tone="amber" />}
@@ -316,9 +324,7 @@ export function ChurchHomePage() {
             {has('people') && ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
             {has('groups') && ability.can('read', 'Person') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}
             {ability.can('read', 'Elders') && <Tile to="/elders" icon={NotebookPen} title={t('nav.elders')} text={t('home.eldersText')} tone="emerald" />}
-            {ability.can('manage', 'Access') && (
-              <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests} tone="rose" />
-            )}
+            {requestsTile}
           </div>
         </section>
       )}
