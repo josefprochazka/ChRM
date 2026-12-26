@@ -107,7 +107,7 @@ export function SongsPage() {
             {tab === 'overview' && <Overview songs={songs.data ?? []} onOpen={open} />}
             {tab === 'list' && <SongList songs={songs.data ?? []} onOpen={open} />}
             {tab === 'stats' && <Stats songs={songs.data ?? []} onOpen={open} />}
-            {tab === 'record' && canEdit && <RecordDay songs={songs.data ?? []} />}
+            {tab === 'record' && canEdit && <RecordDay songs={songs.data ?? []} initialDate={params.get('date')} />}
           </>
         )}
 
@@ -268,14 +268,14 @@ function Stats({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: string) 
 }
 
 /** Zapsat, co se v neděli zpívalo – vybrat datum a písně (chybějící jde rovnou založit). */
-function RecordDay({ songs }: { songs: SongListItem[] }) {
+function RecordDay({ songs, initialDate }: { songs: SongListItem[]; initialDate: string | null }) {
   const { t } = useTranslation()
   const lastSunday = (() => {
     const today = todayIso()
     const day = new Date(`${today}T12:00:00`).getDay()
     return addDaysIso(today, -day)
   })()
-  const [date, setDate] = useState(lastSunday)
+  const [date, setDate] = useState(initialDate ?? lastSunday)
   const [selected, setSelected] = useState<string[] | null>(null)
   const [search, setSearch] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -288,7 +288,7 @@ function RecordDay({ songs }: { songs: SongListItem[] }) {
     : []
   const exact = songs.some((s) => normalize(s.name) === normalize(search))
 
-  const save = useApiMutation((ids: string[]) => api.put('/api/songs/plays', { date, songIds: ids }), [['songs']])
+  const save = useApiMutation((ids: string[]) => api.put('/api/songs/plays', { date, songIds: ids }), [['songs'], ['song'], ['schedule']])
   const create = useApiMutation((name: string) => api.post<{ id: string }>('/api/songs', { name }), [['songs']])
 
   const commit = async (ids: string[]) => {
@@ -429,7 +429,7 @@ function ImportCard() {
     const form = new FormData()
     form.append('file', file)
     return api.post<SongImportResult>('/api/songs/import/songs-analyzer', form)
-  }, [['songs']])
+  }, [['songs'], ['song'], ['schedule']])
 
   return (
     <Card title={t('songs.importTitle')} className="mt-8">

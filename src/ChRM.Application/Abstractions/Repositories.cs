@@ -175,7 +175,11 @@ public interface IScheduleRepository
 
     void RemoveDay(ScheduleDay day);
 
+    /// <summary>Dny pro zobrazení. Má-li den zapsané písně, sloupce s písněmi se vyplní z nich.</summary>
     Task<IReadOnlyList<ScheduleDayDto>> ListDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    /// <summary>Dny v období, které mají zapsané písně.</summary>
+    Task<IReadOnlySet<DateOnly>> ListSongDatesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MyDutyDto>> ListDutiesAsync(Guid personId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 

@@ -23,6 +23,9 @@ public sealed class ScheduleEntry : OrganizationScopedEntity
 
     public string? Text { get; private set; }
 
+    /// <summary>Co bylo v buňce sheetu při posledním importu – podle toho se pozná, že se v sheetu něco změnilo.</summary>
+    public string? ImportedText { get; private set; }
+
     public IReadOnlyCollection<ScheduleEntryPerson> People => _people;
 
     public bool IsEmpty => _people.Count == 0 && Text is null;
@@ -30,6 +33,8 @@ public sealed class ScheduleEntry : OrganizationScopedEntity
     internal static ScheduleEntry Create(Guid dayId, Guid columnId) => new() { DayId = dayId, ColumnId = columnId };
 
     public void SetText(string? text) => Text = Guard.Optional(text, TextMaxLength, L.T("Text", "Text"));
+
+    public void MarkImported(string raw) => ImportedText = Guard.Required(raw, TextMaxLength, L.T("Text", "Text"));
 
     /// <summary>
     /// Nastaví lidi v buňce v daném pořadí. Kdo zůstává, si ponechá příznak „nemůžu“; nově přidaný ho nemá.

@@ -102,7 +102,7 @@ internal static partial class ScheduleSheetParser
         });
 
         var names = new List<string>();
-        foreach (var part in Separators().Split(withoutBrackets))
+        foreach (var part in Separators().Split(GroupStart().Replace(withoutBrackets, ", ")))
         {
             var token = part.Trim().Trim('.', '-', '–', ' ');
             if (token.Length == 0)
@@ -249,6 +249,10 @@ internal static partial class ScheduleSheetParser
     [GeneratedRegex(@"\([^)]*\)")]
     private static partial Regex Brackets();
 
+    // „St: Dan Ml: Eva“ – druhá skupina začíná bez oddělovače.
+    [GeneratedRegex(@"\s+(?=(?:st|ml)\s*:)", RegexOptions.IgnoreCase)]
+    private static partial Regex GroupStart();
+
     // Oddělovače lidí: čárka, plus, &, lomítko, středník, „ a “, „ and “.
     [GeneratedRegex(@"\s*(?:,|\+|&|/|;|\s+a\s+|\s+and\s+)\s*", RegexOptions.IgnoreCase)]
     private static partial Regex Separators();
@@ -273,9 +277,10 @@ internal static partial class ScheduleSheetParser
     private static partial Regex Whitespace();
 }
 
-/// <summary>Párování jmen z rozpisu na lidi v kostele: celé jméno, „Jméno P.“, nebo jen křestní jméno, je-li jednoznačné.</summary>
+/// <summary>Párování jmen z rozpisu na lidi v kostele: přezdívka, celé jméno, „Jméno P.“, nebo jen křestní jméno, je-li jednoznačné.</summary>
 internal sealed class PersonNameMatcher
 {
+    private readonly Dictionary<string, List<Guid>> _byNickname = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Guid>> _byFullName = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Guid>> _byInitial = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Guid>> _byFirstName = new(StringComparer.Ordinal);
@@ -299,14 +304,17 @@ internal sealed class PersonNameMatcher
             Append(_byInitial, $"{first} {last[0]}.", id);
         }
 
-        Append(_byFirstName, first, id);
+        // „Anna Marie“ se v rozpisu píše jen jako „Anna“.
+        Append(_byFirstName, first.Split(' ')[0], id);
     }
+
+    public void AddNickname(Guid id, string nickname) => Append(_byNickname, ScheduleSheetParser.Normalize(nickname), id);
 
     /// <summary>Najde člověka podle jména. Nejednoznačné nebo neznámé jméno → null.</summary>
     public Guid? Match(string name)
     {
         var normalized = ScheduleSheetParser.Normalize(name);
-        foreach (var index in new[] { _byFullName, _byInitial })
+        foreach (var index in new[] { _byNickname, _byFullName, _byInitial })
         {
             if (index.TryGetValue(normalized, out var ids) && ids.Count == 1)
             {

@@ -14,6 +14,7 @@ public sealed class Person : OrganizationScopedEntity
     public const int NameMaxLength = 100;
     public const int EmailMaxLength = 256;
     public const int PhoneMaxLength = 40;
+    public const int NicknameMaxLength = 200;
     public const int CalendarTokenLength = 32;
 
     private readonly List<PersonService> _services = [];
@@ -26,6 +27,15 @@ public sealed class Person : OrganizationScopedEntity
 
     /// <summary>Příjmení může chybět – ve sboru se lidé často znají jen křestním jménem (import ze sheetu).</summary>
     public string LastName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Jak se člověku říká („Pepík“). Může jich být víc oddělených čárkou: první se ukazuje v rozpisu,
+    /// podle všech se poznají jména při importu ze sheetu.
+    /// </summary>
+    public string? Nickname { get; private set; }
+
+    public IReadOnlyList<string> Nicknames =>
+        Nickname?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     public string? Email { get; private set; }
 
@@ -107,6 +117,23 @@ public sealed class Person : OrganizationScopedEntity
 
         SetDetails(firstName, lastName, email, phone, membershipStatus, firstVisitOn);
         UpdatedAt = now;
+    }
+
+    public void SetNickname(string? nickname, DateTimeOffset now)
+    {
+        Nickname = Guard.Optional(nickname, NicknameMaxLength, L.T("Přezdívka", "Nickname"));
+        UpdatedAt = now;
+    }
+
+    /// <summary>Přidá další přezdívku; už zapsaná se nezdvojí.</summary>
+    public void AddNickname(string nickname, DateTimeOffset now)
+    {
+        EnsureNotArchived();
+        var added = Guard.Required(nickname, NameMaxLength, L.T("Přezdívka", "Nickname"));
+        if (!Nicknames.Contains(added, StringComparer.CurrentCultureIgnoreCase))
+        {
+            SetNickname(string.Join(", ", Nicknames.Append(added)), now);
+        }
     }
 
     /// <summary>Doplní jen chybějící údaje – opakovaný import nic nepřepisuje.</summary>

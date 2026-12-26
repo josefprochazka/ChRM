@@ -141,19 +141,69 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                     e.Text,
                     People = e.People
                         .OrderBy(p => p.SortOrder)
-                        .Select(p => new SchedulePersonDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.DeclinedAt != null))
+                        .Select(p => new SchedulePersonDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.Person.Nickname, p.DeclinedAt != null))
                         .ToList(),
                 }).ToList(),
             })
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
-        return [.. days.Select(d => new ScheduleDayDto(
+        var result = days.Select(d => new ScheduleDayDto(
             d.Date,
             d.Title,
             d.Note,
             d.IsExtra,
-            [.. d.Cells.Select(c => new ScheduleCellDto(c.ColumnId, c.Text, c.People))]))];
+            [.. d.Cells.Select(c => new ScheduleCellDto(c.ColumnId, c.Text, c.People))])).ToDictionary(d => d.Date);
+        await FillSongsAsync(result, from, to, cancellationToken);
+        return [.. result.Values.OrderBy(d => d.Date)];
+    }
+
+    public async Task<IReadOnlySet<DateOnly>> ListSongDatesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        (await db.SongPlays.AsNoTracking()
+            .Where(p => p.PlayedOn >= from && p.PlayedOn <= to)
+            .Select(p => p.PlayedOn)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+    /// <summary>
+    /// Písně se zapisují jen jednou (SongPlay) a rozpis je odsud čte – tabulka a zápis písní se tak nemůžou rozejít.
+    /// </summary>
+    private async Task FillSongsAsync(Dictionary<DateOnly, ScheduleDayDto> days, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var columns = await db.ScheduleColumns.AsNoTracking()
+            .Where(c => c.SongSlot != null)
+            .Select(c => new { c.Id, c.SongSlot })
+            .ToListAsync(cancellationToken);
+        if (columns.Count == 0)
+        {
+            return;
+        }
+
+        var plays = await (
+                from play in db.SongPlays.AsNoTracking()
+                join song in db.Songs on play.SongId equals song.Id
+                where play.PlayedOn >= @from && play.PlayedOn <= to
+                select new { play.PlayedOn, play.Position, play.Id, song.Name })
+            .ToListAsync(cancellationToken);
+
+        foreach (var group in plays.GroupBy(p => p.PlayedOn))
+        {
+            // Zápisy bez známého pořadí (0) až na konec.
+            var names = group.OrderBy(p => p.Position == 0 ? int.MaxValue : p.Position).ThenBy(p => p.Id).Select(p => p.Name).ToList();
+            var cells = columns.Select(c =>
+            {
+                var text = string.Join(", ", c.SongSlot switch
+                {
+                    Domain.Schedule.ScheduleSongSlot.First => names.Take(1),
+                    Domain.Schedule.ScheduleSongSlot.Second => names.Skip(1).Take(1),
+                    _ => names.Skip(2),
+                });
+                return new ScheduleCellDto(c.Id, text.Length == 0 ? null : text, []) { FromSongs = true };
+            }).ToList();
+
+            var day = days.GetValueOrDefault(group.Key) ?? new ScheduleDayDto(group.Key, null, null, false, []);
+            days[group.Key] = day with { Cells = [.. day.Cells.Where(c => cells.All(s => s.ColumnId != c.ColumnId)), .. cells] };
+        }
     }
 
     public async Task<IReadOnlyList<MyDutyDto>> ListDutiesAsync(Guid personId, DateOnly from, DateOnly to, CancellationToken cancellationToken)

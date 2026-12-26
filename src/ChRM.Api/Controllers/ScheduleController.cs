@@ -129,9 +129,12 @@ public sealed class ScheduleColumnsController(IScheduleColumnService columns) : 
     }
 }
 
-public sealed record SchedulePasteRequest(string Text, bool CreateMissingPeople);
+public sealed record SchedulePasteRequest(string Text, bool CreateMissingPeople, bool SkipNewColumns = false);
 
-/// <summary>Přenos rozpisu ze sheetu: buď vložené buňky (Ctrl+C / Ctrl+V), nebo CSV soubor. Nejdřív náhled, pak import.</summary>
+/// <summary>
+/// Přenos rozpisu ze sheetu: buď vložené buňky (Ctrl+C / Ctrl+V), nebo soubor XLSX/CSV. Nejdřív náhled, pak import.
+/// Jde pouštět opakovaně – přenese jen to, co se v sheetu změnilo.
+/// </summary>
 [ApiController]
 [Route("api/schedule/import")]
 [Produces("application/json")]
@@ -139,30 +142,41 @@ public sealed record SchedulePasteRequest(string Text, bool CreateMissingPeople)
 [RequestSizeLimit(MaxSize)]
 public sealed class ScheduleImportController(IScheduleImportService import, ITableReader reader) : ControllerBase
 {
-    private const int MaxSize = 2 * 1024 * 1024;
+    private const int MaxSize = 15 * 1024 * 1024;
 
     [HttpPost("paste/preview")]
     public Task<ScheduleImportResultDto> PastePreview(SchedulePasteRequest request, CancellationToken cancellationToken) =>
-        import.PreviewAsync(reader.Read(request.Text), request.CreateMissingPeople, cancellationToken);
+        import.PreviewAsync(reader.Read(request.Text), new(request.CreateMissingPeople, request.SkipNewColumns), cancellationToken);
 
     [HttpPost("paste")]
     public Task<ScheduleImportResultDto> Paste(SchedulePasteRequest request, CancellationToken cancellationToken) =>
-        import.ImportAsync(reader.Read(request.Text), request.CreateMissingPeople, cancellationToken);
+        import.ImportAsync(reader.Read(request.Text), new(request.CreateMissingPeople, request.SkipNewColumns), cancellationToken);
 
     [HttpPost("file/preview")]
     [Consumes("multipart/form-data")]
-    public async Task<ScheduleImportResultDto> FilePreview(IFormFile file, [FromForm] bool createMissingPeople, CancellationToken cancellationToken)
+    public async Task<ScheduleImportResultDto> FilePreview(
+        IFormFile file, [FromForm] bool createMissingPeople, [FromForm] bool skipNewColumns, CancellationToken cancellationToken)
     {
         await using var stream = file.OpenReadStream();
-        return await import.PreviewAsync(await reader.ReadAsync(stream, cancellationToken), createMissingPeople, cancellationToken);
+        return await import.PreviewAsync(await reader.ReadAsync(stream, cancellationToken), new(createMissingPeople, skipNewColumns), cancellationToken);
     }
 
     [HttpPost("file")]
     [Consumes("multipart/form-data")]
-    public async Task<ScheduleImportResultDto> File(IFormFile file, [FromForm] bool createMissingPeople, CancellationToken cancellationToken)
+    public async Task<ScheduleImportResultDto> File(
+        IFormFile file, [FromForm] bool createMissingPeople, [FromForm] bool skipNewColumns, CancellationToken cancellationToken)
     {
         await using var stream = file.OpenReadStream();
-        return await import.ImportAsync(await reader.ReadAsync(stream, cancellationToken), createMissingPeople, cancellationToken);
+        return await import.ImportAsync(await reader.ReadAsync(stream, cancellationToken), new(createMissingPeople, skipNewColumns), cancellationToken);
+    }
+
+    /// <summary>Přiřadí jméno ze sheetu člověku (uloží ho jako přezdívku).</summary>
+    [HttpPost("alias")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Alias(AssignAliasRequest request, CancellationToken cancellationToken)
+    {
+        await import.AssignAliasAsync(request, cancellationToken);
+        return NoContent();
     }
 }
 

@@ -90,6 +90,14 @@ internal sealed class ScheduleService(
         await cellValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var column = await LoadColumnAsync(request.ColumnId, cancellationToken);
+        if (column.SongSlot is not null
+            && (await schedule.ListSongDatesAsync(request.Date, request.Date, cancellationToken)).Count > 0)
+        {
+            throw new DomainException(L.T(
+                "Písně tohoto dne jsou zapsané v Písních – uprav je tam, rozpis se změní sám.",
+                "Songs for this day are recorded in Songs – change them there and the rota follows."));
+        }
+
         var personIds = column.Kind == ScheduleColumnKind.People ? request.PersonIds ?? [] : [];
         foreach (var personId in personIds.Distinct())
         {

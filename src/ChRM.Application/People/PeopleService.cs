@@ -93,6 +93,7 @@ internal sealed class PeopleService(
         // Ukázka: optimistická souběžnost – EF porovná verzi (PostgreSQL xmin), při souběžné změně vyhodí výjimku (→ 409).
         people.SetOriginalVersion(person, DecodeVersion(request.Version));
         person.Update(request.FirstName, request.LastName, request.Email, request.Phone, request.MembershipStatus, request.FirstVisitOn, clock.Now);
+        person.SetNickname(request.Nickname, clock.Now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await GetAsync(id, cancellationToken);

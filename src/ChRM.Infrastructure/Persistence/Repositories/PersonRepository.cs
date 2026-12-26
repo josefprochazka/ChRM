@@ -123,6 +123,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.LastName,
                 p.Email,
                 p.Phone,
+                p.Nickname,
                 p.MembershipStatus,
                 p.FirstVisitOn,
                 p.HasAccess,
@@ -179,7 +180,8 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
             person.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
             person.Services,
             groups,
-            caregivers);
+            caregivers,
+            person.Nickname);
     }
 
     public async Task<IReadOnlyList<PersonRefDto>> ListByServiceCodeAsync(string serviceCode, CancellationToken cancellationToken) =>

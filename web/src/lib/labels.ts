@@ -26,6 +26,26 @@ export const fullName = (p: { firstName: string; lastName?: string | null }) => 
 /** „Jan N.“ – krátké jméno do buněk rozpisu (jako v sheetu). */
 export const shortName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName[0]}.` : p.firstName)
 
+const words = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+
+const nicknames = (p: { nickname?: string | null }) => (p.nickname ?? '').split(',').map((n) => n.trim()).filter(Boolean)
+
+/** Jméno do buňky rozpisu: přezdívka („Pepík“), jinak „Jan N.“ */
+export const rosterName = (p: { firstName: string; lastName?: string | null; nickname?: string | null }) => nicknames(p)[0] ?? shortName(p)
+
+/** Lidé, kteří nejsou jmenovaní už v textu buňky („St: Dan Ml: Eva“) – ať tam není každý dvakrát. */
+export function peopleNotInText<T extends { firstName: string; nickname?: string | null }>(people: T[], text: string | null): T[] {
+  if (!text) return people
+  const inText = ` ${words(text).join(' ')} `
+  return people.filter((p) => ![p.firstName.split(' ')[0], ...nicknames(p)].some((n) => inText.includes(` ${words(n).join(' ')} `)))
+}
+
 const locale = () => (currentLanguage() === 'en' ? 'en-GB' : 'cs-CZ')
 
 const toDate = (iso: string) => {

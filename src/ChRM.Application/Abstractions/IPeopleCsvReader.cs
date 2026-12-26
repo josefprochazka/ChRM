@@ -16,7 +16,7 @@ public sealed record CsvPersonRow(
     string? FirstVisit);
 
 /// <summary>
-/// Načte tabulku ze souboru CSV (export z Google Sheets) nebo z textu vloženého přes schránku
+/// Načte tabulku ze souboru XLSX nebo CSV (export z Google Sheets) nebo z textu vloženého přes schránku
 /// (zkopírované buňky = oddělené tabulátorem). Oddělovač pozná sám.
 /// </summary>
 public interface ITableReader

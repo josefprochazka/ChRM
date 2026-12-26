@@ -46,6 +46,8 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.FirstName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.Czech);
         builder.Property(p => p.LastName).HasMaxLength(Person.NameMaxLength).UseCollation(ChrmCollations.Czech);
+        builder.Property(p => p.Nickname).HasMaxLength(Person.NicknameMaxLength);
+        builder.Ignore(p => p.Nicknames);
         builder.Property(p => p.Email).HasMaxLength(Person.EmailMaxLength);
         builder.Property(p => p.NormalizedEmail).HasMaxLength(Person.EmailMaxLength);
         builder.Property(p => p.Phone).HasMaxLength(Person.PhoneMaxLength);

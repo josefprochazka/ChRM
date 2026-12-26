@@ -15,6 +15,7 @@ internal sealed class ScheduleColumnConfiguration : IEntityTypeConfiguration<Sch
         builder.Property(c => c.Hint).HasMaxLength(ScheduleColumn.HintMaxLength);
         builder.Property(c => c.Color).HasMaxLength(20);
         builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(c => c.SongSlot).HasConversion<string>().HasMaxLength(20);
         builder.HasOne<ServiceType>().WithMany().HasForeignKey(c => c.ServiceTypeId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(c => new { c.OrganizationId, c.SortOrder });
     }
@@ -40,6 +41,7 @@ internal sealed class ScheduleEntryConfiguration : IEntityTypeConfiguration<Sche
     {
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.Text).HasMaxLength(ScheduleEntry.TextMaxLength);
+        builder.Property(e => e.ImportedText).HasMaxLength(ScheduleEntry.TextMaxLength);
         builder.HasOne<ScheduleColumn>().WithMany().HasForeignKey(e => e.ColumnId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(e => new { e.DayId, e.ColumnId }).IsUnique();
         builder.HasIndex(e => e.ColumnId);

@@ -26,7 +26,7 @@ export function SongForm({ id, onClose, onSaved }: { id?: string; onClose: () =>
       await api.put(`/api/songs/${id}`, input)
       return id
     },
-    [['songs'], ['song', id]],
+    [['songs'], ['song', id], ['schedule']],
   )
   const set = (key: keyof SongInput, v: string) => setForm({ ...value!, [key]: v || null })
 

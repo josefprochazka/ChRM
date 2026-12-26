@@ -7,7 +7,7 @@ using CsvHelper.Configuration;
 namespace ChRM.Infrastructure.Import;
 
 /// <summary>
-/// Tabulka z CSV souboru (Google Sheets: Soubor → Stáhnout → CSV) nebo z vložených buněk (Ctrl+C v sheetu = tabulátory).
+/// Tabulka ze souboru XLSX nebo CSV (Google Sheets: Soubor → Stáhnout) nebo z vložených buněk (Ctrl+C v sheetu = tabulátory).
 /// </summary>
 internal sealed class TableReader : ITableReader
 {
@@ -24,7 +24,15 @@ internal sealed class TableReader : ITableReader
 
     public async Task<IReadOnlyList<string[]>> ReadAsync(Stream stream, CancellationToken cancellationToken)
     {
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        if (XlsxReader.IsXlsx(buffer.GetBuffer().AsSpan(0, (int)Math.Min(buffer.Length, 4))))
+        {
+            return XlsxReader.Read(buffer, MaxRows, MaxColumns);
+        }
+
+        using var reader = new StreamReader(buffer, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         var text = await reader.ReadToEndAsync(cancellationToken);
         return Read(text);
     }

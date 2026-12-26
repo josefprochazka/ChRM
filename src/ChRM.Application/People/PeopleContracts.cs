@@ -41,7 +41,8 @@ public sealed record PersonDetailDto(
     string Version,
     IReadOnlyList<PersonServiceDto> Services,
     IReadOnlyList<PersonGroupDto> Groups,
-    IReadOnlyList<PersonRefDto> Caregivers);
+    IReadOnlyList<PersonRefDto> Caregivers,
+    string? Nickname);
 
 public sealed record PersonFilter
 {
@@ -83,6 +84,7 @@ public sealed record UpdatePersonRequest(
     string? Phone,
     MembershipStatus MembershipStatus,
     DateOnly? FirstVisitOn,
-    string Version);
+    string Version,
+    string? Nickname = null);
 
 public sealed record AssignServiceRequest(Guid ServiceTypeId, DateOnly? AssignedOn);

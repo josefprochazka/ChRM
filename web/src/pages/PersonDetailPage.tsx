@@ -8,7 +8,7 @@ import { useApiMutation, useCaregivers, useMyPeople, useNotes, usePerson, useSer
 import type { PersonDetail } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { PersonPicker } from '../components/PersonPicker'
-import { Badge, Button, Card, Empty, ErrorMessage, PageHeader, Select, Spinner, Textarea } from '../components/ui'
+import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner, Textarea } from '../components/ui'
 import { formatDate, formatDateTime, fullName, membershipLabel } from '../lib/labels'
 import { personSchema, toPersonInput, type PersonFormValues } from '../lib/personForm'
 import { PersonFields } from './PeoplePage'
@@ -94,12 +94,13 @@ function InfoCard({ person }: { person: PersonDetail }) {
       email: person.email ?? '',
       membershipStatus: person.membershipStatus,
       firstVisitOn: person.firstVisitOn ?? '',
+      nickname: person.nickname ?? '',
     },
   })
   const invalidate = [['person', person.id], ['people']]
   const save = useApiMutation(
-    (values: PersonFormValues) => api.put(`/api/people/${person.id}`, { ...toPersonInput(values), version: person.version }),
-    invalidate,
+    (values: PersonFormValues) => api.put(`/api/people/${person.id}`, { ...toPersonInput(values), nickname: values.nickname || null, version: person.version }),
+    [...invalidate, ['schedule']],
   )
   const archive = useApiMutation(() => api.delete(`/api/people/${person.id}`), invalidate)
   const restore = useApiMutation(() => api.post(`/api/people/${person.id}/restore`), invalidate)
@@ -116,6 +117,9 @@ function InfoCard({ person }: { person: PersonDetail }) {
           })}
         >
           <PersonFields form={form} />
+          <Field label={t('people.nickname')}>
+            <Input {...form.register('nickname')} placeholder={t('people.nicknameHint')} />
+          </Field>
           <ErrorMessage error={save.error} />
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
@@ -136,6 +140,12 @@ function InfoCard({ person }: { person: PersonDetail }) {
       actions={canManage && !person.isArchived && <Button variant="ghost" onClick={() => setEditing(true)}>{t('common.edit')}</Button>}
     >
       <dl className="space-y-1 text-sm">
+        {person.nickname && (
+          <div className="flex justify-between">
+            <dt className="text-slate-500">{t('people.nickname')}</dt>
+            <dd>{person.nickname}</dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt className="text-slate-500">{t('people.email')}</dt>
           <dd>{person.email ?? '—'}</dd>

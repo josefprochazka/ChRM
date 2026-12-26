@@ -29,6 +29,30 @@ public sealed class ScheduleSheetParserTests
     }
 
     [Fact]
+    public void Both_kids_groups_in_one_cell_are_read()
+    {
+        var result = ScheduleSheetParser.SplitNames("ML: Eva a Ota   ST: Dan");
+
+        Assert.Equal(["Eva", "Ota", "Dan"], result.Names);
+        Assert.Equal("ML: Eva a Ota   ST: Dan", result.Note);
+    }
+
+    [Fact]
+    public void Nickname_wins_over_first_name()
+    {
+        var first = Guid.CreateVersion7();
+        var second = Guid.CreateVersion7();
+        var matcher = new PersonNameMatcher([(first, "Jan", "Novák"), (second, "Jan Pavel", "Malý")]);
+        Assert.Null(matcher.Match("Jan"));
+
+        matcher.AddNickname(second, "Honza");
+        matcher.AddNickname(second, "Jan");
+
+        Assert.Equal(second, matcher.Match("honza"));
+        Assert.Equal(second, matcher.Match("Jan"));
+    }
+
+    [Fact]
     public void Kids_group_labels_are_not_people()
     {
         var result = ScheduleSheetParser.SplitNames("St + Ml SPOJENÍ – Vánoční besídka");

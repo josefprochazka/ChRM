@@ -6,10 +6,10 @@ import { useSchedule, useSongs } from '../../api/hooks'
 import type { Schedule, ScheduleColumn, ScheduleDay } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
-import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, shortName, todayIso } from '../../lib/labels'
+import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 import { isSongColumn, linkSongs } from '../../lib/songLinks'
-import { AddDayDialog, CellEditor, DayEditor } from './ScheduleEditors'
+import { AddDayDialog, CellEditor, DayEditor, SongCellInfo } from './ScheduleEditors'
 
 const WINDOW_DAYS = 7 * 16
 
@@ -19,7 +19,7 @@ function whatsAppText(day: ScheduleDay, columns: ScheduleColumn[]): string {
   for (const column of columns) {
     const cell = day.cells.find((c) => c.columnId === column.id)
     if (!cell) continue
-    const people = cell.people.filter((p) => !p.declined).map(shortName)
+    const people = peopleNotInText(cell.people.filter((p) => !p.declined), cell.text).map(rosterName)
     const value = [...people, cell.text].filter(Boolean).join(', ')
     if (value) lines.push(`${column.name}: ${value}`)
   }
@@ -129,7 +129,13 @@ export function SchedulePage() {
         <p className="text-center text-xs text-slate-400">{t('schedule.editHint')}</p>
       )}
 
-      {selected && data && <CellEditor schedule={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />}
+      {selected &&
+        data &&
+        (selected.day.cells.find((c) => c.columnId === selected.column.id)?.fromSongs ? (
+          <SongCellInfo day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
+        ) : (
+          <CellEditor schedule={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
+        ))}
       {dayEdit && <DayEditor day={dayEdit} onClose={() => setDayEdit(null)} />}
       {adding && <AddDayDialog onClose={() => setAdding(false)} />}
     </div>
@@ -175,11 +181,13 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
   if (!cell || (!cell.people.length && !cell.text)) {
     return <span className="text-slate-300">{data.canEdit ? '+' : '–'}</span>
   }
+  const unnamed = peopleNotInText(cell.people, cell.text)
   return (
     <span className="flex flex-wrap items-center gap-1">
       {cell.people.map((person) => {
         const mine = person.id === myId
         const conflict = unavailable.has(`${person.id}|${day.date}`)
+        if (!mine && !conflict && !person.declined && !unnamed.includes(person)) return null
         return (
           <span
             key={person.id}
@@ -191,7 +199,7 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
             )}
           >
             {conflict && !person.declined && <AlertTriangle size={12} className="text-amber-500" />}
-            {shortName(person)}
+            {rosterName(person)}
           </span>
         )
       })}

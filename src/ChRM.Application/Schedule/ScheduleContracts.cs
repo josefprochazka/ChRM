@@ -17,9 +17,13 @@ public sealed record ScheduleColumnDto(
     bool IsActive,
     int EntryCount);
 
-public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, bool Declined);
+public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, string? Nickname, bool Declined);
 
-public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<SchedulePersonDto> People);
+public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<SchedulePersonDto> People)
+{
+    /// <summary>Text je ze zápisu písní – mění se v modulu Písně, ne tady.</summary>
+    public bool FromSongs { get; init; }
+}
 
 public sealed record ScheduleDayDto(DateOnly Date, string? Title, string? Note, bool IsExtra, IReadOnlyList<ScheduleCellDto> Cells);
 

@@ -514,6 +514,11 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<string>("Nickname")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)")
@@ -606,6 +611,10 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ServiceTypeId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("SongSlot")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -664,6 +673,11 @@ namespace ChRM.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("DayId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("ImportedText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("char(36)");

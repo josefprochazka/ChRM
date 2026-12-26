@@ -120,6 +120,104 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Recorded_songs_fill_the_rota_and_follow_every_change()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "Rozpis 1", "Rozpis 2", "Rozpis 3", "Rozpis 4" })
+        {
+            ids.Add((await admin.PostJsonAsync<SongId>("/api/songs", new { name })).Id);
+        }
+
+        var url = "/api/schedule?from=2031-03-02&to=2031-03-02";
+        var columns = (await admin.GetJsonAsync<ScheduleDto>(url)).Columns;
+        // První tři textové sloupce výchozí sady: první píseň, druhá píseň, písně po kázání (název podle jazyka).
+        var songColumns = columns.Where(c => c.Kind == Domain.Schedule.ScheduleColumnKind.Text).Take(3).Select(c => c.Id).ToArray();
+
+        // Bez zapsaných písní jde do buňky psát volně.
+        Assert.Equal(HttpStatusCode.OK, (await WriteCellAsync("Plán")).StatusCode);
+        Assert.Equal("Plán||", await SongsInRotaAsync());
+
+        await RecordAsync(ids[0], ids[1], ids[2], ids[3]);
+        Assert.Equal("Rozpis 1|Rozpis 2|Rozpis 3, Rozpis 4", await SongsInRotaAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await WriteCellAsync("Jiná")).StatusCode);
+
+        await RecordAsync(ids[3], ids[0]);
+        Assert.Equal("Rozpis 4|Rozpis 1|", await SongsInRotaAsync());
+
+        // Import ze sheetu zapsané písně nepřebije.
+        var preview = await admin.PostJsonAsync<ScheduleImportResultDto>(
+            "/api/schedule/import/paste/preview", new { text = $"Datum\t{columns.Single(c => c.Id == songColumns[0]).Name}\n2031-03-02\tJiná\n", createMissingPeople = false });
+        Assert.Equal((0, 0), (preview.FilledCells, preview.Changes.Count));
+
+        async Task RecordAsync(params Guid[] songIds) => Assert.Equal(
+            HttpStatusCode.NoContent, (await admin.PutAsync("/api/songs/plays", new { date = "2031-03-02", songIds })).StatusCode);
+
+        Task<HttpResponseMessage> WriteCellAsync(string text) =>
+            admin.PutAsync("/api/schedule/cells", new { date = "2031-03-02", columnId = songColumns[0], personIds = Array.Empty<Guid>(), text });
+
+        async Task<string> SongsInRotaAsync()
+        {
+            var day = Assert.Single((await admin.GetJsonAsync<ScheduleDto>(url)).Days);
+            return string.Join('|', songColumns.Select(id => day.Cells.SingleOrDefault(c => c.ColumnId == id)?.Text));
+        }
+    }
+
+    private sealed record SongId(Guid Id);
+
+    [Fact]
+    public async Task Repeated_import_moves_only_what_changed_in_the_sheet()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (personId, _) = await factory.CreateUserAsync("Vendelin", "Clen");
+        foreach (var name in new[] { "Týdenní A", "Týdenní, s čárkou", "Týdenní C" })
+        {
+            await admin.PostJsonAsync<SongId>("/api/songs", new { name });
+        }
+
+        const string range = "/api/schedule?from=2024-03-03&to=2024-03-03";
+        var columns = (await admin.GetJsonAsync<ScheduleDto>(range)).Columns;
+        var peopleColumns = columns.Where(c => c.Kind == Domain.Schedule.ScheduleColumnKind.People).Take(2).ToArray();
+        var songColumns = columns.Where(c => c.Kind == Domain.Schedule.ScheduleColumnKind.Text).Take(3).ToArray();
+        var header = $"Datum\t{string.Join('\t', peopleColumns.Concat(songColumns).Select(c => c.Name))}\tNový sloupec";
+
+        // Neznámá přezdívka zůstane jako text a písně proběhlé neděle se zapíšou do Písní.
+        var first = await ImportAsync("Venda\tVenda (Jan 3)\tTydenni A\tTýdenní C\tTýdenní, s čárkou\tnavíc");
+        Assert.Equal((2, 0, 1), (first.FilledCells, first.Changes.Count, first.SongDays));
+        Assert.Contains("Venda", first.UnknownNames);
+        Assert.True(Assert.Single(first.Columns, c => c.IsNew).IsSkipped);
+        var day = await DayAsync();
+        Assert.Equal("Venda", Cell(day, peopleColumns[0].Id).Text);
+        Assert.Equal(["Týdenní A", "Týdenní C", "Týdenní, s čárkou"], songColumns.Select(c => Cell(day, c.Id).Text));
+
+        // Přiřazená přezdívka se doplní, i když se sheet nezměnil.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/schedule/import/alias", new { name = "Venda", personId })).StatusCode);
+        var second = await ImportAsync("Venda\tVenda (Jan 3)\tTydenni A\tTýdenní C\tTýdenní, s čárkou\tnavíc");
+        Assert.Equal((0, 0, 0, 2), (second.FilledCells, second.Changes.Count, second.SongDays, second.UnchangedCells));
+        var linked = Cell(await DayAsync(), peopleColumns[0].Id);
+        Assert.Null(linked.Text);
+        Assert.Equal((personId, "Venda"), (Assert.Single(linked.People).Id, linked.People[0].Nickname));
+
+        // Ruční úprava v appce vydrží, dokud se buňka nezmění i v sheetu.
+        await admin.PutAsync("/api/schedule/cells", new { date = "2024-03-03", columnId = peopleColumns[0].Id, personIds = Array.Empty<Guid>(), text = "Ručně" });
+        var third = await ImportAsync("Venda\t\tTýdenní C\tTýdenní A\t\t");
+        Assert.Equal("Ručně", Cell(await DayAsync(), peopleColumns[0].Id).Text);
+
+        // V sheetu smazaná buňka zmizí i tady; zapsané písně se nemění, jen se upozorní na rozdíl.
+        Assert.Equal((peopleColumns[1].Name, null), (Assert.Single(third.Changes).Column, third.Changes[0].New));
+        Assert.DoesNotContain((await DayAsync()).Cells, c => c.ColumnId == peopleColumns[1].Id);
+        Assert.Single(third.Warnings);
+        Assert.Equal("Týdenní A", Cell(await DayAsync(), songColumns[0].Id).Text);
+
+        async Task<ScheduleImportResultDto> ImportAsync(string row) => await admin.PostJsonAsync<ScheduleImportResultDto>(
+            "/api/schedule/import/paste", new { text = $"{header}\n2024-03-03\t{row}\n", createMissingPeople = false, skipNewColumns = true });
+
+        async Task<ScheduleDayDto> DayAsync() => Assert.Single((await admin.GetJsonAsync<ScheduleDto>(range)).Days);
+
+        static ScheduleCellDto Cell(ScheduleDayDto day, Guid columnId) => day.Cells.Single(c => c.ColumnId == columnId);
+    }
+
+    [Fact]
     public async Task Member_sees_own_duties_and_subscribes_to_calendar_without_signing_in()
     {
         using var member = await factory.LoginAsAsync("clen@chrm.local");

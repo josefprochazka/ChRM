@@ -8,6 +8,7 @@ export const personSchema = z.object({
   lastName: z.string().trim().max(100),
   email: z.union([z.email(t('validation.email')), z.literal('')]),
   phone: z.string().trim().max(30),
+  nickname: z.string().trim().max(200).optional(),
   membershipStatus: z.enum(['Member', 'NonMember']),
   firstVisitOn: z.string(),
 })

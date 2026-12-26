@@ -101,6 +101,7 @@ export interface PersonDetail {
   services: { serviceTypeId: string; code: string; name: string; assignedOn: string }[]
   groups: { groupId: string; name: string; isLeader: boolean; joinedOn: string | null }[]
   caregivers: PersonRef[]
+  nickname: string | null
 }
 
 export interface PersonFilter {
@@ -309,6 +310,8 @@ export interface SchedulePerson {
   id: string
   firstName: string
   lastName: string
+  /** Přezdívky oddělené čárkou, první se ukazuje v rozpisu. */
+  nickname: string | null
   declined: boolean
 }
 
@@ -316,6 +319,8 @@ export interface ScheduleCell {
   columnId: string
   text: string | null
   people: SchedulePerson[]
+  /** Text je ze zápisu písní – mění se v Písních. */
+  fromSongs: boolean
 }
 
 export interface ScheduleDay {
@@ -384,10 +389,13 @@ export interface ScheduleImportResult {
   days: number
   filledCells: number
   skippedCells: number
+  unchangedCells: number
   matchedPeople: number
+  songDays: number
   newPeople: string[]
   unknownNames: string[]
-  columns: { header: string; columnName: string; isNew: boolean; kind: ColumnKind }[]
+  columns: { header: string; columnName: string; isNew: boolean; isSkipped: boolean; kind: ColumnKind }[]
+  changes: { date: string; column: string; old: string | null; new: string | null }[]
   warnings: string[]
 }
 

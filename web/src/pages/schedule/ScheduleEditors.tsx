@@ -1,9 +1,11 @@
 import { AlertTriangle, Check, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { useApiMutation, useScheduleCandidates } from '../../api/hooks'
 import type { Schedule, ScheduleColumn, ScheduleDay } from '../../api/types'
+import { useAppAbility } from '../../auth/authContext'
 import { Avatar, Button, ErrorMessage, Field, Input, Modal, Spinner, Textarea, cx } from '../../components/ui'
 import { formatLongDate, fullName } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
@@ -179,6 +181,39 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
         </Field>
         <ErrorMessage error={save.error} />
       </div>
+    </Modal>
+  )
+}
+
+/** Písně dne jsou zapsané v Písních a rozpis je jen ukazuje – místo úpravy tam člověka pošle. */
+export function SongCellInfo({ day, column, onClose }: { day: ScheduleDay; column: ScheduleColumn; onClose: () => void }) {
+  const { t } = useTranslation()
+  const canEditSongs = useAppAbility().can('edit', 'Song')
+  const text = day.cells.find((c) => c.columnId === column.id)?.text
+  return (
+    <Modal
+      title={
+        <span>
+          {column.name}
+          <span className="block text-sm font-normal text-slate-500 first-letter:uppercase">{formatLongDate(day.date)}</span>
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          {canEditSongs && (
+            <Link to={`/songs?tab=record&date=${day.date}`}>
+              <Button>{t('editor.editSongs')}</Button>
+            </Link>
+          )}
+        </>
+      }
+    >
+      <p className="font-medium">{text ?? '–'}</p>
+      <p className="mt-2 text-sm text-slate-500">{t('editor.fromSongs')}</p>
     </Modal>
   )
 }

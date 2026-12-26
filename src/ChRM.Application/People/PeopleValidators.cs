@@ -25,6 +25,7 @@ internal sealed class UpdatePersonRequestValidator : AbstractValidator<UpdatePer
         RuleFor(x => x.Email).EmailAddress().MaximumLength(Person.EmailMaxLength).When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Phone).MaximumLength(Person.PhoneMaxLength);
         RuleFor(x => x.MembershipStatus).IsInEnum();
+        RuleFor(x => x.Nickname).MaximumLength(Person.NicknameMaxLength);
         RuleFor(x => x.Version).NotEmpty();
     }
 }

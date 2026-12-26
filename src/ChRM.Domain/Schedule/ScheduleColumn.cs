@@ -11,6 +11,17 @@ public enum ScheduleColumnKind
     Text = 1,
 }
 
+/// <summary>Které písně dne sloupec ukazuje. Berou se ze zápisu písní (SongPlay), v rozpisu se nepíšou podruhé.</summary>
+public enum ScheduleSongSlot
+{
+    First = 1,
+
+    Second = 2,
+
+    /// <summary>Třetí a další – „Písně po kázání“.</summary>
+    Rest = 3,
+}
+
 /// <summary>
 /// Sloupec rozpisu služeb („Kázání“, „Vedoucí kapely“, „Písně po kázání“…). Každý kostel si je nastaví sám,
 /// výchozí sada odpovídá původnímu Google Sheetu. Navázaná služba (číselník) určuje, koho nabízet a kdo se smí sám přihlásit.
@@ -47,6 +58,9 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Sloupec s písněmi: plní se sám ze zápisu písní. Určí se podle názvu při založení, přejmenování ho nemění.</summary>
+    public ScheduleSongSlot? SongSlot { get; private set; }
+
     public static ScheduleColumn Create(
         string name,
         string? hint,
@@ -58,8 +72,17 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
     {
         var column = new ScheduleColumn { IsActive = true, SortOrder = sortOrder };
         column.Update(name, hint, color, kind, serviceTypeId, allowSelfSignup);
+        column.SongSlot = kind == ScheduleColumnKind.Text ? SongSlotFor(column.Name) : null;
         return column;
     }
+
+    private static ScheduleSongSlot? SongSlotFor(string name) => name.ToUpperInvariant() switch
+    {
+        "PRVNÍ PÍSEŇ" or "FIRST SONG" => ScheduleSongSlot.First,
+        "DRUHÁ PÍSEŇ" or "SECOND SONG" => ScheduleSongSlot.Second,
+        "PÍSNĚ PO KÁZÁNÍ" or "SONGS AFTER SERMON" => ScheduleSongSlot.Rest,
+        _ => null,
+    };
 
     public void Update(string name, string? hint, string color, ScheduleColumnKind kind, Guid? serviceTypeId, bool allowSelfSignup)
     {
