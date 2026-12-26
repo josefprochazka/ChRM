@@ -22,6 +22,13 @@ const normalize = (text: string) =>
     .toLowerCase()
     .trim()
 
+/** Kolikátá byla píseň v daný den (0 = pořadí neznáme). */
+const positionOn = (song: SongListItem, date: string) => song.playPositions[song.playedOn.indexOf(date)] ?? 0
+
+/** Písně jednoho dne v pořadí, jak se zpívaly; neznámé pořadí až na konec. */
+const sortByPosition = (songs: SongListItem[], date: string) =>
+  [...songs].sort((a, b) => (positionOn(a, date) || Infinity) - (positionOn(b, date) || Infinity) || 0)
+
 const lastOf = (song: SongListItem) => song.playedOn[song.playedOn.length - 1]
 
 function periodStart(period: Period): string | null {
@@ -140,7 +147,10 @@ function Overview({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
   const days = useMemo(() => {
     const map = new Map<string, SongListItem[]>()
     for (const song of songs) for (const date of song.playedOn) map.set(date, [...(map.get(date) ?? []), song])
-    return [...map.entries()].sort(([a], [b]) => b.localeCompare(a)).slice(0, 52)
+    return [...map.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .slice(0, 52)
+      .map(([date, list]) => [date, sortByPosition(list, date)] as const)
   }, [songs])
 
   if (songs.length && !days.length) return <Card><Empty>{t('songs.noPlays')}</Empty></Card>
@@ -153,15 +163,16 @@ function Overview({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
           title={<span className="capitalize">{formatLongDate(date)} <span className="text-sm font-normal text-slate-400">{date.slice(0, 4)}</span></span>}
           actions={<CopyButton text={list.map((s) => s.name).join('\n')} label={t('songs.copyList')} variant="ghost" />}
         >
-          <ul className="flex flex-wrap gap-2">
+          <ol className="space-y-1.5">
             {list.map((song) => (
               <li key={song.id}>
-                <button type="button" onClick={() => onOpen(song.id)} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100">
-                  {song.name}
+                <button type="button" onClick={() => onOpen(song.id)} className="flex w-full items-baseline gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-left text-sm text-indigo-900 hover:bg-indigo-100">
+                  <span className="w-5 shrink-0 font-semibold text-indigo-500 tabular-nums">{positionOn(song, date) ? `${positionOn(song, date)}.` : '–'}</span>
+                  <span className="min-w-0 font-medium">{song.name}</span>
                 </button>
               </li>
             ))}
-          </ul>
+          </ol>
         </Card>
       ))}
     </div>
@@ -269,7 +280,7 @@ function RecordDay({ songs }: { songs: SongListItem[] }) {
   const [search, setSearch] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
-  const onDate = songs.filter((s) => s.playedOn.includes(date)).map((s) => s.id)
+  const onDate = sortByPosition(songs.filter((s) => s.playedOn.includes(date)), date).map((s) => s.id)
   const current = selected ?? onDate
   const byId = new Map(songs.map((s) => [s.id, s]))
   const matches = search.trim().length

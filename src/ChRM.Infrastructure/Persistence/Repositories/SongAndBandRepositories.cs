@@ -22,6 +22,9 @@ internal sealed class SongRepository(ChrmDbContext db) : ISongRepository
     public async Task<IReadOnlyList<SongPlay>> ListPlaysAsync(CancellationToken cancellationToken) =>
         await db.SongPlays.AsNoTracking().ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<SongPlay>> ListPlaysForUpdateAsync(CancellationToken cancellationToken) =>
+        await db.SongPlays.ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SongPlay>> ListPlaysOnAsync(DateOnly date, CancellationToken cancellationToken) =>
         await db.SongPlays.Where(p => p.PlayedOn == date).ToListAsync(cancellationToken);
 

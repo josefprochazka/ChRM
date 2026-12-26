@@ -128,5 +128,11 @@ public sealed class SongPlay : OrganizationScopedEntity
 
     public DateOnly PlayedOn { get; private set; }
 
-    public static SongPlay Create(Guid songId, DateOnly playedOn) => new() { SongId = songId, PlayedOn = playedOn };
+    /// <summary>Kolikátá píseň toho dne to byla (od 1). 0 = pořadí neznáme (starší zápisy).</summary>
+    public int Position { get; private set; }
+
+    public static SongPlay Create(Guid songId, DateOnly playedOn, int position) =>
+        new() { SongId = songId, PlayedOn = playedOn, Position = position };
+
+    public void MoveTo(int position) => Position = position;
 }

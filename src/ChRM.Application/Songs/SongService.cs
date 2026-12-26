@@ -8,7 +8,10 @@ using FluentValidation;
 
 namespace ChRM.Application.Songs;
 
-/// <summary>Píseň v seznamu – i se všemi dny, kdy zazněla (statistiky si z toho spočítá klient, písní je pár set).</summary>
+/// <summary>
+/// Píseň v seznamu – i se všemi dny, kdy zazněla (statistiky si z toho spočítá klient, písní je pár set).
+/// PlayPositions odpovídá po položkách PlayedOn: kolikátá píseň dne to byla (0 = neznámé).
+/// </summary>
 public sealed record SongListItemDto(
     Guid Id,
     string Name,
@@ -16,7 +19,8 @@ public sealed record SongListItemDto(
     string? Key,
     bool HasLyrics,
     bool IsArchived,
-    IReadOnlyList<DateOnly> PlayedOn);
+    IReadOnlyList<DateOnly> PlayedOn,
+    IReadOnlyList<int> PlayPositions);
 
 public sealed record SongDetailDto(
     Guid Id,
@@ -31,7 +35,7 @@ public sealed record SongDetailDto(
 
 public sealed record UpsertSongRequest(string Name, string? Author, string? Key, string? Link, string? Note, string? Lyrics);
 
-/// <summary>Co se v daný den zpívalo – nahradí dosavadní seznam pro ten den.</summary>
+/// <summary>Co se v daný den zpívalo – nahradí dosavadní seznam pro ten den. Pořadí SongIds = pořadí písní.</summary>
 public sealed record SetPlaysRequest(DateOnly Date, IReadOnlyList<Guid> SongIds);
 
 public sealed record SongImportResultDto(int SongsCreated, int SongsMatched, int PlaysAdded, int PlaysSkipped, int UnknownReferences);
@@ -78,6 +82,9 @@ public interface ISongRepository
 
     Task<IReadOnlyList<SongPlay>> ListPlaysAsync(CancellationToken cancellationToken);
 
+    /// <summary>Všechny zápisy sledované kontextem – změny se uloží.</summary>
+    Task<IReadOnlyList<SongPlay>> ListPlaysForUpdateAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SongPlay>> ListPlaysOnAsync(DateOnly date, CancellationToken cancellationToken);
 
     void AddPlays(IEnumerable<SongPlay> plays);
@@ -123,9 +130,13 @@ internal sealed class SongService(
         currentUser.EnsurePermission(Permissions.SongsRead);
         var all = await songs.ListAsync(cancellationToken);
         var plays = (await songs.ListPlaysAsync(cancellationToken)).ToLookup(p => p.SongId);
-        return [.. all.Select(s => new SongListItemDto(
-            s.Id, s.Name, s.Author, s.Key, !string.IsNullOrWhiteSpace(s.Lyrics), s.ArchivedAt is not null,
-            [.. plays[s.Id].Select(p => p.PlayedOn).Order()]))];
+        return [.. all.Select(s =>
+        {
+            var played = plays[s.Id].OrderBy(p => p.PlayedOn).ToList();
+            return new SongListItemDto(
+                s.Id, s.Name, s.Author, s.Key, !string.IsNullOrWhiteSpace(s.Lyrics), s.ArchivedAt is not null,
+                [.. played.Select(p => p.PlayedOn)], [.. played.Select(p => p.Position)]);
+        })];
     }
 
     public async Task<SongDetailDto> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -191,8 +202,21 @@ internal sealed class SongService(
 
         var existing = await songs.ListPlaysOnAsync(request.Date, cancellationToken);
         songs.RemovePlays(existing.Where(p => !desired.Contains(p.SongId)));
-        var existingIds = existing.Select(p => p.SongId).ToHashSet();
-        songs.AddPlays(desired.Where(id => !existingIds.Contains(id)).Select(id => SongPlay.Create(id, request.Date)));
+        var existingBySong = existing.ToDictionary(p => p.SongId);
+        var added = new List<SongPlay>();
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (existingBySong.TryGetValue(desired[i], out var play))
+            {
+                play.MoveTo(i + 1);
+            }
+            else
+            {
+                added.Add(SongPlay.Create(desired[i], request.Date, i + 1));
+            }
+        }
+
+        songs.AddPlays(added);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
@@ -245,12 +269,14 @@ internal sealed class SongService(
             idMap[source.Id] = song.Id;
         }
 
-        var existingPlays = (await songs.ListPlaysAsync(cancellationToken)).Select(p => (p.SongId, p.PlayedOn)).ToHashSet();
+        var plays = (await songs.ListPlaysForUpdateAsync(cancellationToken)).ToDictionary(p => (p.SongId, p.PlayedOn));
+        var positions = new Dictionary<DateOnly, int>();
         var added = 0;
         var skipped = 0;
         var unknownRefs = 0;
         var newPlays = new List<SongPlay>();
-        foreach (var row in backup.History)
+        // Původní appka drží pořadí písní v rámci dne jen pořadím záznamů (Id).
+        foreach (var row in backup.History.OrderBy(h => h.Id))
         {
             if (!idMap.TryGetValue(row.SongId, out var songId))
             {
@@ -259,13 +285,22 @@ internal sealed class SongService(
             }
 
             var date = ToLocalDate(row.Date);
-            if (!existingPlays.Add((songId, date)))
+            var position = positions[date] = positions.GetValueOrDefault(date) + 1;
+            if (plays.TryGetValue((songId, date), out var existing))
             {
+                // Dřívější import pořadí neukládal – doplnit; pořadí zadané v appce nepřepisovat.
+                if (existing.Position == 0)
+                {
+                    existing.MoveTo(position);
+                }
+
                 skipped++;
                 continue;
             }
 
-            newPlays.Add(SongPlay.Create(songId, date));
+            var play = SongPlay.Create(songId, date, position);
+            plays[(songId, date)] = play;
+            newPlays.Add(play);
             added++;
         }
 

@@ -174,9 +174,10 @@ internal static class DemoDataSeeder
         for (var week = 1; week <= 6; week++)
         {
             var sunday = today.AddDays(-(int)today.DayOfWeek - (7 * week));
+            var position = 0;
             foreach (var song in songs.Where((_, i) => (i + week) % 2 == 0))
             {
-                db.SongPlays.Add(SongPlay.Create(song.Id, sunday));
+                db.SongPlays.Add(SongPlay.Create(song.Id, sunday, ++position));
             }
         }
 

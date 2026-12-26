@@ -4,7 +4,10 @@ using System.Text;
 using ChRM.Application.Songs;
 using ChRM.Domain.Access;
 using ChRM.Domain.Organizations;
+using ChRM.Infrastructure.Persistence;
 using ChRM.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ChRM.IntegrationTests.Api;
 
@@ -126,6 +129,80 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
         var songs = await admin.GetJsonAsync<List<SongListItemDto>>("/api/songs");
         var imported = Assert.Single(songs, s => s.Name == "Import píseň A");
         Assert.Equal([new DateOnly(2023, 9, 17)], imported.PlayedOn);
+    }
+
+    [Fact]
+    public async Task Order_of_songs_in_a_day_is_kept_and_can_be_changed()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "Pořadí C", "Pořadí A", "Pořadí B" })
+        {
+            ids.Add((await admin.PostJsonAsync<IdResponse>("/api/songs", new { name })).Id);
+        }
+
+        await SetAsync(ids[0], ids[1], ids[2]);
+        Assert.Equal("1,2,3", await PositionsAsync());
+
+        // Prostřední píseň pryč, zbylé v opačném pořadí.
+        await SetAsync(ids[2], ids[0]);
+        Assert.Equal("2,0,1", await PositionsAsync());
+
+        async Task SetAsync(params Guid[] songIds) => Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await admin.PutAsync("/api/songs/plays", new { date = "2022-05-01", songIds })).StatusCode);
+
+        async Task<string> PositionsAsync()
+        {
+            var songs = await admin.GetJsonAsync<List<SongListItemDto>>("/api/songs");
+            return string.Join(',', ids.Select(id => songs.Single(s => s.Id == id).PlayPositions.SingleOrDefault()));
+        }
+    }
+
+    [Fact]
+    public async Task Songs_analyzer_import_orders_by_id_and_fills_only_unknown_positions()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var bytes = Encoding.UTF8.GetBytes("""
+            {
+              "songs": [ { "id": 1, "name": "Pozice první" }, { "id": 2, "name": "Pozice druhá" } ],
+              "history": [
+                { "id": 21, "date": "2022-06-11T22:00:00.000Z", "songId": 2 },
+                { "id": 20, "date": "2022-06-11T22:00:00.000Z", "songId": 1 }
+              ]
+            }
+            """);
+        await ImportAsync();
+        Assert.Equal("1,2", await PositionsAsync());
+
+        // Zápisy z dřívějšího importu pořadí neměly – opakovaný import ho doplní.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ChrmDbContext>();
+            await db.SongPlays.IgnoreQueryFilters().Where(p => p.PlayedOn == new DateOnly(2022, 6, 12))
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.Position, 0));
+        }
+
+        Assert.Equal("0,0", await PositionsAsync());
+        await ImportAsync();
+        Assert.Equal("1,2", await PositionsAsync());
+
+        // Pořadí změněné v appce už import nepřepíše.
+        var songs = await admin.GetJsonAsync<List<SongListItemDto>>("/api/songs");
+        Guid[] songIds = [songs.Single(s => s.Name == "Pozice druhá").Id, songs.Single(s => s.Name == "Pozice první").Id];
+        await admin.PutAsync("/api/songs/plays", new { date = "2022-06-12", songIds });
+        await ImportAsync();
+        Assert.Equal("2,1", await PositionsAsync());
+
+        async Task ImportAsync() => Assert.Equal(
+            HttpStatusCode.OK,
+            (await admin.PostFileAsync("/api/songs/import/songs-analyzer", "b.json", bytes)).StatusCode);
+
+        async Task<string> PositionsAsync()
+        {
+            var list = await admin.GetJsonAsync<List<SongListItemDto>>("/api/songs");
+            return $"{list.Single(s => s.Name == "Pozice první").PlayPositions.Single()},{list.Single(s => s.Name == "Pozice druhá").PlayPositions.Single()}";
+        }
     }
 
     [Fact]

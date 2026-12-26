@@ -880,6 +880,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("PlayedOn")
                         .HasColumnType("date");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("SongId")
                         .HasColumnType("char(36)");
 

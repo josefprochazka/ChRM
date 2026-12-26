@@ -409,6 +409,8 @@ export interface SongListItem {
   hasLyrics: boolean
   isArchived: boolean
   playedOn: string[]
+  /** Po položkách k playedOn: kolikátá píseň dne to byla (0 = neznámé). */
+  playPositions: number[]
 }
 
 export interface SongDetail {
