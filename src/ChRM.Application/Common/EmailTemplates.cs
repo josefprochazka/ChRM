@@ -123,8 +123,8 @@ public static class EmailTemplates
             ? ("Open “My church”", "The other tiles are different apps.", "#1d4ed8", "#dbeafe")
             : ("Otevři „Můj kostel“", "Ostatní dlaždice jsou jiné appky.", "#1d4ed8", "#dbeafe"),
         english
-            ? ("Check your role", "Don't have one? Ask your church admin.", "#b45309", "#fef3c7")
-            : ("Podívej se na svoji roli", "Nemáš žádnou? Řekni si o ni správci.", "#b45309", "#fef3c7"),
+            ? ("Check your role", "Everyone starts as a non-member; the admin adds other roles.", "#b45309", "#fef3c7")
+            : ("Podívej se na svoji roli", "Každý začíná jako Nečlen, další role přidává správce.", "#b45309", "#fef3c7"),
         english
             ? ("Look around", "Your role decides what you see.", "#047857", "#d1fae5")
             : ("Rozhlédni se", "Podle role uvidíš písně, rozpis a další.", "#047857", "#d1fae5"),

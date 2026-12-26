@@ -28,7 +28,7 @@ export function GuidePage() {
 
   const guide = { ...defaultRoleGuide, ...church?.roleGuide }
   const people: { key: string; icon: LucideIcon; title: string; items: string[]; note?: string; color: string }[] = [
-    { key: 'none', icon: UserPlus, title: t('guide.nonMember'), items: [], note: t('guide.nonMemberText'), color: 'bg-slate-100 text-slate-700' },
+    { key: 'Neclen', icon: UserPlus, title: t('roles.Neclen'), items: guideItems(guide.Neclen), note: t('guide.nonMemberText'), color: 'bg-slate-100 text-slate-700' },
     { key: 'Clen', icon: User, title: t('roles.Clen'), items: guideItems(guide.Clen), color: 'bg-sky-100 text-sky-800' },
     { key: 'Hudebnik', icon: Music, title: t('roles.Hudebnik'), items: guideItems(guide.Hudebnik), color: 'bg-emerald-100 text-emerald-800' },
     { key: 'Sluzba', icon: HandHeart, title: t('roles.Sluzba'), items: guideItems(guide.Sluzba), note: t('guide.serving'), color: 'bg-rose-100 text-rose-800' },
@@ -68,7 +68,7 @@ export function GuidePage() {
         </Step>
 
         <Step number={2} title={t('guide.step2')} className="bg-amber-100 text-amber-950">
-          {church && !church.roles.includes('Neclen') ? (
+          {church ? (
             <div className="flex flex-wrap items-center gap-2">
               <span>{t('guide.yourRole')}</span>
               {church.roles.map((role) => (
@@ -76,9 +76,10 @@ export function GuidePage() {
                   <BadgeCheck size={17} className="text-amber-500" /> {church.tags.find((tag) => tag.code === role)?.name ?? roleLabel[role]}
                 </span>
               ))}
+              {church.roles.includes('Neclen') && <p className="w-full text-sm">{t('guide.noRole')}</p>}
             </div>
           ) : (
-            <p>{t(church ? 'guide.noRole' : 'guide.roleText')}</p>
+            <p>{t('guide.roleText')}</p>
           )}
         </Step>
 
@@ -89,7 +90,7 @@ export function GuidePage() {
                 <p className="mb-2 flex items-center gap-2 text-lg font-bold">
                   <p.icon size={20} /> {p.title}
                 </p>
-                {p.key === 'Sluzba' && <p className="mb-1 text-sm">{p.note}</p>}
+                {p.note && <p className="mb-1 text-sm">{p.note}</p>}
                 {p.items.length > 0 ? (
                   <ul className="space-y-1 text-sm">
                     {p.items.map((item) => (
@@ -99,11 +100,12 @@ export function GuidePage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm">{p.key === 'none' ? p.note : t('guide.nothing')}</p>
+                  <p className="text-sm">{t(p.key === 'Neclen' ? 'guide.nonMemberEmpty' : 'guide.nothing')}</p>
                 )}
               </div>
             ))}
           </div>
+          {!church && <p className="mt-3 text-sm">{t('guide.usualSetup')}</p>}
           {guideItems(guide.Sluzba).includes('schedule.read') && <p className="mt-3 text-sm">{t('guide.servingTip')}</p>}
         </Step>
 

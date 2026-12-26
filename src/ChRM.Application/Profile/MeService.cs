@@ -66,7 +66,7 @@ internal sealed class MeService(
     IAppClock clock) : IMeService
 {
     /// <summary>Role vysvětlené v návodu – ukazuje se, co v tomhle kostele opravdu smí.</summary>
-    private static readonly string[] GuideRoles = [Domain.Access.Roles.Member, Domain.Access.Roles.Serving, Domain.Access.Roles.Musician];
+    private static readonly string[] GuideRoles = [Domain.Access.Roles.NonMember, Domain.Access.Roles.Member, Domain.Access.Roles.Serving, Domain.Access.Roles.Musician];
 
     public async Task<ChurchMeDto> GetChurchAsync(CancellationToken cancellationToken)
     {

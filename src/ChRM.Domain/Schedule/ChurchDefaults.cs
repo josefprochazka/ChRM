@@ -19,6 +19,8 @@ public static class ChurchDefaults
         new(WellKnownServices.Musician, L.T("Hudebník", "Musician"), "sky"),
         new("vyznavac", L.T("Vyznavač", "Confession leader"), "rose"),
         new("detska-sluzba", L.T("Dětská služba", "Children's ministry"), "amber"),
+        new("hlidac", L.T("Hlídač", "Child minder"), "teal"),
+        new("chuva", L.T("Chůva", "Nanny"), "pink"),
         new("tlumocnik", L.T("Tlumočník", "Interpreter"), "lime"),
         new("technika", L.T("Zvukař / technika", "Sound / tech"), "slate"),
         new("vitac", L.T("Vítač", "Greeter"), "emerald"),

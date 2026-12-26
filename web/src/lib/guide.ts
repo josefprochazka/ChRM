@@ -4,7 +4,8 @@ export const guideSeen = () => localStorage.getItem(key) === '1'
 export const markGuideSeen = () => localStorage.setItem(key, '1')
 
 /** Výchozí práva rolí – pro návod otevřený z e-mailu ještě před přihlášením. */
-export const defaultRoleGuide: Record<'Clen' | 'Sluzba' | 'Hudebnik', string[]> = {
+export const defaultRoleGuide: Record<'Neclen' | 'Clen' | 'Sluzba' | 'Hudebnik', string[]> = {
+  Neclen: [],
   Clen: ['schedule.read', 'songs.read', 'teams.read'],
   Sluzba: ['schedule.read'],
   Hudebnik: ['schedule.read', 'songs.read', 'songs.edit', 'bands.read', 'teams.read'],

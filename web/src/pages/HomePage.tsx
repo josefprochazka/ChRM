@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Hourglass, Inbox, MessageSquareQuote, Music, NotebookPen, Settings2, Users, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Smile, Inbox, MessageSquareQuote, Music, NotebookPen, Settings2, Users, UsersRound, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
@@ -303,7 +303,7 @@ export function ChurchHomePage() {
       {waiting && (
         <Card className="flex items-start gap-4 border-amber-200 bg-amber-50">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-amber-600">
-            <Hourglass size={24} />
+            <Smile size={24} />
           </span>
           <div>
             <p className="font-semibold text-amber-900">{t('home.waitingTitle')}</p>
