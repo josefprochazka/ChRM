@@ -33,6 +33,8 @@ export interface ChurchMe {
   memberGroupIds: string[]
   privacyNoticePending: boolean
   pendingJoinRequests: number
+  /** Co v tomhle kostele smí role vysvětlené v návodu. */
+  roleGuide: Partial<Record<ConfigurableRole, string[]>>
 }
 
 export interface MyChurch {
@@ -207,8 +209,24 @@ export interface AdminUser {
   sections: string[]
 }
 
+/** Role i odvozené (kdo slouží, kdo vede kapelu) – u nich jde nastavit, co smí. */
+export type ConfigurableRole = Role | 'Sluzba' | 'VedouciKapely'
+
+export interface PermissionInfo {
+  key: string
+  description: string
+  module: ChurchModule | null
+  /** Smí ho mít jen správce. */
+  adminOnly: boolean
+  /** Zapne se spolu s ním. */
+  requires: string[]
+  /** Vypnuté moduly, bez kterých nefunguje. */
+  missingModules: ChurchModule[]
+}
+
 export interface PermissionOverview {
-  roles: { role: Role; permissions: { key: string; description: string }[] }[]
+  permissions: PermissionInfo[]
+  roles: { role: ConfigurableRole; isEditable: boolean; isCustom: boolean; permissions: string[] }[]
   sections: { section: string; serviceCode: string }[]
   activeAdminCount: number
 }
@@ -304,6 +322,13 @@ export interface ScheduleColumn {
   allowSelfSignup: boolean
   isActive: boolean
   entryCount: number
+  /** Sloupec s písněmi: první, druhá, zbytek (po kázání). */
+  songSlot: 'First' | 'Second' | 'Rest' | null
+}
+
+export interface ScheduleSong {
+  id: string
+  name: string
 }
 
 export interface SchedulePerson {
@@ -319,8 +344,9 @@ export interface ScheduleCell {
   columnId: string
   text: string | null
   people: SchedulePerson[]
-  /** Text je ze zápisu písní – mění se v Písních. */
+  /** Buňka je ze zápisu písní (stejná data jako v Písních). */
   fromSongs: boolean
+  songs: ScheduleSong[]
 }
 
 export interface ScheduleDay {

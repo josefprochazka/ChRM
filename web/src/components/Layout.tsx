@@ -4,6 +4,7 @@ import {
   CalendarHeart,
   ChevronDown,
   Church,
+  Compass,
   Columns3,
   FileUp,
   Globe,
@@ -95,6 +96,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     icon: BookOpen,
     items: [
       // Čtecí plán a Komentáře jsou jen jako dlaždice na úvodní stránce (Josef 2026-12-21: v menu zbytečně dvakrát).
+      { to: '/navod', label: t('nav.guide'), icon: Compass },
       { to: '/settings', label: t('nav.settings'), icon: Settings },
       ...(me?.isPlatformAdmin ? [{ to: '/platform', label: t('nav.platform'), icon: Shield }] : []),
     ],

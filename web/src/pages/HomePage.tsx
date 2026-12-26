@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
 import { useMySchedule, useSchedule } from '../api/hooks'
 import { useAppAbility, useAuth } from '../auth/authContext'
+import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
 import { Button, Card, Toggle, cx } from '../components/ui'
 import { addDaysIso, formatLongDate, fullName, peopleNotInText, relativeDay, rosterName, todayIso } from '../lib/labels'
@@ -212,7 +213,7 @@ export function HomePage() {
       key: 'church',
       label: t('apps.church'),
       tile: (
-        <AppTile app="church" icon={Church} title={church?.churchName ?? t('apps.church')} text={t('apps.churchText')} to={church ? '/church' : '/welcome'} gradient="from-indigo-500 to-emerald-600" />
+        <AppTile app="church" icon={Church} title={t('apps.church')} text={church?.churchName ?? t('apps.churchText')} to={church ? '/church' : '/welcome'} gradient="from-indigo-500 to-emerald-600" />
       ),
     },
     {
@@ -242,6 +243,8 @@ export function HomePage() {
         <h1 className="text-2xl font-bold tracking-tight">{t('home.hello', { name: me?.firstName })}</h1>
         <p className="text-slate-500">{t('apps.title')}</p>
       </div>
+
+      <GuideLink />
 
       <div className="space-y-3">{(visible.length ? visible : apps.slice(0, 1)).map((a) => <div key={a.key}>{a.tile}</div>)}</div>
 
@@ -294,6 +297,8 @@ export function ChurchHomePage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{church.churchName}</h1>
       </div>
+
+      <GuideLink onlyNew={!waiting} />
 
       {waiting && (
         <Card className="flex items-start gap-4 border-amber-200 bg-amber-50">

@@ -18,6 +18,7 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.HasIndex(o => o.InviteCode).IsUnique();
         builder.HasIndex(o => o.CreatedByUserId);
         builder.Property(o => o.Modules).HasStringListConversion();
+        builder.Property(o => o.CustomRolePermissions).HasStringListMapConversion();
         builder.Ignore(o => o.IsBlocked);
     }
 }

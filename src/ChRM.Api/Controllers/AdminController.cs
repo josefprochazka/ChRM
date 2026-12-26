@@ -23,6 +23,11 @@ public sealed class AdminController(IAccessService access) : ControllerBase
     [HttpGet("permissions")]
     public Task<PermissionOverviewDto> PermissionOverview(CancellationToken cancellationToken) => access.GetOverviewAsync(cancellationToken);
 
+    /// <summary>Nastaví, co role v kostele smí (null = vrátit výchozí).</summary>
+    [HttpPut("roles/{role}/permissions")]
+    public Task<PermissionOverviewDto> SetRolePermissions(string role, SetRolePermissionsRequest request, CancellationToken cancellationToken) =>
+        access.SetRolePermissionsAsync(role, request, cancellationToken);
+
     [HttpPost("users/{personId:guid}/access")]
     public Task<GrantAccessResultDto> GrantAccess(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken) =>
         access.GrantAccessAsync(personId, request, cancellationToken);

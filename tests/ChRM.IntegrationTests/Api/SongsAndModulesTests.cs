@@ -32,14 +32,46 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Plain_member_does_not_see_songs()
+    public async Task Plain_member_reads_songs_but_cannot_edit_them()
     {
         var (_, email) = await factory.CreateUserAsync("Petr", Roles.Member);
         using var member = await factory.LoginAsAsync(email);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/songs")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/songs")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync("/api/songs", new { name = "Nesmím" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PostFilesAsync("/api/songs/import/chordpro", "files", ("a.cho", "{title: A}\n[C]a"u8.ToArray()))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_changes_what_a_role_may_do_and_it_applies_at_once()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (_, email) = await factory.CreateUserAsync("Starsi", Roles.Elder);
+        using var elder = await factory.LoginAsAsync(email);
+        const string url = "/api/admin/roles/Starsi/permissions";
+        Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/schedule")).StatusCode);
+
+        try
+        {
+            // Úpravy písní si přiberou i čtení; co není vybrané, role ztratí.
+            Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, "songs.edit")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/songs")).StatusCode);
+            Assert.Equal(HttpStatusCode.Created, (await elder.PostAsync("/api/songs", new { name = "Píseň od staršího" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await elder.GetAsync("/api/schedule")).StatusCode);
+
+            // Správu přístupů nejde dát nikomu dalšímu, práva správce měnit a nikdo jiný práva nenastaví.
+            Assert.Equal(HttpStatusCode.BadRequest, (await SetAsync(admin, "access.manage")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync("/api/admin/roles/Admin/permissions", new { permissions = Array.Empty<string>() })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(elder, "songs.edit")).StatusCode);
+        }
+        finally
+        {
+            await admin.PutAsync(url, new { permissions = (string[]?)null });
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/schedule")).StatusCode);
+
+        static Task<HttpResponseMessage> SetAsync(ApiClient client, string permission) => client.PutAsync(url, new { permissions = new[] { permission } });
     }
 
     [Fact]

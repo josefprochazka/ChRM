@@ -22,6 +22,8 @@ internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : IC
 
     public IReadOnlyCollection<string> Modules { get; init; } = ChRM.Domain.Organizations.ChurchModules.All;
 
+    public IReadOnlySet<string> Permissions => ChRM.Application.Authorization.RolePermissions.Effective(Roles, Modules);
+
     public static FakeCurrentUser Admin() => new(Guid.CreateVersion7(), RoleNames.Member, RoleNames.Admin);
 
     public static FakeCurrentUser Leader(Guid? personId = null) =>

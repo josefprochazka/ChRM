@@ -9,7 +9,7 @@ import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } fro
 import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 import { isSongColumn, linkSongs } from '../../lib/songLinks'
-import { AddDayDialog, CellEditor, DayEditor, SongCellInfo } from './ScheduleEditors'
+import { AddDayDialog, CellEditor, DayEditor, SongCellEditor } from './ScheduleEditors'
 
 const WINDOW_DAYS = 7 * 16
 
@@ -131,8 +131,8 @@ export function SchedulePage() {
 
       {selected &&
         data &&
-        (selected.day.cells.find((c) => c.columnId === selected.column.id)?.fromSongs ? (
-          <SongCellInfo day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
+        (selected.column.songSlot && church?.modules.includes('songs') ? (
+          <SongCellEditor data={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
         ) : (
           <CellEditor schedule={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
         ))}
@@ -157,11 +157,11 @@ function useUnavailable(data: Schedule) {
 /** Text buňky; ve sloupcích s písněmi jde na název písně kliknout (kdo písně smí vidět). */
 function CellText({ text, column }: { text: string; column: ScheduleColumn }) {
   const canRead = useAppAbility().can('read', 'Song')
-  const linkable = canRead && isSongColumn(column.name)
+  const linkable = canRead && (!!column.songSlot || isSongColumn(column.name))
   const songs = useSongs(linkable)
   const parts = useMemo(() => (linkable ? linkSongs(text, songs.data ?? []) : [{ text }]), [linkable, text, songs.data])
   return (
-    <span className="text-[13px] leading-snug text-slate-700">
+    <span className="text-[13px] leading-snug text-slate-900">
       {parts.map((part, i) =>
         part.songId ? (
           <Link key={i} to={`/songs/${part.songId}`} onClick={(e) => e.stopPropagation()} className="font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700">
@@ -237,22 +237,26 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
         <tbody>
           {days.map((day) => {
             const isNext = day.date === nextDay
-            const past = day.date < today
             return (
-              <tr key={day.date} className={cx('group', past && 'opacity-55')}>
+              <tr key={day.date} className="group">
                 <th
                   scope="row"
                   onClick={() => data.canEdit && onDay(day)}
                   className={cx(
                     'sticky left-0 z-[5] border-r border-b border-slate-200 px-3 py-2 text-left align-top font-normal',
-                    isNext ? 'bg-indigo-50' : 'bg-white',
-                    data.canEdit && 'cursor-pointer hover:bg-slate-50',
+                    isNext ? 'border-y-2 border-y-indigo-500 bg-indigo-100 shadow-[inset_4px_0_0_var(--color-indigo-600)]' : 'bg-white',
+                    data.canEdit && (isNext ? 'cursor-pointer' : 'cursor-pointer hover:bg-slate-50'),
                   )}
                 >
                   <span className={cx('block font-semibold', isNext && 'text-indigo-700')}>
-                    <span className="mr-1 text-xs font-normal text-slate-400 uppercase">{formatWeekday(day.date)}</span>
+                    <span className="mr-1 text-xs font-normal text-slate-500 uppercase">{formatWeekday(day.date)}</span>
                     {formatDayMonth(day.date)}
                   </span>
+                  {isNext && (
+                    <span className="mt-0.5 inline-block rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white">
+                      {t(day.date <= addDaysIso(today, 6) ? 'schedule.thisWeek' : 'schedule.next')}
+                    </span>
+                  )}
                   {day.title && <span className="block max-w-32 text-xs leading-tight text-emerald-700">{day.title}</span>}
                   {day.note && (
                     <span className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500" title={day.note}>
@@ -267,7 +271,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
                     className={cx(
                       'border-r border-b border-slate-100 px-2 py-1.5 align-top',
                       paletteFor(column.color).cell,
-                      isNext && 'border-b-indigo-100',
+                      isNext && 'border-y-2 border-y-indigo-500',
                       data.canEdit && 'cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-indigo-300',
                     )}
                   >
@@ -305,14 +309,13 @@ function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
             className={cx(
               'overflow-hidden rounded-2xl border bg-white shadow-sm',
               isNext ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200',
-              day.date < today && 'opacity-60',
             )}
           >
             <header className={cx('flex items-center justify-between gap-2 px-4 py-3', isNext ? 'bg-indigo-50' : 'bg-slate-50')}>
               <button type="button" className="min-w-0 text-left" onClick={() => data.canEdit && onDay(day)}>
                 <p className="font-semibold first-letter:uppercase">{formatLongDate(day.date)}</p>
                 {day.title && <p className="truncate text-sm text-emerald-700">{day.title}</p>}
-                {isNext && <p className="text-xs font-medium text-indigo-600">{t('schedule.next')}</p>}
+                {isNext && <p className="text-xs font-medium text-indigo-600">{t(day.date <= addDaysIso(today, 6) ? 'schedule.thisWeek' : 'schedule.next')}</p>}
               </button>
               <div className="flex items-center gap-1">
                 {mine && <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t('schedule.youServe')}</span>}

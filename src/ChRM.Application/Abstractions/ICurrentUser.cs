@@ -1,4 +1,3 @@
-using ChRM.Application.Authorization;
 using ChRM.Application.Common;
 using RoleNames = ChRM.Domain.Access.Roles;
 
@@ -28,6 +27,9 @@ public interface ICurrentUser
     /// <summary>Zapnuté moduly aktuálního kostela – vypnutý modul = jeho oprávnění nemá nikdo.</summary>
     IReadOnlyCollection<string> Modules { get; }
 
+    /// <summary>Co smí v aktuálním kostele (role, vlastní nastavení kostela i zapnuté moduly už započítané).</summary>
+    IReadOnlySet<string> Permissions { get; }
+
     bool IsPlatformAdmin { get; }
 }
 
@@ -36,10 +38,7 @@ public static class CurrentUserExtensions
     public static bool IsAdmin(this ICurrentUser user) => user.Roles.Contains(RoleNames.Admin);
 
     public static bool HasPermission(this ICurrentUser user, string permission) =>
-        RolePermissions.HasEffectivePermission(user.Roles, user.Modules, permission);
-
-    public static IReadOnlySet<string> EffectivePermissions(this ICurrentUser user) =>
-        RolePermissions.Effective(user.Roles, user.Modules);
+        user.Permissions.Contains(permission);
 
     public static void EnsurePermission(this ICurrentUser user, string permission)
     {

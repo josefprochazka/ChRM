@@ -36,6 +36,9 @@ public sealed class Organization : Entity
     /// <summary>Zapnuté moduly (<see cref="ChurchModules"/>).</summary>
     public List<string> Modules { get; private set; } = [];
 
+    /// <summary>Role, kterým kostel změnil práva: role → oprávnění. Role, která tu není, má výchozí práva.</summary>
+    public Dictionary<string, List<string>>? CustomRolePermissions { get; private set; }
+
     public static Organization Create(string name, string? city, Guid? createdByUserId, DateTimeOffset now)
     {
         var organization = new Organization
@@ -67,6 +70,24 @@ public sealed class Organization : Entity
         }
 
         Modules = ChurchModules.Normalize(desired);
+    }
+
+    /// <summary>Nastaví, co role v kostele smí; null = vrátit výchozí práva.</summary>
+    public void SetRolePermissions(string role, IReadOnlyList<string>? permissions)
+    {
+        if (!Access.Roles.Configurable.Contains(role, StringComparer.Ordinal))
+        {
+            throw new DomainException(L.T("Práva této role se měnit nedají.", "This role's permissions cannot be changed."));
+        }
+
+        var custom = new Dictionary<string, List<string>>(CustomRolePermissions ?? [], StringComparer.Ordinal);
+        custom.Remove(role);
+        if (permissions is not null)
+        {
+            custom[role] = [.. permissions];
+        }
+
+        CustomRolePermissions = custom.Count == 0 ? null : custom;
     }
 
     public void Block(DateTimeOffset now) => BlockedAt ??= now;

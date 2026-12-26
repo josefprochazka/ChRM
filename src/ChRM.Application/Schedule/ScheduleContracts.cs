@@ -15,14 +15,20 @@ public sealed record ScheduleColumnDto(
     string? ServiceTypeName,
     bool AllowSelfSignup,
     bool IsActive,
-    int EntryCount);
+    int EntryCount,
+    ScheduleSongSlot? SongSlot);
+
+/// <summary>Píseň v buňce nebo ve výběru do buňky.</summary>
+public sealed record ScheduleSongDto(Guid Id, string Name);
 
 public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, string? Nickname, bool Declined);
 
 public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<SchedulePersonDto> People)
 {
-    /// <summary>Text je ze zápisu písní – mění se v modulu Písně, ne tady.</summary>
+    /// <summary>Buňka je ze zápisu písní (stejná data jako modul Písně).</summary>
     public bool FromSongs { get; init; }
+
+    public IReadOnlyList<ScheduleSongDto> Songs { get; init; } = [];
 }
 
 public sealed record ScheduleDayDto(DateOnly Date, string? Title, string? Note, bool IsExtra, IReadOnlyList<ScheduleCellDto> Cells);
@@ -64,6 +70,9 @@ public sealed record MyScheduleDto(
 
 public sealed record UpdateCellRequest(DateOnly Date, Guid ColumnId, IReadOnlyList<Guid>? PersonIds, string? Text);
 
+/// <summary>Písně do jedné buňky (první, druhá, po kázání) v pořadí, jak se budou zpívat.</summary>
+public sealed record UpdateSongCellRequest(DateOnly Date, Guid ColumnId, IReadOnlyList<Guid> SongIds);
+
 public sealed record UpdateDayRequest(DateOnly Date, string? Title, string? Note);
 
 public sealed record AddDayRequest(DateOnly Date, string? Title);
@@ -94,6 +103,16 @@ internal sealed class UpdateCellRequestValidator : AbstractValidator<UpdateCellR
         RuleFor(x => x.ColumnId).NotEmpty();
         RuleFor(x => x.Text).MaximumLength(ScheduleEntry.TextMaxLength);
         RuleFor(x => x.PersonIds!.Count).LessThanOrEqualTo(ScheduleEntry.MaxPeople).When(x => x.PersonIds is not null);
+    }
+}
+
+internal sealed class UpdateSongCellRequestValidator : AbstractValidator<UpdateSongCellRequest>
+{
+    public UpdateSongCellRequestValidator()
+    {
+        RuleFor(x => x.ColumnId).NotEmpty();
+        RuleFor(x => x.SongIds).NotNull();
+        RuleFor(x => x.SongIds.Count).LessThanOrEqualTo(30).When(x => x.SongIds is not null);
     }
 }
 

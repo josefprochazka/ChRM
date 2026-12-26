@@ -35,13 +35,23 @@ public sealed record AdminUserDto(
 
 public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, bool EmailConfirmed, bool IsLockedOut);
 
-public sealed record PermissionDto(string Key, string Description);
+/// <summary>
+/// Oprávnění pro obrazovku „Co kdo smí“. AdminOnly = nejde přidělit jiné roli, Requires = co se zapne spolu s ním,
+/// MissingModules = moduly, které je potřeba zapnout, aby fungovalo.
+/// </summary>
+public sealed record PermissionDto(
+    string Key, string Description, string? Module, bool AdminOnly, IReadOnlyList<string> Requires, IReadOnlyList<string> MissingModules);
 
-public sealed record RolePermissionsDto(string Role, IReadOnlyList<PermissionDto> Permissions);
+/// <summary>Práva role. IsCustom = kostel si je změnil oproti výchozím.</summary>
+public sealed record RolePermissionsDto(string Role, bool IsEditable, bool IsCustom, IReadOnlyList<string> Permissions);
+
+/// <summary>Nová práva role; null = vrátit výchozí.</summary>
+public sealed record SetRolePermissionsRequest(IReadOnlyList<string>? Permissions);
 
 public sealed record ServiceSectionDto(string Section, string ServiceCode);
 
 public sealed record PermissionOverviewDto(
+    IReadOnlyList<PermissionDto> Permissions,
     IReadOnlyList<RolePermissionsDto> Roles,
     IReadOnlyList<ServiceSectionDto> Sections,
     int ActiveAdminCount);

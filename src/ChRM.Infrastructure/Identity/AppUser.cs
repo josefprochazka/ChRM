@@ -35,5 +35,6 @@ public static class ChrmClaimTypes
     public const string OrganizationId = "org_id";
     public const string ChurchRole = "church_role";
     public const string ChurchModule = "church_module";
+    public const string ChurchPermission = "church_permission";
     public const string EmailVerified = "email_verified";
 }

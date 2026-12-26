@@ -116,6 +116,7 @@ public interface ISongService
 /// <summary>Modul Písně: zpěvník kostela a co se kdy zpívalo (nástupce appky songs-names-analyzer).</summary>
 internal sealed class SongService(
     ISongRepository songs,
+    IScheduleRepository schedule,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
@@ -217,6 +218,19 @@ internal sealed class SongService(
         }
 
         songs.AddPlays(added);
+
+        // Seznam písní dne je teď úplný – plán z tabulky (text) by v rozpisu jinak zůstal v prázdných sloupcích.
+        if (await schedule.GetDayAsync(request.Date, cancellationToken) is { } day)
+        {
+            foreach (var column in (await schedule.GetColumnsAsync(cancellationToken)).Where(c => c.SongSlot is not null))
+            {
+                if (day.FindEntry(column.Id) is { } entry)
+                {
+                    day.RemoveEntry(entry);
+                }
+            }
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

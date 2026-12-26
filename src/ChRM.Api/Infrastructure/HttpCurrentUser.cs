@@ -27,6 +27,9 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor httpContextAccessor) 
     public IReadOnlyCollection<string> Modules =>
         Principal?.FindAll(ChrmClaimTypes.ChurchModule).Select(c => c.Value).ToArray() ?? [];
 
+    public IReadOnlySet<string> Permissions =>
+        Principal?.FindAll(ChrmClaimTypes.ChurchPermission).Select(c => c.Value).ToHashSet(StringComparer.Ordinal) ?? [];
+
     public bool IsPlatformAdmin => Principal?.IsInRole(PlatformRoles.Admin) == true;
 
     private Guid GetGuid(string claimType) =>

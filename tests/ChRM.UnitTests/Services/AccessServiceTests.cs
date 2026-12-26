@@ -34,6 +34,7 @@ public sealed class AccessServiceTests
 
     private AccessService CreateService() => new(
         _people.Object,
+        Mock.Of<IOrganizationRepository>(),
         _accounts.Object,
         _auditLog.Object,
         _unitOfWork.Object,
@@ -118,7 +119,7 @@ public sealed class AccessServiceTests
     public async Task Non_admin_cannot_manage_access()
     {
         var service = new AccessService(
-            _people.Object, _accounts.Object, _auditLog.Object, _unitOfWork.Object,
+            _people.Object, Mock.Of<IOrganizationRepository>(), _accounts.Object, _auditLog.Object, _unitOfWork.Object,
             FakeCurrentUser.Leader(), new FakeClock(Today), new SetRolesRequestValidator());
 
         await Assert.ThrowsAsync<ForbiddenAccessException>(() => service.RevokeAccessAsync(_person.Id, CancellationToken.None));

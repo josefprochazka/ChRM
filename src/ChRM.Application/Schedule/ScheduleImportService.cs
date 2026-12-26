@@ -150,6 +150,12 @@ internal sealed class ScheduleImportService(
             {
                 if (column.SongSlot is not null && songsRecorded)
                 {
+                    // Dřívější plán (text) právě nahradil zápis písní.
+                    if (commit && songSync.NewPlays.Any(p => p.PlayedOn == row.Date) && day?.FindEntry(column.Id) is { } planned)
+                    {
+                        day.RemoveEntry(planned);
+                    }
+
                     continue;
                 }
 

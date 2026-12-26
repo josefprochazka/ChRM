@@ -25,4 +25,5 @@ public enum AuditAction
     ScheduleColumnsChanged = 21,
     ModulesChanged = 22,
     SongsImported = 23,
+    RolePermissionsChanged = 24,
 }

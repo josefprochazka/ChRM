@@ -7,6 +7,7 @@ import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/churc
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { EldersPage } from './pages/EldersPage'
+import { GuidePage } from './pages/GuidePage'
 import { GroupsPage } from './pages/GroupsPage'
 import { ChurchHomePage, ExternalAppPage, HomePage } from './pages/HomePage'
 import { SongPage } from './pages/SongPage'
@@ -30,6 +31,8 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       {/* Pozvánka funguje i bez přihlášení – ukáže, kam člověk jde, a nabídne registraci. */}
       <Route path="/join/:code" element={<JoinPage />} />
+      {/* Návod je veřejný – odkazuje na něj pozvánka v e-mailu. */}
+      <Route path="/navod" element={<GuidePage />} />
 
       <Route element={<RequireSignedIn />}>
         <Route element={<Layout />}>

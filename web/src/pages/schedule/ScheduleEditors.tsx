@@ -1,14 +1,14 @@
-import { AlertTriangle, Check, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Plus, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { api } from '../../api/client'
-import { useApiMutation, useScheduleCandidates } from '../../api/hooks'
-import type { Schedule, ScheduleColumn, ScheduleDay } from '../../api/types'
+import { useApiMutation, useScheduleCandidates, useScheduleSongs } from '../../api/hooks'
+import type { Schedule, ScheduleColumn, ScheduleDay, ScheduleSong } from '../../api/types'
 import { useAppAbility } from '../../auth/authContext'
 import { Avatar, Button, ErrorMessage, Field, Input, Modal, Spinner, Textarea, cx } from '../../components/ui'
 import { formatLongDate, fullName } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
+import { linkSongs } from '../../lib/songLinks'
 
 const normalize = (value: string) =>
   value
@@ -185,35 +185,159 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
   )
 }
 
-/** Písně dne jsou zapsané v Písních a rozpis je jen ukazuje – místo úpravy tam člověka pošle. */
-export function SongCellInfo({ day, column, onClose }: { day: ScheduleDay; column: ScheduleColumn; onClose: () => void }) {
+/**
+ * Editor buňky s písněmi: vybírá se jen ze zpěvníku (chybějící píseň jde rovnou založit). První a druhá píseň
+ * jsou po jedné, po kázání jich může být víc. Ukládá se do zápisu písní, takže se hned ukážou i v Písních.
+ */
+export function SongCellEditor({ data, day, column, onClose }: { data: Schedule; day: ScheduleDay; column: ScheduleColumn; onClose: () => void }) {
   const { t } = useTranslation()
-  const canEditSongs = useAppAbility().can('edit', 'Song')
-  const text = day.cells.find((c) => c.columnId === column.id)?.text
+  const canCreate = useAppAbility().can('edit', 'Song')
+  const songs = useScheduleSongs()
+  const many = column.songSlot === 'Rest'
+  const cell = day.cells.find((c) => c.columnId === column.id)
+  const [picked, setPicked] = useState<ScheduleSong[] | null>(cell?.fromSongs ? cell.songs : null)
+  const [search, setSearch] = useState('')
+
+  // Buňka přenesená z tabulky je text – předvybrat písně, které v ní poznáme.
+  const planned = useMemo(() => {
+    if (!cell?.text || cell.fromSongs) return []
+    const ids = new Set(linkSongs(cell.text, songs.data ?? []).flatMap((part) => part.songId ?? []))
+    return (songs.data ?? []).filter((s) => ids.has(s.id)).slice(0, many ? undefined : 1)
+  }, [cell, songs.data, many])
+  const selected = picked ?? planned
+
+  const elsewhere = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const other of day.cells) {
+      if (other.columnId === column.id) continue
+      const name = data.columns.find((c) => c.id === other.columnId)?.name
+      for (const song of other.songs) if (name) map.set(song.id, name)
+    }
+    return map
+  }, [data, day, column])
+
+  const save = useApiMutation(
+    () => api.put('/api/schedule/songs', { date: day.date, columnId: column.id, songIds: selected.map((s) => s.id) }),
+    [['schedule'], ['songs'], ['song']],
+  )
+  const create = useApiMutation((name: string) => api.post<{ id: string }>('/api/songs', { name }), [['schedule-songs'], ['songs']])
+
+  const term = normalize(search.trim())
+  const matches = (songs.data ?? []).filter((s) => normalize(s.name).includes(term))
+  const exact = matches.some((s) => normalize(s.name) === term)
+  const firstSong = column.songSlot === 'First' ? 1 : column.songSlot === 'Second' ? 2 : 3
+
+  const pick = (song: ScheduleSong) => {
+    if (selected.some((s) => s.id === song.id)) setPicked(selected.filter((s) => s.id !== song.id))
+    else setPicked(many ? [...selected, song] : [song])
+    setSearch('')
+  }
+  const createAndPick = async () => {
+    const name = search.trim()
+    const { id } = await create.mutateAsync(name)
+    pick({ id, name })
+  }
+
   return (
     <Modal
       title={
-        <span>
-          {column.name}
-          <span className="block text-sm font-normal text-slate-500 first-letter:uppercase">{formatLongDate(day.date)}</span>
+        <span className="flex items-center gap-2">
+          <span className={cx('h-3 w-3 rounded-full', paletteFor(column.color).dot)} />
+          <span>
+            {column.name}
+            <span className="block text-sm font-normal text-slate-500 first-letter:uppercase">{formatLongDate(day.date)}</span>
+          </span>
         </span>
       }
       onClose={onClose}
       footer={
         <>
+          {selected.length > 0 && (
+            <Button variant="ghost" className="mr-auto text-rose-700 hover:bg-rose-50" onClick={() => setPicked([])}>
+              <Trash2 size={16} /> {t('editor.clear')}
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          {canEditSongs && (
-            <Link to={`/songs?tab=record&date=${day.date}`}>
-              <Button>{t('editor.editSongs')}</Button>
-            </Link>
-          )}
+          <Button
+            disabled={save.isPending || songs.isLoading}
+            onClick={async () => {
+              await save.mutateAsync(undefined)
+              onClose()
+            }}
+          >
+            {t('common.save')}
+          </Button>
         </>
       }
     >
-      <p className="font-medium">{text ?? '–'}</p>
-      <p className="mt-2 text-sm text-slate-500">{t('editor.fromSongs')}</p>
+      <div className="space-y-4">
+        {selected.length === 0 ? (
+          <p className="text-sm text-slate-400">{t('editor.noSong')}</p>
+        ) : (
+          <ol className="space-y-1.5">
+            {selected.map((song, index) => (
+              <li key={song.id} className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm">
+                <span className="w-5 text-indigo-400 tabular-nums">{firstSong + index}.</span>
+                <span className="flex-1 font-medium text-indigo-900">{song.name}</span>
+                <button type="button" onClick={() => pick(song)} className="rounded p-1 text-indigo-400 hover:bg-white hover:text-rose-600" aria-label={t('common.remove')}>
+                  <X size={16} />
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        {cell?.text && !cell.fromSongs && <p className="text-xs text-slate-500">{t('editor.plannedText', { text: cell.text })}</p>}
+        <div className="relative">
+          <Search size={16} className="absolute top-2.5 left-3 text-slate-400" />
+          <Input
+            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              const first = matches.find((s) => !elsewhere.has(s.id) && !selected.some((x) => x.id === s.id))
+              if (e.key !== 'Enter' || !term || !first) return
+              e.preventDefault()
+              pick(first)
+            }}
+            placeholder={t(many ? 'editor.searchSongs' : 'editor.searchSong')}
+            className="pl-9"
+          />
+        </div>
+        {songs.isLoading && <Spinner />}
+        <ul className="max-h-72 overflow-y-auto">
+          {matches.map((song) => {
+            const chosen = selected.some((s) => s.id === song.id)
+            const other = elsewhere.get(song.id)
+            return (
+              <li key={song.id}>
+                <button
+                  type="button"
+                  disabled={!!other}
+                  onClick={() => pick(song)}
+                  className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm', chosen ? 'bg-indigo-50' : 'hover:bg-slate-50', other && 'opacity-50')}
+                >
+                  <span className="min-w-0 flex-1">
+                    {song.name}
+                    {other && <span className="block text-xs text-slate-500">{t('editor.alsoServes', { column: other })}</span>}
+                  </span>
+                  {chosen && <Check size={18} className="text-indigo-600" />}
+                </button>
+              </li>
+            )
+          })}
+          {term && !exact && canCreate && (
+            <li>
+              <button type="button" disabled={create.isPending} onClick={createAndPick} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-emerald-700 hover:bg-emerald-50">
+                <Plus size={15} /> {t('songs.createAndAdd', { name: search.trim() })}
+              </button>
+            </li>
+          )}
+          {term && matches.length === 0 && !canCreate && <li className="px-3 py-2 text-sm text-slate-500">{t('songs.none')}</li>}
+        </ul>
+        <ErrorMessage error={save.error ?? create.error ?? songs.error} />
+      </div>
     </Modal>
   )
 }

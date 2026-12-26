@@ -88,7 +88,8 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 db.ServiceTypes.Where(s => s.Id == c.ServiceTypeId).Select(s => s.Name).FirstOrDefault(),
                 c.AllowSelfSignup,
                 c.IsActive,
-                db.ScheduleEntries.Count(e => e.ColumnId == c.Id)))
+                db.ScheduleEntries.Count(e => e.ColumnId == c.Id),
+                c.SongSlot))
             .ToListAsync(cancellationToken);
 
     public Task<Domain.Schedule.ScheduleColumn?> GetColumnAsync(Guid id, CancellationToken cancellationToken) =>
@@ -183,22 +184,22 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 from play in db.SongPlays.AsNoTracking()
                 join song in db.Songs on play.SongId equals song.Id
                 where play.PlayedOn >= @from && play.PlayedOn <= to
-                select new { play.PlayedOn, play.Position, play.Id, song.Name })
+                select new { play.PlayedOn, play.Position, play.Id, play.SongId, song.Name })
             .ToListAsync(cancellationToken);
 
         foreach (var group in plays.GroupBy(p => p.PlayedOn))
         {
-            // Zápisy bez známého pořadí (0) až na konec.
-            var names = group.OrderBy(p => p.Position == 0 ? int.MaxValue : p.Position).ThenBy(p => p.Id).Select(p => p.Name).ToList();
-            var cells = columns.Select(c =>
+            // Zápisy bez známého pořadí (0) až na konec a očíslovat; jinak určuje sloupec přímo pořadí písně.
+            var ordered = group.OrderBy(p => p.Position == 0 ? int.MaxValue : p.Position).ThenBy(p => p.Id).ToList();
+            var numbered = ordered.Any(p => p.Position == 0);
+            var bySlot = ordered.ToLookup(
+                p => Domain.Schedule.ScheduleSongSlots.Of(numbered ? ordered.IndexOf(p) + 1 : p.Position), p => new ScheduleSongDto(p.SongId, p.Name));
+
+            // Sloupec, pro který zápis není, si nechá svůj text (plán přenesený z tabulky).
+            var cells = columns.Where(c => bySlot.Contains(c.SongSlot!.Value)).Select(c =>
             {
-                var text = string.Join(", ", c.SongSlot switch
-                {
-                    Domain.Schedule.ScheduleSongSlot.First => names.Take(1),
-                    Domain.Schedule.ScheduleSongSlot.Second => names.Skip(1).Take(1),
-                    _ => names.Skip(2),
-                });
-                return new ScheduleCellDto(c.Id, text.Length == 0 ? null : text, []) { FromSongs = true };
+                var cellSongs = bySlot[c.SongSlot!.Value].ToList();
+                return new ScheduleCellDto(c.Id, string.Join(", ", cellSongs.Select(s => s.Name)), []) { FromSongs = true, Songs = cellSongs };
             }).ToList();
 
             var day = days.GetValueOrDefault(group.Key) ?? new ScheduleDayDto(group.Key, null, null, false, []);

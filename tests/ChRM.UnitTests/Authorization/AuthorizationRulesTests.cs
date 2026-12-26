@@ -7,11 +7,11 @@ namespace ChRM.UnitTests.Authorization;
 public sealed class RolePermissionsTests
 {
     [Fact]
-    public void Member_gets_only_the_directory_and_the_rota()
+    public void Member_gets_only_the_directory_the_rota_and_songs_to_read()
     {
         var permissions = RolePermissions.ForRole(Roles.Member);
 
-        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead], permissions.Order());
+        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead], permissions.Order());
     }
 
     [Fact]
@@ -46,13 +46,36 @@ public sealed class RolePermissionsTests
     [Fact]
     public void Nobody_without_role_or_service_sees_anything()
     {
-        Assert.Empty(RolePermissions.ForRoles([]));
+        Assert.Empty(RolePermissions.Effective([], ChRM.Domain.Organizations.ChurchModules.All));
     }
 
     [Fact]
     public void Admin_has_every_permission()
     {
         Assert.Equal(Permissions.All.Order(), RolePermissions.ForRole(Roles.Admin).Order());
+    }
+
+    [Fact]
+    public void Church_can_change_what_a_role_may_do_but_never_the_admin()
+    {
+        var church = ChRM.Domain.Organizations.Organization.Create("Test", null, null, DateTimeOffset.UtcNow);
+        church.SetRolePermissions(Roles.Member, PermissionRules.Complete([Permissions.SongsEdit]));
+
+        var member = RolePermissions.Effective([Roles.Member], church.Modules, church.CustomRolePermissions);
+        Assert.Equal([Permissions.SongsEdit, Permissions.SongsRead], member.Order());
+        Assert.Contains(Permissions.ScheduleRead, RolePermissions.Effective([Roles.Musician], church.Modules, church.CustomRolePermissions));
+        Assert.Throws<ChRM.Domain.Common.DomainException>(() => church.SetRolePermissions(Roles.Admin, []));
+
+        church.SetRolePermissions(Roles.Member, null);
+        Assert.Null(church.CustomRolePermissions);
+    }
+
+    [Fact]
+    public void Stored_admin_only_permission_is_ignored()
+    {
+        var custom = new Dictionary<string, List<string>> { [Roles.Leader] = [Permissions.AccessManage, Permissions.SongsRead] };
+
+        Assert.Equal([Permissions.SongsRead], RolePermissions.ForRole(Roles.Leader, custom));
     }
 
     [Theory]

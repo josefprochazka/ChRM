@@ -443,6 +443,10 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("CustomRolePermissions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
                     b.Property<string>("InviteCode")
                         .IsRequired()
                         .HasMaxLength(10)

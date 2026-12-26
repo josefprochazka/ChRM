@@ -135,4 +135,8 @@ public sealed class SongPlay : OrganizationScopedEntity
         new() { SongId = songId, PlayedOn = playedOn, Position = position };
 
     public void MoveTo(int position) => Position = position;
+
+    /// <summary>Zápisy dne v pořadí, jak se zpívaly; neznámé pořadí (0) až na konec.</summary>
+    public static List<SongPlay> InOrder(IEnumerable<SongPlay> plays) =>
+        [.. plays.OrderBy(p => p.Position == 0 ? int.MaxValue : p.Position).ThenBy(p => p.Id)];
 }

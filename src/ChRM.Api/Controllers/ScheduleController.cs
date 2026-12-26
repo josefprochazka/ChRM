@@ -28,6 +28,17 @@ public sealed class ScheduleController(IScheduleService schedule) : ControllerBa
     public Task<IReadOnlyList<ScheduleCandidateDto>> Candidates(CancellationToken cancellationToken) =>
         schedule.ListCandidatesAsync(cancellationToken);
 
+    /// <summary>Písně k výběru do písňových sloupců.</summary>
+    [HttpGet("songs")]
+    [HasPermission(Permissions.ScheduleEdit)]
+    public Task<IReadOnlyList<ScheduleSongDto>> Songs(CancellationToken cancellationToken) => schedule.ListSongsAsync(cancellationToken);
+
+    /// <summary>Zapíše písně jedné buňky (první, druhá, písně po kázání).</summary>
+    [HttpPut("songs")]
+    [HasPermission(Permissions.ScheduleEdit)]
+    public Task<ScheduleDayDto> UpdateSongs(UpdateSongCellRequest request, CancellationToken cancellationToken) =>
+        schedule.UpdateSongsAsync(request, cancellationToken);
+
     [HttpPut("cells")]
     [HasPermission(Permissions.ScheduleEdit)]
     public Task<ScheduleDayDto> UpdateCell(UpdateCellRequest request, CancellationToken cancellationToken) =>

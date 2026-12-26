@@ -14,6 +14,9 @@ public interface IAccessService
 
     Task<PermissionOverviewDto> GetOverviewAsync(CancellationToken cancellationToken);
 
+    /// <summary>Změní, co role v kostele smí. Platí hned všem, kdo ji mají.</summary>
+    Task<PermissionOverviewDto> SetRolePermissionsAsync(string role, SetRolePermissionsRequest request, CancellationToken cancellationToken);
+
     Task<GrantAccessResultDto> GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken);
 
     Task RevokeAccessAsync(Guid personId, CancellationToken cancellationToken);
@@ -31,6 +34,7 @@ public interface IAccessService
 /// </summary>
 internal sealed class AccessService(
     IPersonRepository people,
+    IOrganizationRepository organizations,
     IAccountService accounts,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
@@ -43,6 +47,7 @@ internal sealed class AccessService(
         currentUser.EnsurePermission(Permissions.AccessManage);
 
         var rows = await people.ListForAdminAsync(cancellationToken);
+        var customPermissions = (await organizations.GetCurrentAsync(cancellationToken)).CustomRolePermissions;
         var accountsByPerson = await accounts.GetAccountsAsync(cancellationToken);
 
         return [.. rows.Select(row =>
@@ -65,7 +70,7 @@ internal sealed class AccessService(
                 row.Services,
                 roles,
                 account is null ? null : new AccountStatusDto(account.HasPassword, account.HasGoogleLogin, account.EmailConfirmed, account.IsLockedOut),
-                [.. RolePermissions.Effective(effectiveRoles, currentUser.Modules).Order(StringComparer.Ordinal)],
+                [.. RolePermissions.Effective(effectiveRoles, currentUser.Modules, customPermissions).Order(StringComparer.Ordinal)],
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)]);
@@ -76,14 +81,58 @@ internal sealed class AccessService(
     {
         currentUser.EnsurePermission(Permissions.AccessManage);
 
-        var roles = Roles.All
+        var custom = (await organizations.GetCurrentAsync(cancellationToken)).CustomRolePermissions;
+        var permissions = Permissions.All
+            .Select(p =>
+            {
+                var requires = PermissionRules.RequiredFor(p);
+                return new PermissionDto(
+                    p,
+                    Permissions.Describe(p),
+                    ModulePermissions.ModuleFor(p),
+                    !PermissionRules.CanGrant(p),
+                    requires,
+                    [.. requires.Append(p).Select(ModulePermissions.ModuleFor).OfType<string>().Distinct().Except(currentUser.Modules)]);
+            })
+            .ToList();
+        var roles = Roles.Configurable.Append(Roles.Admin)
             .Select(role => new RolePermissionsDto(
                 role,
-                [.. Permissions.All.Where(RolePermissions.ForRole(role).Contains).Select(p => new PermissionDto(p, Permissions.Describe(p)))]))
+                role != Roles.Admin,
+                custom?.ContainsKey(role) == true,
+                [.. Permissions.All.Where(RolePermissions.ForRole(role, custom).Contains)]))
             .ToList();
         var sections = ServiceSections.RequiredServiceCodes.Select(s => new ServiceSectionDto(s.Key, s.Value)).ToList();
 
-        return new PermissionOverviewDto(roles, sections, await people.CountActiveAdminsAsync(cancellationToken));
+        return new PermissionOverviewDto(permissions, roles, sections, await people.CountActiveAdminsAsync(cancellationToken));
+    }
+
+    public async Task<PermissionOverviewDto> SetRolePermissionsAsync(string role, SetRolePermissionsRequest request, CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.AccessManage);
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Permissions?.FirstOrDefault(p => !PermissionRules.CanGrant(p)) is { } forbidden)
+        {
+            throw new DomainException(L.T(
+                $"Tohle oprávnění může mít jen správce: {Permissions.Describe(forbidden)}",
+                $"Only an admin can have this permission: {Permissions.Describe(forbidden)}"));
+        }
+
+        var church = await organizations.GetCurrentAsync(cancellationToken);
+        var before = RolePermissions.ForRole(role, church.CustomRolePermissions);
+        var desired = request.Permissions is null ? null : PermissionRules.Complete(request.Permissions);
+        church.SetRolePermissions(role, desired is null || RolePermissions.ForRole(role).SetEquals(desired) ? null : desired);
+
+        var after = RolePermissions.ForRole(role, church.CustomRolePermissions);
+        var changes = after.Except(before).Select(p => $"+{p}").Concat(before.Except(after).Select(p => $"-{p}")).ToList();
+        if (changes.Count > 0)
+        {
+            auditLog.Add(AuditLogEntry.Create(
+                AuditAction.RolePermissionsChanged, currentUser.PersonId, null, $"{role}: {string.Join(", ", changes)}", clock.Now));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await GetOverviewAsync(cancellationToken);
     }
 
     public async Task<GrantAccessResultDto> GrantAccessAsync(Guid personId, GrantAccessRequest request, CancellationToken cancellationToken)

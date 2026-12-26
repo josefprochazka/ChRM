@@ -1,7 +1,9 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
+using ChRM.Application.Songs;
 using ChRM.Domain.Schedule;
+using ChRM.Domain.Songs;
 using FluentValidation;
 
 namespace ChRM.Application.Schedule;
@@ -13,6 +15,12 @@ public interface IScheduleService
     Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken);
 
     Task<ScheduleDayDto> UpdateCellAsync(UpdateCellRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Písně k výběru do buňky (bez vyřazených).</summary>
+    Task<IReadOnlyList<ScheduleSongDto>> ListSongsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Zapíše písně jedné buňky. Ukládají se do zápisu písní, takže jsou hned i v modulu Písně.</summary>
+    Task<ScheduleDayDto> UpdateSongsAsync(UpdateSongCellRequest request, CancellationToken cancellationToken);
 
     Task<ScheduleDayDto> UpdateDayAsync(UpdateDayRequest request, CancellationToken cancellationToken);
 
@@ -40,10 +48,12 @@ public interface IScheduleService
 internal sealed class ScheduleService(
     IScheduleRepository schedule,
     IPersonRepository people,
+    ISongRepository songs,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
     IValidator<UpdateCellRequest> cellValidator,
+    IValidator<UpdateSongCellRequest> songCellValidator,
     IValidator<UpdateDayRequest> dayValidator,
     IValidator<SetUnavailableRequest> unavailableValidator) : IScheduleService
 {
@@ -112,6 +122,106 @@ internal sealed class ScheduleService(
         entry.SetPeople(personIds);
         entry.SetText(request.Text);
         await SaveDayAsync(day, cancellationToken);
+
+        return await GetDayDtoAsync(request.Date, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ScheduleSongDto>> ListSongsAsync(CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.ScheduleEdit);
+        return [.. (await songs.ListAsync(cancellationToken)).Where(s => s.ArchivedAt is null).Select(s => new ScheduleSongDto(s.Id, s.Name))];
+    }
+
+    public async Task<ScheduleDayDto> UpdateSongsAsync(UpdateSongCellRequest request, CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.ScheduleEdit);
+        await songCellValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var column = await LoadColumnAsync(request.ColumnId, cancellationToken);
+        if (column.SongSlot is not { } slot)
+        {
+            throw new DomainException(L.T("Do tohoto sloupce písně nepatří.", "This column does not hold songs."));
+        }
+
+        var desired = request.SongIds.Distinct().ToList();
+        if (slot != ScheduleSongSlot.Rest && desired.Count > 1)
+        {
+            throw new DomainException(L.T("Do této buňky patří jen jedna píseň.", "Only one song belongs in this cell."));
+        }
+
+        var all = await songs.ListAsync(cancellationToken);
+        if (desired.Cast<Guid?>().FirstOrDefault(id => all.All(s => s.Id != id)) is { } unknown)
+        {
+            throw new NotFoundException(L.T("Píseň", "Song"), unknown);
+        }
+
+        // Starší zápisy bez pořadí: nejdřív očíslovat, ať je jasné, která píseň patří do které buňky.
+        var plays = SongPlay.InOrder(await songs.ListPlaysOnAsync(request.Date, cancellationToken));
+        if (plays.Any(p => p.Position == 0))
+        {
+            for (var i = 0; i < plays.Count; i++)
+            {
+                plays[i].MoveTo(i + 1);
+            }
+        }
+
+        // Písně, které v rozpisu zatím byly jen jako text (z tabulky), se zapíšou s ostatními – jinak by do Písní chyběly.
+        var day = await schedule.GetDayAsync(request.Date, cancellationToken);
+        if (day is not null)
+        {
+            var matcher = new SongTitleMatcher(all.Select(s => (s.Id, s.Name)));
+            foreach (var other in (await schedule.GetColumnsAsync(cancellationToken)).Where(c => c.SongSlot is not null && c.SongSlot != slot))
+            {
+                var otherSlot = other.SongSlot!.Value;
+                if (day.FindEntry(other.Id) is not { Text: { } text } entry || plays.Any(p => ScheduleSongSlots.Of(p.Position) == otherSlot))
+                {
+                    continue;
+                }
+
+                var parsed = matcher.ParseCell(text);
+                if (parsed.Unknown.Count == 0 && parsed.SongIds.Count > 0
+                    && (otherSlot == ScheduleSongSlot.Rest || parsed.SongIds.Count == 1)
+                    && !parsed.SongIds.Any(id => plays.Any(p => p.SongId == id)))
+                {
+                    var converted = parsed.SongIds.Distinct().Select((id, i) => SongPlay.Create(id, request.Date, (int)otherSlot + i)).ToList();
+                    songs.AddPlays(converted);
+                    plays.AddRange(converted);
+                    entry.SetText(null);
+                }
+            }
+
+            day.FindEntry(column.Id)?.SetText(null);
+        }
+
+        if (plays.Any(p => ScheduleSongSlots.Of(p.Position) != slot && desired.Contains(p.SongId)))
+        {
+            throw new DomainException(L.T("Tahle píseň už ten den v jiném sloupci je.", "This song is already in another column that day."));
+        }
+
+        songs.RemovePlays(plays.Where(p => ScheduleSongSlots.Of(p.Position) == slot && !desired.Contains(p.SongId)));
+        var added = new List<SongPlay>();
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var position = (int)slot + i;
+            if (plays.FirstOrDefault(p => p.SongId == desired[i]) is { } play)
+            {
+                play.MoveTo(position);
+            }
+            else
+            {
+                added.Add(SongPlay.Create(desired[i], request.Date, position));
+            }
+        }
+
+        songs.AddPlays(added);
+        if (day is null)
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            await SaveDayAsync(day, cancellationToken);
+        }
 
         return await GetDayDtoAsync(request.Date, cancellationToken);
     }

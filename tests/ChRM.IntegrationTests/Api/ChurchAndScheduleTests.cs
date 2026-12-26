@@ -166,6 +166,50 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     private sealed record SongId(Guid Id);
 
     [Fact]
+    public async Task Songs_are_picked_right_in_the_rota_cell()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        using var leader = await factory.LoginAsAsync("vedouci@chrm.local");
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "Buňka A", "Buňka B", "Buňka C", "Buňka D" })
+        {
+            ids.Add((await admin.PostJsonAsync<SongId>("/api/songs", new { name })).Id);
+        }
+
+        const string url = "/api/schedule?from=2032-03-07&to=2032-03-07";
+        var slots = (await leader.GetJsonAsync<ScheduleDto>(url)).Columns.Where(c => c.SongSlot is not null).OrderBy(c => c.SongSlot).Select(c => c.Id).ToArray();
+        Assert.Contains(await leader.GetJsonAsync<List<ScheduleSongDto>>("/api/schedule/songs"), s => s.Name == "Buňka A");
+
+        // Druhá píseň může být vybraná dřív než první a nesmí na její místo přeskočit.
+        Assert.Equal(HttpStatusCode.OK, (await PickAsync(1, ids[1])).StatusCode);
+        Assert.Equal("|Buňka B|", await RotaAsync());
+        Assert.Equal(HttpStatusCode.OK, (await PickAsync(2, ids[3], ids[2])).StatusCode);
+        Assert.Equal("|Buňka B|Buňka D, Buňka C", await RotaAsync());
+
+        // Plán napsaný jako text se zapíše spolu s ostatními.
+        Assert.Equal(HttpStatusCode.OK, (await PickAsync(1)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PickAsync(2)).StatusCode);
+        await leader.PutAsync("/api/schedule/cells", new { date = "2032-03-07", columnId = slots[0], personIds = Array.Empty<Guid>(), text = "bunka a" });
+        Assert.Equal(HttpStatusCode.OK, (await PickAsync(2, ids[2], ids[3])).StatusCode);
+        Assert.Equal("Buňka A||Buňka C, Buňka D", await RotaAsync());
+        var song = (await admin.GetJsonAsync<List<Application.Songs.SongListItemDto>>("/api/songs")).Single(s => s.Id == ids[3]);
+        Assert.Equal([4], song.PlayPositions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PickAsync(0, ids[0], ids[1])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PickAsync(1, ids[0])).StatusCode);
+        Assert.Equal("Buňka A||Buňka C, Buňka D", await RotaAsync());
+
+        Task<HttpResponseMessage> PickAsync(int slot, params Guid[] songIds) =>
+            leader.PutAsync("/api/schedule/songs", new { date = "2032-03-07", columnId = slots[slot], songIds });
+
+        async Task<string> RotaAsync()
+        {
+            var day = Assert.Single((await leader.GetJsonAsync<ScheduleDto>(url)).Days);
+            return string.Join('|', slots.Select(id => day.Cells.SingleOrDefault(c => c.ColumnId == id)?.Text));
+        }
+    }
+
+    [Fact]
     public async Task Repeated_import_moves_only_what_changed_in_the_sheet()
     {
         using var admin = await factory.LoginAsAsync("admin@chrm.local");

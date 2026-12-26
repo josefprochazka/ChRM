@@ -24,7 +24,8 @@ public sealed record ChurchMeDto(
     IReadOnlyList<Guid> LedGroupIds,
     IReadOnlyList<Guid> MemberGroupIds,
     bool PrivacyNoticePending,
-    int PendingJoinRequests);
+    int PendingJoinRequests,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> RoleGuide);
 
 public sealed record AiKeyDto(string Provider, string Hint);
 
@@ -62,6 +63,9 @@ internal sealed class MeService(
     ICurrentUser currentUser,
     IAppClock clock) : IMeService
 {
+    /// <summary>Role vysvětlené v návodu – ukazuje se, co v tomhle kostele opravdu smí.</summary>
+    private static readonly string[] GuideRoles = [Domain.Access.Roles.Member, Domain.Access.Roles.Serving, Domain.Access.Roles.Musician, Domain.Access.Roles.Leader];
+
     public async Task<ChurchMeDto> GetChurchAsync(CancellationToken cancellationToken)
     {
         var person = await people.GetAsync(currentUser.PersonId, cancellationToken)
@@ -78,7 +82,7 @@ internal sealed class MeService(
             person.LastName,
             person.Email,
             [.. currentUser.Roles.Where(Domain.Access.Roles.IsKnown)],
-            [.. currentUser.EffectivePermissions().Order(StringComparer.Ordinal)],
+            [.. currentUser.Permissions.Order(StringComparer.Ordinal)],
             [.. Domain.Organizations.ChurchModules.Normalize(currentUser.Modules)],
             serviceCodes,
             [.. ServiceSections.RequiredServiceCodes
@@ -87,7 +91,10 @@ internal sealed class MeService(
             await groups.GetLedGroupIdsAsync(person.Id, cancellationToken),
             await groups.GetMemberGroupIdsAsync(person.Id, cancellationToken),
             person.PrivacyNoticeSeenAt is null,
-            currentUser.HasPermission(Permissions.AccessManage) ? await joinRequests.CountPendingAsync(cancellationToken) : 0);
+            currentUser.HasPermission(Permissions.AccessManage) ? await joinRequests.CountPendingAsync(cancellationToken) : 0,
+            GuideRoles.ToDictionary(
+                role => role,
+                IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], currentUser.Modules, church.CustomRolePermissions).Order(StringComparer.Ordinal)]));
     }
 
     public async Task<bool> HasServiceAsync(string serviceCode, CancellationToken cancellationToken) =>

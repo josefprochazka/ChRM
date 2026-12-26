@@ -47,14 +47,12 @@ internal sealed class ChrmPolicyProvider(IOptions<AuthorizationOptions> options)
             .Build();
 }
 
-// Ukázka: authorization policy – handler rozhoduje podle rolí v cookie (role se načítají čerstvě při každém požadavku).
+// Ukázka: authorization policy – handler rozhoduje podle oprávnění v cookie (počítají se čerstvě při každém požadavku).
 internal sealed class PermissionHandler : AuthorizationHandler<PermissionRequirement>
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
-        var roles = context.User.FindAll(ChrmClaimTypes.ChurchRole).Select(c => c.Value);
-        var modules = context.User.FindAll(ChrmClaimTypes.ChurchModule).Select(c => c.Value);
-        if (RolePermissions.HasEffectivePermission(roles, modules, requirement.Permission))
+        if (context.User.HasClaim(ChrmClaimTypes.ChurchPermission, requirement.Permission))
         {
             context.Succeed(requirement);
         }

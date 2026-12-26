@@ -14,6 +14,7 @@ import type {
   Schedule,
   ScheduleCandidate,
   ScheduleColumn,
+  ScheduleSong,
   CareAssignment,
   GroupDetail,
   GroupListItem,
@@ -115,6 +116,10 @@ export const useSchedule = (from?: string, to?: string) =>
 
 export const useScheduleCandidates = (enabled: boolean) =>
   useQuery({ queryKey: ['schedule-candidates'], queryFn: () => api.get<ScheduleCandidate[]>('/api/schedule/candidates'), enabled, staleTime: 60_000 })
+
+/** Písně k výběru do buňky rozpisu. */
+export const useScheduleSongs = () =>
+  useQuery({ queryKey: ['schedule-songs'], queryFn: () => api.get<ScheduleSong[]>('/api/schedule/songs'), staleTime: 60_000 })
 
 export const useMySchedule = () => useQuery({ queryKey: ['my-schedule'], queryFn: () => api.get<MySchedule>('/api/schedule/my') })
 

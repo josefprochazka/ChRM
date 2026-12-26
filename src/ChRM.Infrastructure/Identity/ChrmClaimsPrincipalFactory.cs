@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using ChRM.Application.Authorization;
 using ChRM.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -29,19 +30,25 @@ public sealed class ChrmClaimsPrincipalFactory(
         {
             identity.AddClaim(new Claim(ChrmClaimTypes.PersonId, membership.PersonId.ToString("D", CultureInfo.InvariantCulture)));
             identity.AddClaim(new Claim(ChrmClaimTypes.OrganizationId, membership.OrganizationId.ToString("D", CultureInfo.InvariantCulture)));
-            foreach (var role in membership.Roles)
-            {
-                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, role));
-            }
-
+            List<string> roles = [.. membership.Roles];
             if (membership.HasServices)
             {
-                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, Domain.Access.Roles.Serving));
+                roles.Add(Domain.Access.Roles.Serving);
             }
 
             if (membership.LeadsBand)
             {
-                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, Domain.Access.Roles.BandLeader));
+                roles.Add(Domain.Access.Roles.BandLeader);
+            }
+
+            foreach (var role in roles)
+            {
+                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, role));
+            }
+
+            foreach (var permission in RolePermissions.Effective(roles, membership.Modules, membership.CustomRolePermissions))
+            {
+                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchPermission, permission));
             }
 
             foreach (var module in membership.Modules)
@@ -62,7 +69,7 @@ public sealed class ChrmClaimsPrincipalFactory(
         var memberships = await db.People
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
             .Where(p => p.UserId == user.Id && p.HasAccess && p.ArchivedAt == null)
-            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name, o.Modules })
+            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name, o.Modules, o.CustomRolePermissions })
             .OrderBy(m => m.Name)
             .ToListAsync();
 
@@ -78,9 +85,10 @@ public sealed class ChrmClaimsPrincipalFactory(
         var leadsBand = await db.BandMembers
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
             .AnyAsync(m => m.PersonId == chosen.Id && m.OrganizationId == chosen.OrganizationId && m.IsLeader);
-        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices, leadsBand, chosen.Modules);
+        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices, leadsBand, chosen.Modules, chosen.CustomRolePermissions);
     }
 
     internal sealed record ChurchMembership(
-        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices, bool LeadsBand, IReadOnlyList<string> Modules);
+        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices, bool LeadsBand, IReadOnlyList<string> Modules,
+        IReadOnlyDictionary<string, List<string>>? CustomRolePermissions);
 }

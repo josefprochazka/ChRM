@@ -64,7 +64,7 @@ internal sealed partial class AccountService(
         var page = user is null ? "register" : "login";
         var link = $"{BaseUrl}/{page}?email={Uri.EscapeDataString(person.Email)}";
 
-        await emailSender.SendAsync(EmailTemplates.ChurchInvitation(person.Email, person.FirstName, churchName, link, english), cancellationToken);
+        await emailSender.SendAsync(EmailTemplates.ChurchInvitation(person.Email, person.FirstName, churchName, link, $"{BaseUrl}/navod", english), cancellationToken);
     }
 
     public async Task NotifyJoinApprovedAsync(Guid userId, string churchName, CancellationToken cancellationToken)
@@ -78,7 +78,7 @@ internal sealed partial class AccountService(
         try
         {
             await emailSender.SendAsync(
-                EmailTemplates.JoinApproved(user.Email, user.FirstName, churchName, BaseUrl, user.Language == "en"),
+                EmailTemplates.JoinApproved(user.Email, user.FirstName, churchName, BaseUrl, $"{BaseUrl}/navod", user.Language == "en"),
                 cancellationToken);
         }
 #pragma warning disable CA1031 // Oznámení je jen bonus – schválení se kvůli nedoručenému e-mailu nesmí vrátit.

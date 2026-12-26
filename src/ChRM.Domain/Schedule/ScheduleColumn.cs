@@ -22,6 +22,17 @@ public enum ScheduleSongSlot
     Rest = 3,
 }
 
+public static class ScheduleSongSlots
+{
+    /// <summary>Do kterého sloupce patří píseň podle pořadí (1, 2, 3 a dál).</summary>
+    public static ScheduleSongSlot Of(int position) => position switch
+    {
+        1 => ScheduleSongSlot.First,
+        2 => ScheduleSongSlot.Second,
+        _ => ScheduleSongSlot.Rest,
+    };
+}
+
 /// <summary>
 /// Sloupec rozpisu služeb („Kázání“, „Vedoucí kapely“, „Písně po kázání“…). Každý kostel si je nastaví sám,
 /// výchozí sada odpovídá původnímu Google Sheetu. Navázaná služba (číselník) určuje, koho nabízet a kdo se smí sám přihlásit.

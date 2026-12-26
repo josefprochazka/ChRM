@@ -29,7 +29,10 @@ const positionOn = (song: SongListItem, date: string) => song.playPositions[song
 const sortByPosition = (songs: SongListItem[], date: string) =>
   [...songs].sort((a, b) => (positionOn(a, date) || Infinity) - (positionOn(b, date) || Infinity) || 0)
 
-const lastOf = (song: SongListItem) => song.playedOn[song.playedOn.length - 1]
+/** Kdy píseň opravdu zazněla – bez naplánovaných nedělí, které teprve přijdou. */
+const sungOn = (song: SongListItem) => song.playedOn.filter((d) => d <= todayIso())
+
+const lastOf = (song: SongListItem) => sungOn(song).at(-1)
 
 function periodStart(period: Period): string | null {
   const today = todayIso()
@@ -135,7 +138,7 @@ function SongRow({ song, onOpen, right }: { song: SongListItem; onOpen: (id: str
             {!song.hasLyrics && ` · ${t('songs.withoutLyrics')}`}
           </span>
         </span>
-        {right ?? <Badge color="indigo">{t('songs.timesSung', { count: song.playedOn.length })}</Badge>}
+        {right ?? <Badge color="indigo">{t('songs.timesSung', { count: sungOn(song).length })}</Badge>}
       </button>
     </li>
   )
@@ -160,7 +163,7 @@ function Overview({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
       {days.map(([date, list]) => (
         <Card
           key={date}
-          title={<span className="capitalize">{formatLongDate(date)} <span className="text-sm font-normal text-slate-400">{date.slice(0, 4)}</span></span>}
+          title={<span className="flex flex-wrap items-center gap-x-1.5"><span className="inline-block first-letter:uppercase">{formatLongDate(date)}</span> <span className="text-sm font-normal text-slate-400">{date.slice(0, 4)}</span>{date > todayIso() && <Badge color="amber">{t('songs.planned')}</Badge>}</span>}
           actions={<CopyButton text={list.map((s) => s.name).join('\n')} label={t('songs.copyList')} variant="ghost" />}
         >
           <ol className="space-y-1.5">
@@ -217,7 +220,7 @@ function Stats({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: string) 
 
   const rows = songs
     .filter((s) => !s.isArchived)
-    .map((song) => ({ song, count: song.playedOn.filter((d) => !start || d >= start).length, last: lastOf(song) ?? '' }))
+    .map((song) => ({ song, count: sungOn(song).filter((d) => !start || d >= start).length, last: lastOf(song) ?? '' }))
     .sort((a, b) =>
       sort === 'alpha'
         ? a.song.name.localeCompare(b.song.name, 'cs')

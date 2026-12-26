@@ -26,6 +26,9 @@ public static class Roles
 
     public static IReadOnlyList<string> All { get; } = [Admin, Leader, Elder, Musician, Member];
 
+    /// <summary>Role (i odvozené), u kterých si kostel sám nastaví, co smí. Správce smí vždy všechno.</summary>
+    public static IReadOnlyList<string> Configurable { get; } = [Member, Serving, Musician, BandLeader, Elder, Leader];
+
     public static bool IsKnown(string role) => All.Contains(role, StringComparer.Ordinal);
 }
 

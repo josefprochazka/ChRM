@@ -12,6 +12,23 @@ internal static class StringListConversion
         list => list.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode(StringComparison.Ordinal))),
         list => list.ToList());
 
+    private static readonly ValueComparer<Dictionary<string, List<string>>?> MapComparer = new(
+        (a, b) => ToJson(a) == ToJson(b),
+        map => ToJson(map).GetHashCode(StringComparison.Ordinal),
+        map => map == null ? null : map.ToDictionary(p => p.Key, p => p.Value.ToList()));
+
+    /// <summary>Totéž pro slovník klíč → seznam textů (práva rolí).</summary>
+    public static PropertyBuilder<Dictionary<string, List<string>>?> HasStringListMapConversion(
+        this PropertyBuilder<Dictionary<string, List<string>>?> property, int maxLength = 4000) =>
+        property
+            .HasConversion(
+                map => ToJson(map),
+                json => JsonSerializer.Deserialize<Dictionary<string, List<string>>>(json, (JsonSerializerOptions?)null),
+                MapComparer)
+            .HasMaxLength(maxLength);
+
+    private static string ToJson(Dictionary<string, List<string>>? map) => JsonSerializer.Serialize(map, (JsonSerializerOptions?)null);
+
     /// <summary>
     /// Krátký seznam textů (role, moduly) jako JSON pole v jednom sloupci – žádná další tabulka.
     /// Provider MySQL neumí primitivní kolekce EF Core, proto ruční převod. V dotazech se podle obsahu

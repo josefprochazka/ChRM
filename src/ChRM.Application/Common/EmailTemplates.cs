@@ -22,7 +22,7 @@ public static class EmailTemplates
             link,
             english ? "The link is valid for 2 days." : "Odkaz platí 2 dny.");
 
-    public static EmailMessage ChurchInvitation(string to, string firstName, string churchName, string link, bool english) =>
+    public static EmailMessage ChurchInvitation(string to, string firstName, string churchName, string link, string guideLink, bool english) =>
         Build(
             to,
             english ? $"Invitation to {churchName} in ChRM" : $"Pozvánka do {churchName} v ChRM",
@@ -30,14 +30,15 @@ public static class EmailTemplates
             english,
             english
                 ? $"you have been invited to {churchName}. Here you will find the duty rota, your duties and more. Sign in or create an account with this e-mail address:"
-                : $"někdo tě pozval do {churchName}. Najdeš tu rozpis služeb, svoje služby a další. Přihlas se nebo si založ účet s touto e-mailovou adresou:",
+                : $"zve tě {churchName}. Najdeš tu rozpis služeb, svoje služby a další. Přihlas se nebo si založ účet s touto e-mailovou adresou:",
             english ? "Open ChRM" : "Otevřít ChRM",
             link,
             english
                 ? "If you already have an account, just sign in – the church will appear automatically."
-                : "Pokud už účet máš, stačí se přihlásit – kostel se ti objeví sám.");
+                : "Pokud už účet máš, stačí se přihlásit – kostel se ti objeví sám.",
+            guideLink);
 
-    public static EmailMessage JoinApproved(string to, string firstName, string churchName, string link, bool english) =>
+    public static EmailMessage JoinApproved(string to, string firstName, string churchName, string link, string guideLink, bool english) =>
         Build(
             to,
             english ? $"Welcome to {churchName}" : $"Vítej v {churchName}",
@@ -48,7 +49,8 @@ public static class EmailTemplates
                 : $"tvoje žádost o vstup do {churchName} byla schválena.",
             english ? "Open ChRM" : "Otevřít ChRM",
             link,
-            null);
+            null,
+            guideLink);
 
     public static EmailMessage JoinRequested(string to, string churchName, string requesterName, string link, bool english) =>
         Build(
@@ -92,7 +94,7 @@ public static class EmailTemplates
             english ? "If it was not you, you can ignore this e-mail." : "Pokud jsi to nebyl(a) ty, e-mail ignoruj.");
 
     private static EmailMessage Build(
-        string to, string subject, string? firstName, bool english, string intro, string action, string link, string? footer)
+        string to, string subject, string? firstName, bool english, string intro, string action, string link, string? footer, string? guideLink = null)
     {
         var greeting = firstName is null
             ? english ? "Hi," : "Ahoj,"
@@ -103,11 +105,42 @@ public static class EmailTemplates
               <p style="font-size:16px">{WebUtility.HtmlEncode(greeting)}</p>
               <p style="font-size:16px;line-height:1.5">{WebUtility.HtmlEncode(intro)}</p>
               <p style="margin:28px 0"><a href="{safeLink}" style="background:#4f46e5;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600">{WebUtility.HtmlEncode(action)}</a></p>
+              {(guideLink is null ? string.Empty : GuideHtml(guideLink, english))}
               {(footer is null ? string.Empty : $"<p style=\"color:#64748b;font-size:14px\">{WebUtility.HtmlEncode(footer)}</p>")}
               <p style="color:#94a3b8;font-size:12px;margin-top:32px">ChRM</p>
             </div>
             """;
-        var text = $"{greeting}\n\n{intro}\n{link}\n\n{footer}".TrimEnd();
+        var guide = guideLink is null
+            ? string.Empty
+            : string.Concat(GuideSteps(english).Select((s, i) => $"{i + 1}. {s.Title} – {s.Text}\n")) + $"{(english ? "Short guide" : "Krátký návod")}: {guideLink}\n\n";
+        var text = $"{greeting}\n\n{intro}\n{link}\n\n{guide}{footer}".TrimEnd();
         return new EmailMessage(to, subject, html, text);
+    }
+
+    private static (string Title, string Text, string Color, string Background)[] GuideSteps(bool english) =>
+    [
+        english
+            ? ("Open “My church”", "The other tiles are different apps.", "#1d4ed8", "#dbeafe")
+            : ("Otevři „Můj kostel“", "Ostatní dlaždice jsou jiné appky.", "#1d4ed8", "#dbeafe"),
+        english
+            ? ("Check your role", "Don't have one? Ask your church admin.", "#b45309", "#fef3c7")
+            : ("Podívej se na svoji roli", "Nemáš žádnou? Řekni si o ni správci.", "#b45309", "#fef3c7"),
+        english
+            ? ("Look around", "Your role decides what you see.", "#047857", "#d1fae5")
+            : ("Rozhlédni se", "Podle role uvidíš písně, rozpis a další.", "#047857", "#d1fae5"),
+    ];
+
+    /// <summary>Tři barevné kroky a odkaz na celý návod (tabulka, ať to drží i v Outlooku).</summary>
+    private static string GuideHtml(string guideLink, bool english)
+    {
+        var rows = string.Concat(GuideSteps(english).Select((s, i) => $"""
+            <tr><td style="background:{s.Background};border-radius:12px;padding:12px 16px;font-size:15px;line-height:1.4">
+              <b style="color:{s.Color}">{i + 1}. {WebUtility.HtmlEncode(s.Title)}</b><br>{WebUtility.HtmlEncode(s.Text)}
+            </td></tr>
+            """));
+        return $"""
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:0 8px">{rows}</table>
+            <p style="font-size:15px"><a href="{WebUtility.HtmlEncode(guideLink)}" style="color:#1d4ed8;font-weight:600">{(english ? "Open the short guide" : "Otevřít krátký návod")} →</a></p>
+            """;
     }
 }
