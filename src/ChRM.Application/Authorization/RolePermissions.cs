@@ -13,26 +13,14 @@ public static class RolePermissions
     // Ukázka: výchozí stav „vše zakázáno“ – role dostane jen výslovně vyjmenovaná oprávnění.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
-        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead),
-
-        // Kdo slouží (hudebník, vítač…), vidí rozpis a své služby, i když jinou roli nemá.
-        [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
+        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead),
 
         // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a rozpis.
-        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead),
+        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.TeamsRead),
 
-        // Vedoucí kapely (odvozeno z kapel) má totéž, i když roli Hudebník nemá.
-        [Roles.BandLeader] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead),
-        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes),
-        [Roles.Leader] = FrozenSet.Create(
-            Permissions.PeopleDirectory,
-            Permissions.PeopleDetails,
-            Permissions.GroupsLead,
-            Permissions.NotesReadAll,
-            Permissions.CareManage,
-            Permissions.ScheduleRead,
-            Permissions.ScheduleEdit,
-            Permissions.SongsRead),
+        // Služebník vidí rozpis a své služby, i když jinou roli nemá.
+        [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.TeamsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -41,7 +29,7 @@ public static class RolePermissions
 
     /// <summary>Práva role v kostele: vlastní nastavení, jinak výchozí. Správce smí vždy všechno.</summary>
     public static IReadOnlySet<string> ForRole(string role, IReadOnlyDictionary<string, List<string>>? custom) =>
-        custom is not null && Roles.Configurable.Contains(role, StringComparer.Ordinal) && custom.TryGetValue(role, out var permissions)
+        custom is not null && role != Roles.Admin && custom.TryGetValue(role, out var permissions)
             ? permissions.Where(PermissionRules.CanGrant).ToHashSet(StringComparer.Ordinal)
             : ForRole(role);
 

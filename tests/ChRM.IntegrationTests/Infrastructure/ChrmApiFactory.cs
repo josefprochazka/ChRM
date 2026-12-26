@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ChRM.Application.Abstractions;
+using ChRM.Application.Authorization;
 using ChRM.Domain.People;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
@@ -33,6 +34,17 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     {
         await _database.StartAsync();
         _ = Server; // spustí host → migrace + seed (admin a demo data)
+
+        // Ukázkový vedoucí je v testech starší v kostele, kde správce starším povolil i plánování, detaily a skupinky.
+        await WithDbAsync(await GetOrganizationIdAsync(), async (db, _) =>
+        {
+            var church = await db.Organizations.SingleAsync(o => o.Name == "Kostel Ukázka");
+            church.SetRolePermissions(Roles.Elder, PermissionRules.Complete([
+                .. RolePermissions.ForRole(Roles.Elder),
+                Permissions.PeopleDetails, Permissions.GroupsLead, Permissions.NotesReadAll, Permissions.CareManage, Permissions.ScheduleEdit,
+            ]));
+            return await db.SaveChangesAsync();
+        });
     }
 
     public new async Task DisposeAsync()
@@ -123,8 +135,13 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             var person = Person.Create(firstName, "Testovací", email, MembershipStatus.Member, null, now);
             person.LinkUser(userId, now);
             person.GrantAccess(now);
-            person.SetRoles(roles.Length == 0 ? [Roles.Member] : roles, now);
+            person.SetRoles(roles.Length == 0 ? [Roles.Member] : roles.Intersect(Roles.Stored), now);
             db.People.Add(person);
+            foreach (var code in roles.Select(Roles.ServiceCodeOf).OfType<string>())
+            {
+                person.AssignService(await db.ServiceTypes.SingleAsync(s => s.Code == code), DateOnly.FromDateTime(now.UtcDateTime), person.Id);
+            }
+
             await db.SaveChangesAsync();
             return person.Id;
         });

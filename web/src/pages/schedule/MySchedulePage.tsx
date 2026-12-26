@@ -24,16 +24,17 @@ function DutyRow({ duty }: { duty: MyDuty }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2">
-          <span className={cx('rounded-md px-2 py-0.5 text-sm font-semibold', paletteFor(duty.color).chip, duty.declined && 'line-through')}>{duty.columnName}</span>
+          <span className={cx('rounded-md px-2 py-0.5 text-sm font-semibold', paletteFor(duty.color).chip, duty.declined && 'line-through')}>{duty.band ? t('my.band', { band: duty.band }) : duty.columnName}</span>
           <span className="text-sm text-slate-500">{relativeDay(duty.date)}</span>
         </p>
         {duty.dayTitle && <p className="text-sm text-emerald-700">{duty.dayTitle}</p>}
         {duty.text && <p className="text-sm text-slate-600">{duty.text}</p>}
         {duty.with.length > 0 && <p className="text-sm text-slate-500">{t('my.with', { names: duty.with.map(fullName).join(', ') })}</p>}
+        {duty.band && <p className="text-sm text-slate-500">{t('my.bandInfo')}</p>}
         {duty.declined && <p className="text-sm font-medium text-rose-700">{t('my.declinedInfo')}</p>}
       </div>
       <div className="flex w-full justify-end gap-2 sm:w-auto">
-        {duty.declined ? (
+        {duty.band ? null : duty.declined ? (
           <Button variant="secondary" onClick={() => decline.mutate(false)} disabled={decline.isPending}>
             <Undo2 size={16} /> {t('my.canAfterAll')}
           </Button>

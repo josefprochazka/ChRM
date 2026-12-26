@@ -8,6 +8,7 @@ import { useApiMutation, useCaregivers, useMyPeople, useNotes, usePerson, useSer
 import type { PersonDetail } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { PersonPicker } from '../components/PersonPicker'
+import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner, Textarea } from '../components/ui'
 import { formatDate, formatDateTime, fullName, membershipLabel } from '../lib/labels'
 import { personSchema, toPersonInput, type PersonFormValues } from '../lib/personForm'
@@ -190,10 +191,10 @@ function ServicesCard({ person }: { person: PersonDetail }) {
   const canManage = ability.can('manage', 'Person') && !person.isArchived
   const serviceTypes = useServiceTypes()
   const [selected, setSelected] = useState('')
-  const invalidate = [['person', person.id], ['people']]
+  const invalidate = [['person', person.id], ['people'], ['teams'], ['admin-users'], ['me']]
   const assign = useApiMutation((serviceTypeId: string) => api.post(`/api/people/${person.id}/services`, { serviceTypeId }), invalidate)
   const remove = useApiMutation((serviceTypeId: string) => api.delete(`/api/people/${person.id}/services/${serviceTypeId}`), invalidate)
-  const available = (serviceTypes.data ?? []).filter((s) => !person.services.some((ps) => ps.serviceTypeId === s.id))
+  const available = (serviceTypes.data ?? []).filter((s) => (s.kind !== 'Role' || ability.can('manage', 'Access')) && !person.services.some((ps) => ps.serviceTypeId === s.id))
 
   return (
     <Card title={t('people.services')}>
@@ -204,7 +205,7 @@ function ServicesCard({ person }: { person: PersonDetail }) {
           {person.services.map((s) => (
             <li key={s.serviceTypeId} className="flex items-center justify-between">
               <span>
-                <Badge color="indigo">{s.name}</Badge> <span className="text-xs text-slate-500">{t('people.since', { date: formatDate(s.assignedOn) })}</span>
+                <Tag name={s.name} color={s.color} /> <span className="text-xs text-slate-500">{t('people.since', { date: formatDate(s.assignedOn) })}</span>
               </span>
               {canManage && (
                 <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => remove.mutate(s.serviceTypeId)}>

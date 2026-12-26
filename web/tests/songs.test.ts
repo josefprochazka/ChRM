@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chordsAboveToChordPro, hasChordsAbove, isChord, parseSong, songKey, transposeChord } from '../src/lib/chordpro.ts'
+import { chordsAboveToChordPro, hasChordsAbove, isChord, parseSong, songKey, transposeChord, songToText } from '../src/lib/chordpro.ts'
 import { isSongColumn, linkSongs } from '../src/lib/songLinks.ts'
 
 const all = (chords: string, semitones: number, key: string) => chords.split(' ').map((c) => transposeChord(c, semitones, key)).join(' ')
@@ -79,4 +79,13 @@ test('názvy písní v rozpisu', () => {
   assert.deepEqual(linkSongs('Nesvatý', songs), [{ text: 'Nesvatý' }])
   assert.deepEqual(linkSongs('', songs), [])
   assert.ok(isSongColumn('První píseň') && isSongColumn('Písně po kázání') && !isSongColumn('Kázání'))
+})
+
+test('kopírování textu písně', () => {
+  const song = '{c: Sloka 1}\n[G]Ať pože[D]hnán je [Emi][C]Bůh\n\nbez akordů\n{c: Refrén}\n[G] [D]\n[A]Haleluja'
+  assert.equal(songToText(song, { chords: false }), 'Sloka 1\nAť požehnán je Bůh\n\nbez akordů\n\nRefrén\nHaleluja')
+  assert.equal(
+    songToText(song, { chords: true, semitones: 2, key: 'G' }),
+    'Sloka 1\nA      E       F#mi D\nAť požehnán je Bůh\n\nbez akordů\n\nRefrén\nA E\nH\nHaleluja',
+  )
 })

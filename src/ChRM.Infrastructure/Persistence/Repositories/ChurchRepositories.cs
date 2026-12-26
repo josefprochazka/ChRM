@@ -234,7 +234,81 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 })
             .ToListAsync(cancellationToken);
 
-        return [.. rows.Select(r => new MyDutyDto(r.Date, r.Title, r.Id, r.Name, r.Color, r.Text, r.Declined, r.AllowSelfSignup, r.With))];
+        // Do rozpisu se píše jen vedoucí kapely, ale slouží celá kapela.
+        var bandDuties = await ListBandDutiesAsync(personId, from, to, cancellationToken);
+        var own = rows.Select(r => new MyDutyDto(r.Date, r.Title, r.Id, r.Name, r.Color, r.Text, r.Declined, r.AllowSelfSignup, r.With)).ToList();
+        return [.. own
+            .Concat(bandDuties.Where(b => own.TrueForAll(o => o.Date != b.Date || o.ColumnId != b.ColumnId)))
+            .OrderBy(d => d.Date)];
+    }
+
+    public async Task<MyBandsDto> GetMyBandsAsync(Guid personId, CancellationToken cancellationToken)
+    {
+        var bands = await ListMyBandsAsync(personId, cancellationToken);
+        return bands.Count == 0
+            ? new MyBandsDto([], [])
+            : new MyBandsDto(await BandColumns().Select(c => c.Id).ToListAsync(cancellationToken), [.. bands.SelectMany(LeadersOf).Distinct()]);
+    }
+
+    /// <summary>Sloupce, kam se píše vedoucí kapely – poznají se podle navázané služby.</summary>
+    private IQueryable<Domain.Schedule.ScheduleColumn> BandColumns() =>
+        db.ScheduleColumns.AsNoTracking().Where(c =>
+            c.IsActive
+            && c.Kind == Domain.Schedule.ScheduleColumnKind.People
+            && db.ServiceTypes.Any(s => s.Id == c.ServiceTypeId
+                && (s.Code == Domain.Services.WellKnownServices.Musician || s.Code == Domain.Services.WellKnownServices.BandLeader)));
+
+    private async Task<List<Domain.Bands.Band>> ListMyBandsAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.Bands.AsNoTracking()
+            .Include(b => b.Members)
+            .Where(b => b.Members.Any(m => m.PersonId == personId))
+            .OrderBy(b => b.Name)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Kdo kapelu v rozpisu zastupuje: vedoucí, a dokud žádný určený není, kdokoli z ní.</summary>
+    private static IEnumerable<Guid> LeadersOf(Domain.Bands.Band band) =>
+        band.Members.Where(m => m.IsLeader || band.Members.All(x => !x.IsLeader)).Select(m => m.PersonId);
+
+    private async Task<IReadOnlyList<MyDutyDto>> ListBandDutiesAsync(Guid personId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var bands = await ListMyBandsAsync(personId, cancellationToken);
+        if (bands.Count == 0)
+        {
+            return [];
+        }
+
+        var memberIds = bands.SelectMany(b => b.Members).Select(m => m.PersonId).Distinct().ToList();
+        var names = await db.People.AsNoTracking()
+            .Where(p => memberIds.Contains(p.Id) && p.ArchivedAt == null)
+            .Select(p => new Application.People.PersonRefDto(p.Id, p.FirstName, p.LastName))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+        var rows = await (
+                from entryPerson in db.ScheduleEntryPeople.AsNoTracking()
+                join entry in db.ScheduleEntries on entryPerson.EntryId equals entry.Id
+                join day in db.ScheduleDays on entry.DayId equals day.Id
+                join column in BandColumns() on entry.ColumnId equals column.Id
+                where memberIds.Contains(entryPerson.PersonId) && entryPerson.DeclinedAt == null && day.Date >= @from && day.Date <= to
+                orderby day.Date, column.SortOrder
+                select new { day.Date, day.Title, column.Id, column.Name, column.Color, entry.Text, entryPerson.PersonId })
+            .ToListAsync(cancellationToken);
+
+        var duties = new Dictionary<(DateOnly, Guid), MyDutyDto>();
+        foreach (var row in rows)
+        {
+            if (bands.Find(b => LeadersOf(b).Contains(row.PersonId)) is not { } band)
+            {
+                continue;
+            }
+
+            // Nejdřív ten, kdo je v rozpisu, pak zbytek kapely.
+            var with = band.Members.Select(m => m.PersonId)
+                .Where(id => id != personId && names.ContainsKey(id))
+                .OrderByDescending(id => id == row.PersonId)
+                .Select(id => names[id]);
+            duties.TryAdd((row.Date, row.Id), new MyDutyDto(row.Date, row.Title, row.Id, row.Name, row.Color, row.Text, false, false, [.. with], band.Name));
+        }
+
+        return [.. duties.Values];
     }
 
     public async Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken) =>

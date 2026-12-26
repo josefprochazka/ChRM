@@ -109,12 +109,12 @@ const toGroupInput = (v: GroupFormValues): GroupInput => ({
   leaderPersonId: v.leaderPersonId,
 })
 
-/** Formulář pro založení i úpravu skupinky (jen admin). Vedoucí = člověk s rolí Vedoucí nebo Admin. */
+/** Formulář pro založení i úpravu skupinky (jen admin). Vést ji může kdokoli s přístupem. */
 export function GroupForm({ group, onDone }: { group?: GroupDetail; onDone: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const users = useAdminUsers()
-  const candidates = (users.data ?? []).filter((u) => u.hasAccess && (u.roles.includes('Vedouci') || u.roles.includes('Admin')))
+  const candidates = (users.data ?? []).filter((u) => u.hasAccess && !u.isArchived)
   const form = useForm<GroupFormValues>({
     resolver: zodResolver(groupSchema),
     defaultValues: {

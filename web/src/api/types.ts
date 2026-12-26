@@ -2,7 +2,14 @@
 
 export type MembershipStatus = 'Member' | 'NonMember'
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
-export type Role = 'Admin' | 'Vedouci' | 'Starsi' | 'Hudebnik' | 'Clen'
+/** Role v kostele. Nečlen a služebník se nepřidělují, plynou samy. Vedoucí není role, ale označení (viz Team). */
+export type BuiltInRole = 'Neclen' | 'Clen' | 'Hudebnik' | 'Sluzba' | 'Starsi' | 'Admin'
+
+/** Služba (vítač…), nebo vedení (starší, vedoucí kapely…). */
+export type ServiceKind = 'Service' | 'Leadership' | 'Role'
+
+/** Vestavěná role, nebo kód vlastní role kostela („role-…“). */
+export type Role = BuiltInRole | `role-${string}`
 
 /** Moduly kostela – admin zapíná jen to, co sbor používá. */
 export type ChurchModule = 'schedule' | 'songs' | 'bands' | 'people' | 'groups' | 'elders'
@@ -34,7 +41,9 @@ export interface ChurchMe {
   privacyNoticePending: boolean
   pendingJoinRequests: number
   /** Co v tomhle kostele smí role vysvětlené v návodu. */
-  roleGuide: Partial<Record<ConfigurableRole, string[]>>
+  roleGuide: Partial<Record<Role, string[]>>
+  /** Moje štítky – služby, vedení i vlastní role kostela. */
+  tags: ServiceTag[]
 }
 
 export interface MyChurch {
@@ -70,6 +79,13 @@ export interface ServiceTag {
   id: string
   code: string
   name: string
+  kind: ServiceKind
+  color: string
+}
+
+/** Skupina na stránce „Kdo je kdo“. */
+export interface Team extends ServiceTag {
+  people: PersonRef[]
 }
 
 export interface PersonListItem {
@@ -100,7 +116,7 @@ export interface PersonDetail {
   isArchived: boolean
   createdAt: string
   version: string
-  services: { serviceTypeId: string; code: string; name: string; assignedOn: string }[]
+  services: { serviceTypeId: string; code: string; name: string; kind: ServiceKind; color: string; assignedOn: string }[]
   groups: { groupId: string; name: string; isLeader: boolean; joinedOn: string | null }[]
   caregivers: PersonRef[]
   nickname: string | null
@@ -134,6 +150,8 @@ export interface ServiceType {
   description: string | null
   isActive: boolean
   peopleCount: number
+  kind: ServiceKind
+  color: string
 }
 
 export interface GroupListItem {
@@ -209,9 +227,6 @@ export interface AdminUser {
   sections: string[]
 }
 
-/** Role i odvozené (kdo slouží, kdo vede kapelu) – u nich jde nastavit, co smí. */
-export type ConfigurableRole = Role | 'Sluzba' | 'VedouciKapely'
-
 export interface PermissionInfo {
   key: string
   description: string
@@ -226,8 +241,7 @@ export interface PermissionInfo {
 
 export interface PermissionOverview {
   permissions: PermissionInfo[]
-  roles: { role: ConfigurableRole; isEditable: boolean; isCustom: boolean; permissions: string[] }[]
-  sections: { section: string; serviceCode: string }[]
+  roles: { role: Role; name: string | null; isEditable: boolean; isCustom: boolean; permissions: string[] }[]
   activeAdminCount: number
 }
 
@@ -371,6 +385,8 @@ export interface Schedule {
   unavailability: Unavailability[]
   canEdit: boolean
   canSetup: boolean
+  /** Kdy sloužím s kapelou: v těchto sloupcích je zapsaný některý z těchto vedoucích. */
+  myBands: { columnIds: string[]; leaderIds: string[] }
 }
 
 export interface ScheduleCandidate {
@@ -391,6 +407,8 @@ export interface MyDuty {
   declined: boolean
   canWithdraw: boolean
   with: PersonRef[]
+  /** Název kapely, když v rozpisu nejsem já, ale její vedoucí. */
+  band: string | null
 }
 
 export interface MySchedule {

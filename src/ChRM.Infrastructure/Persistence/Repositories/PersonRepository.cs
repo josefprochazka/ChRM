@@ -105,7 +105,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.Services
                     .Where(s => s.ServiceType.IsActive)
                     .OrderBy(s => s.ServiceType.Name)
-                    .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name))
+                    .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color))
                     .ToList()))
             .ToListAsync(cancellationToken);
 
@@ -134,7 +134,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.Version,
                 Services = p.Services
                     .OrderBy(s => s.ServiceType.Name)
-                    .Select(s => new PersonServiceDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.AssignedOn))
+                    .Select(s => new PersonServiceDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color, s.AssignedOn))
                     .ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -174,7 +174,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
             person.FirstVisitOn,
             person.HasAccess,
             person.HasAccount,
-            person.HasAccess ? person.Roles : [],
+            person.HasAccess ? Roles.Of(person.Roles, person.Services.Select(s => (s.Code, s.Kind))) : [],
             person.ArchivedAt != null,
             person.CreatedAt,
             person.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -195,6 +195,13 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
         await db.PersonServices.AsNoTracking()
             .Where(s => s.PersonId == personId && s.ServiceType.IsActive)
             .Select(s => s.ServiceType.Code)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ServiceTagDto>> ListTagsAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.PersonServices.AsNoTracking()
+            .Where(s => s.PersonId == personId && s.ServiceType.IsActive)
+            .OrderBy(s => s.ServiceType.Name)
+            .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Guid>> GetServiceTypeIdsAsync(Guid personId, CancellationToken cancellationToken) =>
@@ -218,7 +225,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.ArchivedAt != null,
                 p.Services
                     .Where(s => s.ServiceType.IsActive)
-                    .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name))
+                    .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color))
                     .ToList()))
             .ToListAsync(cancellationToken);
 

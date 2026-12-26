@@ -22,12 +22,22 @@ internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : IC
 
     public IReadOnlyCollection<string> Modules { get; init; } = ChRM.Domain.Organizations.ChurchModules.All;
 
-    public IReadOnlySet<string> Permissions => ChRM.Application.Authorization.RolePermissions.Effective(Roles, Modules);
+    /// <summary>Co kostel rolím nastavil navíc oproti výchozímu stavu.</summary>
+    public IReadOnlyDictionary<string, List<string>>? CustomPermissions { get; init; }
+
+    public IReadOnlySet<string> Permissions => ChRM.Application.Authorization.RolePermissions.Effective(Roles, Modules, CustomPermissions);
 
     public static FakeCurrentUser Admin() => new(Guid.CreateVersion7(), RoleNames.Member, RoleNames.Admin);
 
+    /// <summary>Člen v kostele, kde správce členům povolil i vedení vlastní skupinky, poznámky a plánování.</summary>
     public static FakeCurrentUser Leader(Guid? personId = null) =>
-        new(personId ?? Guid.CreateVersion7(), RoleNames.Member, RoleNames.Leader);
+        new(personId ?? Guid.CreateVersion7(), RoleNames.Member)
+        {
+            CustomPermissions = new Dictionary<string, List<string>>
+            {
+                [RoleNames.Member] = ["people.directory", "people.details", "groups.lead", "notes.all", "care.manage", "schedule.read", "schedule.edit"],
+            },
+        };
 
     public static FakeCurrentUser Member(Guid? personId = null) => new(personId ?? Guid.CreateVersion7(), RoleNames.Member);
 }

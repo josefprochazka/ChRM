@@ -1,9 +1,10 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
-using ChRM.Domain.Access;
+using ChRM.Application.ServiceTypes;
 using ChRM.Domain.Common;
 using ChRM.Domain.Groups;
+using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.Groups;
@@ -28,6 +29,7 @@ public interface IGroupService
 internal sealed class GroupService(
     IGroupRepository groups,
     IPersonRepository people,
+    LeaderLabels leaderLabels,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
@@ -67,6 +69,7 @@ internal sealed class GroupService(
 
         var group = SmallGroup.Create(request.Name, request.Description, request.MeetingDay, request.LeaderPersonId, clock.Now);
         groups.Add(group);
+        await leaderLabels.AddAsync(request.LeaderPersonId, WellKnownServices.GroupLeader, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await groups.GetDetailAsync(group.Id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), group.Id);
@@ -81,6 +84,7 @@ internal sealed class GroupService(
         if (group.LeaderPersonId != request.LeaderPersonId)
         {
             await EnsureValidLeaderAsync(request.LeaderPersonId, cancellationToken);
+            await leaderLabels.AddAsync(request.LeaderPersonId, WellKnownServices.GroupLeader, cancellationToken);
         }
 
         group.Update(request.Name, request.Description, request.MeetingDay, request.LeaderPersonId);
@@ -140,7 +144,7 @@ internal sealed class GroupService(
     private async Task<SmallGroup> LoadAsync(Guid id, CancellationToken cancellationToken) =>
         await groups.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
 
-    /// <summary>Vedoucí musí mít přístup do aplikace a roli Vedouci (nebo Admin), aby skupinku viděl.</summary>
+    /// <summary>Vedoucí musí mít přístup do aplikace. Není to role – co smí, určují jeho role.</summary>
     private async Task EnsureValidLeaderAsync(Guid leaderPersonId, CancellationToken cancellationToken)
     {
         var leader = await people.GetAsync(leaderPersonId, cancellationToken)
@@ -148,11 +152,6 @@ internal sealed class GroupService(
         if (!leader.HasAccess || leader.IsArchived)
         {
             throw new DomainException(L.T("Vedoucí skupinky musí mít přístup do aplikace.", "The group leader must have access to the app."));
-        }
-
-        if (!leader.HasRole(Roles.Leader) && !leader.HasRole(Roles.Admin))
-        {
-            throw new DomainException(L.T("Vedoucí skupinky musí mít roli Vedoucí nebo Admin.", "The group leader must have the Leader or Admin role."));
         }
     }
 }

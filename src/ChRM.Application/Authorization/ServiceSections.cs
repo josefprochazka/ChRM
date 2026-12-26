@@ -7,7 +7,7 @@ public static class ServiceSections
 {
     public const string Music = "music";
 
-    public const string MusicianServiceCode = "hudebnik";
+    public const string MusicianServiceCode = Domain.Services.WellKnownServices.Musician;
 
     public static IReadOnlyDictionary<string, string> RequiredServiceCodes { get; } = new Dictionary<string, string>
     {

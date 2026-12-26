@@ -1,7 +1,9 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
+using ChRM.Application.ServiceTypes;
 using ChRM.Domain.Bands;
+using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.Bands;
@@ -54,10 +56,11 @@ public interface IBandService
     Task RemoveMemberAsync(Guid bandId, Guid personId, CancellationToken cancellationToken);
 }
 
-/// <summary>Modul Kapely: kdo hraje v které kapele a kdo ji vede. Vedoucí kapely smí zapisovat písně.</summary>
+/// <summary>Modul Kapely: kdo hraje v které kapele a kdo ji vede. Vedoucí je jen označení, práva dávají role.</summary>
 internal sealed class BandService(
     IBandRepository bands,
     IPersonRepository people,
+    LeaderLabels leaderLabels,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
@@ -107,6 +110,11 @@ internal sealed class BandService(
         }
 
         band.SetMember(personId, request.Instrument, request.IsLeader);
+        if (request.IsLeader)
+        {
+            await leaderLabels.AddAsync(personId, WellKnownServices.BandLeader, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

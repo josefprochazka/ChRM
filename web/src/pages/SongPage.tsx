@@ -8,8 +8,8 @@ import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
 import { SongForm } from '../components/SongForm'
 import { SongText } from '../components/SongText'
-import { Badge, Button, Card, ErrorMessage, PageHeader, Spinner, Toggle } from '../components/ui'
-import { songKey, transposeChord } from '../lib/chordpro'
+import { Badge, Button, Card, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle } from '../components/ui'
+import { songKey, songToText, transposeChord } from '../lib/chordpro'
 import { formatDate } from '../lib/labels'
 
 const MIN_FONT = 12
@@ -108,6 +108,10 @@ export function SongPage() {
                     </Button>
                   </div>
                   <Toggle checked={chords === 1} onChange={(on) => setChords(on ? 1 : 0)} label={t('songs.chords')} />
+                  <div className="flex flex-wrap gap-2 sm:ml-auto">
+                    <CopyButton text={songToText(data.lyrics, { chords: false })} label={t('songs.copyText')} />
+                    {key && <CopyButton text={songToText(data.lyrics, { chords: true, semitones, key })} label={t('songs.copyChords')} />}
+                  </div>
                 </div>
                 <SongText text={data.lyrics} songKey={key} semitones={semitones} showChords={chords === 1} fontSize={fontSize} />
               </Card>

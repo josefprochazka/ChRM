@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, MessageSquareQuote, Music, Sparkles, User, UserPlus, Users, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, HandHeart, MessageSquareQuote, Music, Sparkles, User, UserPlus, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -31,7 +31,7 @@ export function GuidePage() {
     { key: 'none', icon: UserPlus, title: t('guide.nonMember'), items: [], note: t('guide.nonMemberText'), color: 'bg-slate-100 text-slate-700' },
     { key: 'Clen', icon: User, title: t('roles.Clen'), items: guideItems(guide.Clen), color: 'bg-sky-100 text-sky-800' },
     { key: 'Hudebnik', icon: Music, title: t('roles.Hudebnik'), items: guideItems(guide.Hudebnik), color: 'bg-emerald-100 text-emerald-800' },
-    { key: 'Vedouci', icon: Users, title: t('roles.Vedouci'), items: guideItems(guide.Vedouci), color: 'bg-rose-100 text-rose-800' },
+    { key: 'Sluzba', icon: HandHeart, title: t('roles.Sluzba'), items: guideItems(guide.Sluzba), note: t('guide.serving'), color: 'bg-rose-100 text-rose-800' },
   ]
   const otherApps = [BookOpen, MessageSquareQuote, Gamepad2]
 
@@ -68,12 +68,12 @@ export function GuidePage() {
         </Step>
 
         <Step number={2} title={t('guide.step2')} className="bg-amber-100 text-amber-950">
-          {church && church.roles.length > 0 ? (
+          {church && !church.roles.includes('Neclen') ? (
             <div className="flex flex-wrap items-center gap-2">
               <span>{t('guide.yourRole')}</span>
               {church.roles.map((role) => (
                 <span key={role} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-semibold shadow-sm">
-                  <BadgeCheck size={17} className="text-amber-500" /> {roleLabel[role]}
+                  <BadgeCheck size={17} className="text-amber-500" /> {church.tags.find((tag) => tag.code === role)?.name ?? roleLabel[role]}
                 </span>
               ))}
             </div>
@@ -89,6 +89,7 @@ export function GuidePage() {
                 <p className="mb-2 flex items-center gap-2 text-lg font-bold">
                   <p.icon size={20} /> {p.title}
                 </p>
+                {p.key === 'Sluzba' && <p className="mb-1 text-sm">{p.note}</p>}
                 {p.items.length > 0 ? (
                   <ul className="space-y-1 text-sm">
                     {p.items.map((item) => (
@@ -98,13 +99,18 @@ export function GuidePage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm">{p.note ?? t('guide.nothing')}</p>
+                  <p className="text-sm">{p.key === 'none' ? p.note : t('guide.nothing')}</p>
                 )}
               </div>
             ))}
           </div>
           {guideItems(guide.Sluzba).includes('schedule.read') && <p className="mt-3 text-sm">{t('guide.servingTip')}</p>}
         </Step>
+
+        <section className="rounded-3xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 p-5 text-center text-white shadow-md sm:p-6">
+          <h2 className="text-xl font-bold">{t('guide.outroTitle')}</h2>
+          <p className="mt-1 font-medium">{t('guide.outroText')}</p>
+        </section>
 
         <Link
           to={church ? '/church' : me ? '/' : '/login'}

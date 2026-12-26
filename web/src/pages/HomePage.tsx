@@ -108,7 +108,7 @@ function NextDuty() {
         <p className="text-sm text-white/80">{t('home.nextDuty')}</p>
         {next ? (
           <>
-            <p className="mt-1 text-xl font-bold">{next.columnName}</p>
+            <p className="mt-1 text-xl font-bold">{next.band ? t('my.band', { band: next.band }) : next.columnName}</p>
             <p className="text-white/90">
               {formatLongDate(next.date)} · {relativeDay(next.date)}
             </p>

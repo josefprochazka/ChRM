@@ -1,6 +1,7 @@
 using ChRM.Application.Authorization;
 using ChRM.Application.Groups;
 using ChRM.Domain.Access;
+using ChRM.Domain.Services;
 
 namespace ChRM.UnitTests.Authorization;
 
@@ -11,19 +12,39 @@ public sealed class RolePermissionsTests
     {
         var permissions = RolePermissions.ForRole(Roles.Member);
 
-        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead], permissions.Order());
+        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead], permissions.Order());
     }
 
     [Fact]
-    public void Leader_can_lead_own_group_but_not_manage_people_or_access()
+    public void Roles_come_from_the_groups_a_person_belongs_to()
     {
-        var permissions = RolePermissions.ForRole(Roles.Leader);
+        (string, ServiceKind) elder = (WellKnownServices.Elder, ServiceKind.Leadership);
+        (string, ServiceKind) musician = (WellKnownServices.Musician, ServiceKind.Service);
+        (string, ServiceKind) greeter = ("vitac", ServiceKind.Service);
 
-        Assert.Contains(Permissions.GroupsLead, permissions);
-        Assert.Contains(Permissions.NotesReadAll, permissions);
-        Assert.DoesNotContain(Permissions.GroupsManage, permissions);
-        Assert.DoesNotContain(Permissions.PeopleManage, permissions);
-        Assert.DoesNotContain(Permissions.AccessManage, permissions);
+        Assert.Equal([Roles.NonMember], Roles.Of([], []));
+        Assert.Equal([Roles.Member], Roles.Of([Roles.Member], []));
+        Assert.Equal([Roles.Serving], Roles.Of([], [greeter]));
+        Assert.Equal([Roles.Elder], Roles.Of([], [elder]));
+        Assert.Equal([Roles.Member, Roles.Musician, Roles.Serving, Roles.Elder, Roles.Admin], Roles.Of([Roles.Admin, Roles.Member], [elder, musician]));
+    }
+
+    [Theory]
+    [InlineData(WellKnownServices.BandLeader)]
+    [InlineData(WellKnownServices.GroupLeader)]
+    [InlineData(WellKnownServices.ServiceLeader)]
+    public void Being_a_leader_is_only_a_label_and_gives_no_role(string code)
+    {
+        Assert.Equal([Roles.Member], Roles.Of([Roles.Member], [(code, ServiceKind.Leadership)]));
+        Assert.Empty(RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Leadership)]), ChRM.Domain.Organizations.ChurchModules.All));
+    }
+
+    [Fact]
+    public void Group_that_gives_a_role_cannot_be_deactivated()
+    {
+        var elders = ServiceType.Create(WellKnownServices.Elder, "Starší", null, ServiceKind.Leadership, "violet");
+
+        Assert.Throws<ChRM.Domain.Common.DomainException>(() => elders.SetActive(false));
     }
 
     [Fact]
@@ -33,7 +54,7 @@ public sealed class RolePermissionsTests
 
         Assert.Contains(Permissions.EldersNotes, permissions);
         Assert.DoesNotContain(Permissions.AccessManage, permissions);
-        Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Leader));
+        Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Musician));
         Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Member));
     }
 
@@ -46,7 +67,7 @@ public sealed class RolePermissionsTests
     [Fact]
     public void Nobody_without_role_or_service_sees_anything()
     {
-        Assert.Empty(RolePermissions.Effective([], ChRM.Domain.Organizations.ChurchModules.All));
+        Assert.Empty(RolePermissions.Effective([Roles.NonMember], ChRM.Domain.Organizations.ChurchModules.All));
     }
 
     [Fact]
@@ -73,9 +94,9 @@ public sealed class RolePermissionsTests
     [Fact]
     public void Stored_admin_only_permission_is_ignored()
     {
-        var custom = new Dictionary<string, List<string>> { [Roles.Leader] = [Permissions.AccessManage, Permissions.SongsRead] };
+        var custom = new Dictionary<string, List<string>> { [Roles.Elder] = [Permissions.AccessManage, Permissions.SongsRead] };
 
-        Assert.Equal([Permissions.SongsRead], RolePermissions.ForRole(Roles.Leader, custom));
+        Assert.Equal([Permissions.SongsRead], RolePermissions.ForRole(Roles.Elder, custom));
     }
 
     [Theory]
@@ -106,9 +127,9 @@ public sealed class GroupAccessTests
         Assert.True(GroupAccess.CanLead(FakeCurrentUser.Admin(), Group));
 
     [Fact]
-    public void Member_set_as_leader_without_leader_role_cannot_lead()
+    public void Being_set_as_leader_is_not_enough_without_the_permission()
     {
-        // Role určuje UI a funkce – bez role Vedouci nepomůže ani to, že je člověk zapsaný jako vedoucí.
+        // Vedoucí je jen označení – zapisovat smí, až když to správce povolí jeho roli.
         Assert.False(GroupAccess.CanLead(FakeCurrentUser.Member(LeaderId), Group));
     }
 }

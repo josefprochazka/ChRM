@@ -19,6 +19,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Tags,
   UserCog,
   Users,
   UsersRound,
@@ -70,6 +71,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
       items.push({ to: '/schedule', label: t('nav.schedule'), icon: CalendarDays })
       items.push({ to: '/my', label: t('nav.myDuties'), icon: CalendarHeart })
     }
+    if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
     if (has('people') && ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
     if (has('groups') && ability.can('read', 'Person')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })

@@ -22,12 +22,6 @@ public sealed class ModuleRulesTests
     }
 
     [Fact]
-    public void Band_leader_can_edit_songs()
-    {
-        Assert.Contains(Permissions.SongsEdit, RolePermissions.Effective([Roles.BandLeader], ChurchModules.Default));
-    }
-
-    [Fact]
     public void Disabled_module_removes_its_permissions_even_for_admin()
     {
         var permissions = RolePermissions.Effective([Roles.Admin], [ChurchModules.Schedule]);

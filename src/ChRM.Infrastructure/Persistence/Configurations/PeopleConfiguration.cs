@@ -18,7 +18,7 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.HasIndex(o => o.InviteCode).IsUnique();
         builder.HasIndex(o => o.CreatedByUserId);
         builder.Property(o => o.Modules).HasStringListConversion();
-        builder.Property(o => o.CustomRolePermissions).HasStringListMapConversion();
+        builder.Property(o => o.CustomRolePermissions).HasStringListMapConversion(8000);
         builder.Ignore(o => o.IsBlocked);
     }
 }
@@ -92,6 +92,8 @@ internal sealed class ServiceTypeConfiguration : IEntityTypeConfiguration<Servic
         builder.Property(s => s.Code).HasMaxLength(ServiceType.CodeMaxLength);
         builder.Property(s => s.Name).HasMaxLength(ServiceType.NameMaxLength);
         builder.Property(s => s.Description).HasMaxLength(ServiceType.DescriptionMaxLength);
+        builder.Property(s => s.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.Color).HasMaxLength(20);
         builder.HasIndex(s => new { s.OrganizationId, s.Code }).IsUnique();
     }
 }

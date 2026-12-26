@@ -73,9 +73,9 @@ public sealed class Organization : Entity
     }
 
     /// <summary>Nastaví, co role v kostele smí; null = vrátit výchozí práva.</summary>
-    public void SetRolePermissions(string role, IReadOnlyList<string>? permissions)
+    public void SetRolePermissions(string role, IReadOnlyList<string>? permissions, bool isChurchRole = false)
     {
-        if (!Access.Roles.Configurable.Contains(role, StringComparer.Ordinal))
+        if (!isChurchRole && !Access.Roles.Configurable.Contains(role, StringComparer.Ordinal))
         {
             throw new DomainException(L.T("Práva této role se měnit nedají.", "This role's permissions cannot be changed."));
         }

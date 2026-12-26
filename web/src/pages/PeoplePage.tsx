@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { useApiMutation, useGroups, usePeople, useServiceTypes } from '../api/hooks'
 import type { PersonDetail, PersonFilter } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
+import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner } from '../components/ui'
 import { formatDate, membershipLabel } from '../lib/labels'
 import { personSchema, toPersonInput, type PersonFormValues } from '../lib/personForm'
@@ -124,9 +125,7 @@ export function PeoplePage() {
                     </td>
                     <td className="space-x-1">
                       {person.services.map((s) => (
-                        <Badge key={s.id} color="indigo">
-                          {s.name}
-                        </Badge>
+                        <Tag key={s.id} name={s.name} color={s.color} />
                       ))}
                     </td>
                     {canSeeDetails && <td className="text-slate-600">{person.email ?? '—'}</td>}

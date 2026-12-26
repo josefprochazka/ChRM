@@ -32,6 +32,9 @@ internal sealed class ServiceTypeRepository(ChrmDbContext db) : IServiceTypeRepo
     public Task<ServiceType?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         db.ServiceTypes.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
+    public Task<ServiceType?> GetByCodeAsync(string code, CancellationToken cancellationToken) =>
+        db.ServiceTypes.FirstOrDefaultAsync(s => s.Code == code, cancellationToken);
+
     public Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken) =>
         db.ServiceTypes.AnyAsync(s => s.Code == code, cancellationToken);
 
@@ -47,8 +50,22 @@ internal sealed class ServiceTypeRepository(ChrmDbContext db) : IServiceTypeRepo
                 s.Name,
                 s.Description,
                 s.IsActive,
-                db.PersonServices.Count(ps => ps.ServiceTypeId == s.Id)))
+                db.PersonServices.Count(ps => ps.ServiceTypeId == s.Id),
+                s.Kind,
+                s.Color))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TeamDto>> ListTeamsAsync(CancellationToken cancellationToken)
+    {
+        var types = await db.ServiceTypes.AsNoTracking().Where(s => s.IsActive).ToListAsync(cancellationToken);
+        var people = await db.People.AsNoTracking()
+            .Where(p => p.ArchivedAt == null)
+            .SelectMany(p => p.Services, (p, s) => new { s.ServiceTypeId, p.Id, p.FirstName, p.LastName })
+            .OrderBy(x => x.FirstName).ThenBy(x => x.LastName)
+            .ToListAsync(cancellationToken);
+        var byType = people.ToLookup(x => x.ServiceTypeId, x => new PersonRefDto(x.Id, x.FirstName, x.LastName));
+        return [.. types.Select(t => new TeamDto(t.Id, t.Code, t.Name, t.Kind, t.Color, [.. byType[t.Id]]))];
+    }
 }
 
 internal sealed class NoteRepository(ChrmDbContext db) : INoteRepository

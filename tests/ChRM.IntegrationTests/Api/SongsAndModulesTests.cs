@@ -1,3 +1,6 @@
+using ChRM.Application.ServiceTypes;
+using ChRM.Application.People;
+using ChRM.Application.Admin;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -46,30 +49,30 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
     public async Task Admin_changes_what_a_role_may_do_and_it_applies_at_once()
     {
         using var admin = await factory.LoginAsAsync("admin@chrm.local");
-        var (_, email) = await factory.CreateUserAsync("Starsi", Roles.Elder);
-        using var elder = await factory.LoginAsAsync(email);
-        const string url = "/api/admin/roles/Starsi/permissions";
-        Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/schedule")).StatusCode);
+        var (_, email) = await factory.CreateUserAsync("Nova", Roles.NonMember);
+        using var newcomer = await factory.LoginAsAsync(email);
+        const string url = "/api/admin/roles/Neclen/permissions";
+        Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.GetAsync("/api/songs")).StatusCode);
 
         try
         {
-            // Úpravy písní si přiberou i čtení; co není vybrané, role ztratí.
+            // Úpravy písní si přiberou i čtení; co není vybrané, role nemá.
             Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, "songs.edit")).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/songs")).StatusCode);
-            Assert.Equal(HttpStatusCode.Created, (await elder.PostAsync("/api/songs", new { name = "Píseň od staršího" })).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await elder.GetAsync("/api/schedule")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await newcomer.GetAsync("/api/songs")).StatusCode);
+            Assert.Equal(HttpStatusCode.Created, (await newcomer.PostAsync("/api/songs", new { name = "Píseň od nováčka" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.GetAsync("/api/schedule")).StatusCode);
 
             // Správu přístupů nejde dát nikomu dalšímu, práva správce měnit a nikdo jiný práva nenastaví.
             Assert.Equal(HttpStatusCode.BadRequest, (await SetAsync(admin, "access.manage")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync("/api/admin/roles/Admin/permissions", new { permissions = Array.Empty<string>() })).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(elder, "songs.edit")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(newcomer, "songs.edit")).StatusCode);
         }
         finally
         {
             await admin.PutAsync(url, new { permissions = (string[]?)null });
         }
 
-        Assert.Equal(HttpStatusCode.OK, (await elder.GetAsync("/api/schedule")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.GetAsync("/api/songs")).StatusCode);
 
         static Task<HttpResponseMessage> SetAsync(ApiClient client, string permission) => client.PutAsync(url, new { permissions = new[] { permission } });
     }
@@ -248,12 +251,70 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Band_leader_may_record_songs()
+    public async Task Who_is_who_lists_people_and_adding_an_elder_gives_the_role()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        using var member = await factory.LoginAsAsync("clen@chrm.local");
+        var (personId, email) = await factory.CreateUserAsync("Pavla");
+        using var person = await factory.LoginAsAsync(email);
+        var teams = await member.GetJsonAsync<List<TeamDto>>("/api/service-types/teams");
+        Assert.Equal("starsi", teams[0].Code);
+
+        // Vedoucí skupinky je jen označení – nic nepřidá.
+        Assert.Equal(HttpStatusCode.OK, (await AddAsync("vedouci-skupinky")).StatusCode);
+        Assert.Contains(await TeamAsync(member, "vedouci-skupinky"), p => p.Id == personId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
+
+        // Starší je role – přidáním do seznamu ji člověk hned má, odebráním ztratí.
+        Assert.Equal(HttpStatusCode.OK, (await AddAsync("starsi")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/elders/notes")).StatusCode);
+        var user = (await admin.GetJsonAsync<List<AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == personId);
+        Assert.Equal([Roles.Member, Roles.Elder], user.Roles);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Member } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
+        Assert.DoesNotContain(await TeamAsync(admin, "starsi"), p => p.Id == personId);
+
+        Task<HttpResponseMessage> AddAsync(string code) =>
+            admin.PostAsync($"/api/people/{personId}/services", new { serviceTypeId = teams.Single(t => t.Code == code).Id });
+    }
+
+    [Fact]
+    public async Task Admin_adds_own_role_gives_it_permissions_and_people()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (personId, email) = await factory.CreateUserAsync("Rezie", Roles.NonMember);
+        using var person = await factory.LoginAsAsync(email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.PostAsync("/api/service-types", new { code = "role-moje", name = "Moje", kind = "Role", color = "teal" })).StatusCode);
+
+        var role = await admin.PostJsonAsync<ServiceTypeDto>("/api/service-types", new { code = "role-rezie", name = "Režie", kind = "Role", color = "teal" });
+        var overview = await (await admin.PutAsync("/api/admin/roles/role-rezie/permissions", new { permissions = List("schedule.edit") })).Content.ReadAsStringAsync();
+        Assert.Contains("role-rezie", overview, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/schedule")).StatusCode);
+
+        // Přidělením role práva získá, vypnutím role o ně přijde.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = List("role-rezie") })).StatusCode);
+        Assert.True((await person.GetJsonAsync<Application.Schedule.ScheduleDto>("/api/schedule")).CanEdit);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"/api/service-types/{role.Id}", new { name = "Režie", isActive = false, color = "teal" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/schedule")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = List("role-neni") })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync("/api/admin/roles/role-neni/permissions", new { permissions = List("songs.read") })).StatusCode);
+    }
+
+    private static string[] List(string item) => [item];
+
+    private static async Task<IReadOnlyList<PersonRefDto>> TeamAsync(ApiClient client, string code) =>
+        (await client.GetJsonAsync<List<TeamDto>>("/api/service-types/teams")).Single(t => t.Code == code).People;
+
+    [Fact]
+    public async Task Band_leader_gets_a_label_and_musician_may_record_songs()
     {
         using var admin = await factory.LoginAsAsync("admin@chrm.local");
         var (personId, email) = await factory.CreateUserAsync("Ondra", Roles.Musician);
         var band = await admin.PostJsonAsync<IdResponse>("/api/bands", new { name = "Testovací kapela" });
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/bands/{band.Id}/members/{personId}", new { instrument = "kytara", isLeader = true })).StatusCode);
+        Assert.Contains(await TeamAsync(admin, "vedouci-kapely"), p => p.Id == personId);
 
         using var leader = await factory.LoginAsAsync(email);
         var songs = await leader.GetJsonAsync<List<SongListItemDto>>("/api/songs");

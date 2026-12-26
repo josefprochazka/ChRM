@@ -108,6 +108,32 @@ export function parseSong(text: string): SongSection[] {
   return sections
 }
 
+/** Píseň jako obyčejný text ke zkopírování – stejně, jak je na obrazovce: s akordy nad slabikami (i transponovanými), nebo jen slova. */
+export function songToText(text: string, options: { chords: boolean; semitones?: number; key?: string | null }): string {
+  const { chords, semitones = 0, key } = options
+  return parseSong(text)
+    .map((section) => {
+      const lines = section.lines.flatMap((line) => {
+        if (line.kind === 'empty') return ['']
+        if (line.kind === 'tab') return chords ? [line.raw] : []
+        let above = ''
+        let words = ''
+        for (const segment of line.words.flat()) {
+          if (segment.chord) {
+            const chord = segment.isNote ? segment.chord : transposeChord(segment.chord, semitones, key)
+            // Dva akordy těsně u sebe se nesmí slít – druhý se kousek posune, slova zůstanou celá.
+            above = `${above.padEnd(Math.max(words.length, above ? above.length + 1 : 0))}${chord}`
+          }
+          words += segment.text
+        }
+        return [chords ? above : '', words.trimEnd()].filter((l) => l.trim())
+      })
+      return [section.label, ...lines].filter((l) => l !== null && (l !== '' || lines.length > 0)).join('\n').trim()
+    })
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 /** Tónina písně: vyplněná, jinak první akord v textu. */
 export function songKey(key: string | null | undefined, text: string | null | undefined): string | null {
   if (key && isChord(key)) return key

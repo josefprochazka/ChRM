@@ -1,9 +1,10 @@
 using ChRM.Domain.People;
+using ChRM.Domain.Services;
 
 namespace ChRM.Application.People;
 
 // Ukázka: DTO jako immutable recordy – API nikdy nevrací entity, jen to, co klient smí vidět.
-public sealed record ServiceTagDto(Guid Id, string Code, string Name);
+public sealed record ServiceTagDto(Guid Id, string Code, string Name, ServiceKind Kind, string Color);
 
 public sealed record PersonRefDto(Guid Id, string FirstName, string LastName);
 
@@ -21,7 +22,7 @@ public sealed record PersonListItemDto(
     bool IsArchived,
     IReadOnlyList<ServiceTagDto> Services);
 
-public sealed record PersonServiceDto(Guid ServiceTypeId, string Code, string Name, DateOnly AssignedOn);
+public sealed record PersonServiceDto(Guid ServiceTypeId, string Code, string Name, ServiceKind Kind, string Color, DateOnly AssignedOn);
 
 public sealed record PersonGroupDto(Guid GroupId, string Name, bool IsLeader, DateOnly? JoinedOn);
 

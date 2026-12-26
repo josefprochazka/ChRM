@@ -1,4 +1,4 @@
-import type { ConfigurableRole, DayOfWeek, ImportRowStatus, MembershipStatus } from '../api/types'
+import type { DayOfWeek, ImportRowStatus, MembershipStatus, Role } from '../api/types'
 import { currentLanguage, t } from '../i18n'
 
 /** Slovník, který překládá v okamžiku čtení – `roleLabel.Admin` vrátí text v aktuálním jazyce. */
@@ -13,7 +13,7 @@ function translated<K extends string>(prefix: string): Record<K, string> {
 }
 
 export const membershipLabel = translated<MembershipStatus>('membership')
-export const roleLabel = translated<ConfigurableRole>('roles')
+export const roleLabel = translated<Role>('roles')
 export const dayLabel = translated<DayOfWeek>('days')
 export const importStatusLabel = translated<ImportRowStatus>('importStatus')
 export const auditActionLabel = translated<string>('audit')

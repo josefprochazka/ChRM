@@ -79,7 +79,7 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
         using var leader = await factory.LoginAsAsync("vedouci@chrm.local");
         using var admin = await factory.LoginAsAsync("admin@chrm.local");
         using var member = await factory.LoginAsAsync("clen@chrm.local");
-        var (_, otherLeaderEmail) = await factory.CreateUserAsync("Jiny", "Vedouci");
+        var (_, otherLeaderEmail) = await factory.CreateUserAsync("Jiny", "Starsi");
         using var otherLeader = await factory.LoginAsAsync(otherLeaderEmail);
 
         var url = $"/api/groups/{groupId}/attendance";
@@ -93,7 +93,7 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
     public async Task Leader_of_another_group_cannot_record_attendance()
     {
         var groupId = await GetDemoGroupIdAsync();
-        var (_, email) = await factory.CreateUserAsync("Ciziy", "Vedouci");
+        var (_, email) = await factory.CreateUserAsync("Ciziy", "Starsi");
         using var otherLeader = await factory.LoginAsAsync(email);
 
         var response = await otherLeader.PutAsync($"/api/groups/{groupId}/attendance/week", new { week = "2026-01-05", entries = Array.Empty<object>() });

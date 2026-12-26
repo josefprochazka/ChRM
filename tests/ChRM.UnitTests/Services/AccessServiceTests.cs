@@ -5,6 +5,7 @@ using ChRM.Domain.Access;
 using ChRM.Domain.Audit;
 using ChRM.Domain.Common;
 using ChRM.Domain.People;
+using ChRM.Domain.Services;
 using Moq;
 
 namespace ChRM.UnitTests.Services;
@@ -15,6 +16,7 @@ public sealed class AccessServiceTests
     private static readonly DateOnly Today = new(2026, 10, 16);
 
     private readonly Mock<IPersonRepository> _people = new();
+    private readonly Mock<IServiceTypeRepository> _serviceTypes = new();
     private readonly Mock<IAccountService> _accounts = new();
     private readonly Mock<IAuditLog> _auditLog = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
@@ -26,6 +28,17 @@ public sealed class AccessServiceTests
         _person.GrantAccess(DateTimeOffset.UnixEpoch);
         _people.Setup(p => p.GetAsync(_person.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_person);
 
+        foreach (var service in new[]
+        {
+            ServiceType.Create(WellKnownServices.Musician, "Hudebník", null),
+            ServiceType.Create(WellKnownServices.Elder, "Starší", null, ServiceKind.Leadership),
+        })
+        {
+            _serviceTypes.Setup(s => s.GetByCodeAsync(service.Code, It.IsAny<CancellationToken>())).ReturnsAsync(service);
+        }
+
+        _serviceTypes.Setup(s => s.ListAsync(false, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
         // Transakce v testu jen spustí operaci.
         _unitOfWork
             .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
@@ -35,6 +48,7 @@ public sealed class AccessServiceTests
     private AccessService CreateService() => new(
         _people.Object,
         Mock.Of<IOrganizationRepository>(),
+        _serviceTypes.Object,
         _accounts.Object,
         _auditLog.Object,
         _unitOfWork.Object,
@@ -54,7 +68,7 @@ public sealed class AccessServiceTests
         GivenActiveAdmins(1);
 
         await Assert.ThrowsAsync<DomainException>(() =>
-            CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Leader]), CancellationToken.None));
+            CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Elder]), CancellationToken.None));
 
         Assert.Contains(Roles.Admin, _person.Roles);
     }
@@ -65,12 +79,12 @@ public sealed class AccessServiceTests
         GivenRoles(Roles.Member, Roles.Admin);
         GivenActiveAdmins(2);
 
-        await CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Leader]), CancellationToken.None);
+        await CreateService().SetRolesAsync(_person.Id, new SetRolesRequest([Roles.Elder]), CancellationToken.None);
 
-        Assert.Contains(Roles.Leader, _person.Roles);
+        Assert.Single(_person.Services); // starší = členství ve skupině, ne údaj u osoby
         Assert.DoesNotContain(Roles.Admin, _person.Roles);
         _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.RoleRemoved && e.Details == Roles.Admin)), Times.Once);
-        _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.RoleAdded && e.Details == Roles.Leader)), Times.Once);
+        _auditLog.Verify(a => a.Add(It.Is<AuditLogEntry>(e => e.Action == AuditAction.RoleAdded && e.Details == Roles.Elder)), Times.Once);
     }
 
     [Fact]
@@ -119,7 +133,7 @@ public sealed class AccessServiceTests
     public async Task Non_admin_cannot_manage_access()
     {
         var service = new AccessService(
-            _people.Object, Mock.Of<IOrganizationRepository>(), _accounts.Object, _auditLog.Object, _unitOfWork.Object,
+            _people.Object, Mock.Of<IOrganizationRepository>(), _serviceTypes.Object, _accounts.Object, _auditLog.Object, _unitOfWork.Object,
             FakeCurrentUser.Leader(), new FakeClock(Today), new SetRolesRequestValidator());
 
         await Assert.ThrowsAsync<ForbiddenAccessException>(() => service.RevokeAccessAsync(_person.Id, CancellationToken.None));

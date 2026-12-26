@@ -72,6 +72,11 @@ public sealed class ServiceTypesController(IServiceTypeService serviceTypes) : C
     public Task<IReadOnlyList<ServiceTypeDto>> List([FromQuery] bool includeInactive, CancellationToken cancellationToken) =>
         serviceTypes.ListAsync(includeInactive, cancellationToken);
 
+    /// <summary>„Kdo je kdo“ – starší, vedoucí a služby i s lidmi.</summary>
+    [HttpGet("teams")]
+    [HasPermission(Permissions.TeamsRead)]
+    public Task<IReadOnlyList<TeamDto>> Teams(CancellationToken cancellationToken) => serviceTypes.ListTeamsAsync(cancellationToken);
+
     [HttpPost]
     [HasPermission(Permissions.ServiceTypesManage)]
     [ProducesResponseType<ServiceTypeDto>(StatusCodes.Status201Created)]

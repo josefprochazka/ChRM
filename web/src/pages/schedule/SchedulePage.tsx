@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSchedule, useSongs } from '../../api/hooks'
-import type { Schedule, ScheduleColumn, ScheduleDay } from '../../api/types'
+import type { Schedule, ScheduleCell, ScheduleColumn, ScheduleDay } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
 import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
@@ -60,7 +60,7 @@ export function SchedulePage() {
     const lastPast = [...data.days].reverse().find((d) => d.date < today)
     return data.days.filter((d) => {
       if (!showPast && !from && d.date < today && d !== lastPast) return false
-      if (onlyMine) return d.cells.some((c) => c.people.some((p) => p.id === myId))
+      if (onlyMine) return d.cells.some((c) => servesIn(c, data, myId))
       return true
     })
   }, [data, showPast, onlyMine, from, today, myId])
@@ -186,15 +186,16 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
     <span className="flex flex-wrap items-center gap-1">
       {cell.people.map((person) => {
         const mine = person.id === myId
+        const myBand = !mine && isMyBand(person.id, cell, data)
         const conflict = unavailable.has(`${person.id}|${day.date}`)
-        if (!mine && !conflict && !person.declined && !unnamed.includes(person)) return null
+        if (!mine && !myBand && !conflict && !person.declined && !unnamed.includes(person)) return null
         return (
           <span
             key={person.id}
-            title={person.declined ? t('schedule.declined') : conflict ? t('schedule.unavailableWarning') : undefined}
+            title={myBand ? t('schedule.myBand') : person.declined ? t('schedule.declined') : conflict ? t('schedule.unavailableWarning') : undefined}
             className={cx(
               'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] leading-tight whitespace-nowrap',
-              mine ? 'bg-indigo-600 font-semibold text-white' : 'bg-white/80 text-slate-800 ring-1 ring-slate-900/5',
+              mine ? 'bg-indigo-600 font-semibold text-white' : myBand ? 'bg-indigo-100 font-semibold text-indigo-900 ring-1 ring-indigo-400' : 'bg-white/80 text-slate-800 ring-1 ring-slate-900/5',
               person.declined && 'bg-rose-50 text-rose-700 line-through ring-rose-200',
             )}
           >
@@ -207,6 +208,13 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
     </span>
   )
 }
+
+/** V buňce je zapsaný vedoucí kapely, ve které hraju – sloužím tedy taky. */
+const isMyBand = (personId: string, cell: ScheduleCell, data: Schedule) =>
+  data.myBands.columnIds.includes(cell.columnId) && data.myBands.leaderIds.includes(personId)
+
+const servesIn = (cell: ScheduleCell, data: Schedule, myId?: string) =>
+  cell.people.some((p) => p.id === myId || (!p.declined && isMyBand(p.id, cell, data)))
 
 function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
   const { t } = useTranslation()
@@ -302,7 +310,7 @@ function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {days.map((day) => {
         const isNext = day.date === nextDay
-        const mine = day.cells.some((c) => c.people.some((p) => p.id === myId))
+        const mine = day.cells.some((c) => servesIn(c, data, myId))
         return (
           <article
             key={day.date}

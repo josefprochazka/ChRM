@@ -1,6 +1,7 @@
 using ChRM.Application.People;
 using ChRM.Domain.Audit;
 using ChRM.Domain.People;
+using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.Admin;
@@ -42,18 +43,15 @@ public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, boo
 public sealed record PermissionDto(
     string Key, string Description, string? Module, bool AdminOnly, IReadOnlyList<string> Requires, IReadOnlyList<string> MissingModules);
 
-/// <summary>Práva role. IsCustom = kostel si je změnil oproti výchozím.</summary>
-public sealed record RolePermissionsDto(string Role, bool IsEditable, bool IsCustom, IReadOnlyList<string> Permissions);
+/// <summary>Práva role. Name = název vlastní role (vestavěné si překládá web). IsCustom = kostel si je změnil oproti výchozím.</summary>
+public sealed record RolePermissionsDto(string Role, string? Name, bool IsEditable, bool IsCustom, IReadOnlyList<string> Permissions);
 
 /// <summary>Nová práva role; null = vrátit výchozí.</summary>
 public sealed record SetRolePermissionsRequest(IReadOnlyList<string>? Permissions);
 
-public sealed record ServiceSectionDto(string Section, string ServiceCode);
-
 public sealed record PermissionOverviewDto(
     IReadOnlyList<PermissionDto> Permissions,
     IReadOnlyList<RolePermissionsDto> Roles,
-    IReadOnlyList<ServiceSectionDto> Sections,
     int ActiveAdminCount);
 
 public sealed record AuditEntryDto(
@@ -77,9 +75,9 @@ internal sealed class SetRolesRequestValidator : AbstractValidator<SetRolesReque
     {
         RuleFor(x => x.Roles).NotNull();
         RuleForEach(x => x.Roles)
-            .Must(Domain.Access.Roles.IsKnown)
+            .Must(role => Domain.Access.Roles.IsAssignable(role) || ServiceType.IsValidCode(role))
             .WithMessage(_ => L.T(
-                $"Neznámá role. Povolené: {string.Join(", ", Domain.Access.Roles.All)}.",
-                $"Unknown role. Allowed: {string.Join(", ", Domain.Access.Roles.All)}."));
+                $"Neznámá role. Povolené: {string.Join(", ", Domain.Access.Roles.Assignable)}.",
+                $"Unknown role. Allowed: {string.Join(", ", Domain.Access.Roles.Assignable)}."));
     }
 }

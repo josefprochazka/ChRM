@@ -5,16 +5,17 @@ import { api } from '../../api/client'
 import { useAdminUsers, useApiMutation, usePermissionOverview } from '../../api/hooks'
 import type { AdminUser, Role } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
+import { Tag } from '../../components/Tag'
 import { Badge, Button, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
 import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
 
-// Bez role (a bez služby) člověk nic nevidí – čeká, až mu admin roli přidělí.
-const assignableRoles: Role[] = ['Clen', 'Hudebnik', 'Starsi', 'Vedouci', 'Admin']
+const shownRoles: Role[] = ['Neclen', 'Clen', 'Hudebnik', 'Sluzba', 'Starsi', 'Admin']
+// Plynou samy: nečlen nemá žádnou roli, služebník má nějakou službu.
+const derivedRoles: Role[] = ['Neclen', 'Sluzba']
 
 export function UsersPage() {
   const { t } = useTranslation()
   const users = useAdminUsers()
-  const overview = usePermissionOverview()
   const [search, setSearch] = useState('')
   const [onlyWithAccess, setOnlyWithAccess] = useState(false)
 
@@ -28,11 +29,6 @@ export function UsersPage() {
 
   return (
     <div className="space-y-4">
-      {overview.data && overview.data.activeAdminCount < 2 && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {t('admin.oneAdmin')}
-        </p>
-      )}
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <Input className="max-w-xs" placeholder={t('admin.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -73,7 +69,9 @@ export function UsersPage() {
 function UserRow({ user }: { user: AdminUser }) {
   const { t } = useTranslation()
   const { church: me } = useAuth()
-  const invalidate = [['admin-users'], ['admin-permissions'], ['me']]
+  const ownRoles = (usePermissionOverview().data?.roles ?? []).filter((r) => r.name)
+  const ownName = (role: Role) => ownRoles.find((r) => r.role === role)?.name
+  const invalidate = [['admin-users'], ['admin-permissions'], ['teams'], ['people'], ['me']]
   const grant = useApiMutation((sendInvitation: boolean) => api.post(`/api/admin/users/${user.personId}/access`, { sendInvitation }), invalidate)
   const revoke = useApiMutation(() => api.delete(`/api/admin/users/${user.personId}/access`), invalidate)
   const invite = useApiMutation(() => api.post(`/api/admin/users/${user.personId}/invitation`), invalidate)
@@ -81,7 +79,8 @@ function UserRow({ user }: { user: AdminUser }) {
   const error = grant.error ?? revoke.error ?? invite.error ?? setRoles.error
 
   const toggleRole = (role: Role, enabled: boolean) => {
-    const roles = enabled ? [...user.roles, role] : user.roles.filter((r) => r !== role)
+    const own = user.roles.filter((r) => !derivedRoles.includes(r))
+    const roles = enabled ? [...own, role] : own.filter((r) => r !== role)
     if (role === 'Admin' && enabled && !confirm(t('admin.promoteConfirm', { name: fullName(user) }))) return
     setRoles.mutate(roles)
   }
@@ -140,18 +139,20 @@ function UserRow({ user }: { user: AdminUser }) {
       <td className="align-top">
         {user.hasAccess && (
           <div className="space-y-1">
-            {assignableRoles.map((role) => {
+            {[...shownRoles, ...ownRoles.map((r) => r.role)].map((role) => {
+              if (derivedRoles.includes(role) && !user.roles.includes(role)) return null
               // Správce má všechna oprávnění – ostatní role mu jen ukážeme zaškrtnuté (neukládají se).
               const implied = role !== 'Admin' && user.roles.includes('Admin')
+              const fixed = implied || derivedRoles.includes(role)
               return (
-                <label key={role} className={implied ? 'flex items-center gap-2 text-slate-400' : 'flex items-center gap-2'} title={implied ? t('admin.impliedByAdmin') : undefined}>
+                <label key={role} className={fixed ? 'flex items-center gap-2 text-slate-400' : 'flex items-center gap-2'} title={implied ? t('admin.impliedByAdmin') : ownName(role) ? t('admin.roleHintOwn') : t(`admin.roleHint.${role}`)}>
                   <input
                     type="checkbox"
                     checked={implied || user.roles.includes(role)}
-                    disabled={implied || setRoles.isPending}
+                    disabled={fixed || setRoles.isPending}
                     onChange={(e) => toggleRole(role, e.target.checked)}
                   />
-                  {roleLabel[role]}
+                  {ownName(role) ?? roleLabel[role]}
                 </label>
               )
             })}
@@ -159,10 +160,8 @@ function UserRow({ user }: { user: AdminUser }) {
         )}
       </td>
       <td className="space-x-1 align-top">
-        {user.services.map((s) => (
-          <Badge key={s.id} color="indigo">
-            {s.name}
-          </Badge>
+        {user.services.filter((s) => s.kind !== 'Role').map((s) => (
+          <Tag key={s.id} name={s.name} color={s.color} />
         ))}
       </td>
       <td className="align-top text-xs text-slate-500">

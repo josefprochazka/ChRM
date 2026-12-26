@@ -5,6 +5,7 @@ using ChRM.Application.Common;
 using ChRM.Domain.Audit;
 using ChRM.Domain.Common;
 using ChRM.Domain.People;
+using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.People;
@@ -139,6 +140,7 @@ internal sealed class PeopleService(
         var serviceType = await serviceTypes.GetAsync(request.ServiceTypeId, cancellationToken)
             ?? throw new NotFoundException(L.T("Služba", "Service"), request.ServiceTypeId);
 
+        EnsureMayChange(serviceType);
         person.AssignService(serviceType, request.AssignedOn ?? clock.Today, currentUser.PersonId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceAssigned, currentUser.PersonId, personId, serviceType.Code, clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -153,6 +155,7 @@ internal sealed class PeopleService(
         var serviceType = await serviceTypes.GetAsync(serviceTypeId, cancellationToken)
             ?? throw new NotFoundException(L.T("Služba", "Service"), serviceTypeId);
 
+        EnsureMayChange(serviceType);
         person.RemoveService(serviceTypeId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceRemoved, currentUser.PersonId, personId, serviceType.Code, clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -163,6 +166,15 @@ internal sealed class PeopleService(
     /// <summary>Lidé s danou službou – oprávnění ke službě hlídá policy na endpointu.</summary>
     public Task<IReadOnlyList<PersonRefDto>> ListByServiceAsync(string serviceCode, CancellationToken cancellationToken) =>
         people.ListByServiceCodeAsync(serviceCode, cancellationToken);
+
+    /// <summary>Starší a vlastní role dávají práva, proto je smí určit jen správce.</summary>
+    private void EnsureMayChange(ServiceType serviceType)
+    {
+        if (serviceType.IsGuardedRole)
+        {
+            currentUser.EnsurePermission(Permissions.AccessManage);
+        }
+    }
 
     private async Task<Person> LoadAsync(Guid id, CancellationToken cancellationToken) =>
         await people.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), id);

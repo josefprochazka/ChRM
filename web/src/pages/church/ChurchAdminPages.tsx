@@ -266,7 +266,7 @@ function ColumnDialog({ column, onClose }: { column: ScheduleColumn | null; onCl
             <Field label={t('columns.service')}>
               <Select value={value.serviceTypeId ?? ''} onChange={(e) => set('serviceTypeId', e.target.value || null)}>
                 <option value="">{t('columns.noService')}</option>
-                {services.data?.map((s) => (
+                {services.data?.filter((s) => s.kind !== 'Role').map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>

@@ -1,17 +1,22 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
+using ChRM.Application.People;
 using ChRM.Domain.Audit;
 using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.ServiceTypes;
 
-public sealed record ServiceTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive, int PeopleCount);
+public sealed record ServiceTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive, int PeopleCount, ServiceKind Kind, string Color);
 
-public sealed record CreateServiceTypeRequest(string Code, string Name, string? Description);
+/// <summary>Skupina na stránce „Kdo je kdo“.</summary>
+public sealed record TeamDto(Guid Id, string Code, string Name, ServiceKind Kind, string Color, IReadOnlyList<PersonRefDto> People);
 
-public sealed record UpdateServiceTypeRequest(string Name, string? Description, bool IsActive);
+public sealed record CreateServiceTypeRequest(
+    string Code, string Name, string? Description, ServiceKind Kind = ServiceKind.Service, string Color = "indigo");
+
+public sealed record UpdateServiceTypeRequest(string Name, string? Description, bool IsActive, string Color);
 
 internal sealed class CreateServiceTypeRequestValidator : AbstractValidator<CreateServiceTypeRequest>
 {
@@ -37,6 +42,9 @@ public interface IServiceTypeService
 {
     Task<IReadOnlyList<ServiceTypeDto>> ListAsync(bool includeInactive, CancellationToken cancellationToken);
 
+    /// <summary>„Kdo je kdo“: starší, vedoucí a služby i s lidmi.</summary>
+    Task<IReadOnlyList<TeamDto>> ListTeamsAsync(CancellationToken cancellationToken);
+
     Task<ServiceTypeDto> CreateAsync(CreateServiceTypeRequest request, CancellationToken cancellationToken);
 
     Task<ServiceTypeDto> UpdateAsync(Guid id, UpdateServiceTypeRequest request, CancellationToken cancellationToken);
@@ -52,10 +60,24 @@ internal sealed class ServiceTypeService(
     IValidator<CreateServiceTypeRequest> createValidator,
     IValidator<UpdateServiceTypeRequest> updateValidator) : IServiceTypeService
 {
+    private const int MaxChurchRoles = 10;
+
     public Task<IReadOnlyList<ServiceTypeDto>> ListAsync(bool includeInactive, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.PeopleDirectory);
         return serviceTypes.ListAsync(includeInactive && currentUser.HasPermission(Permissions.ServiceTypesManage), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TeamDto>> ListTeamsAsync(CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.TeamsRead);
+        var teams = await serviceTypes.ListTeamsAsync(cancellationToken);
+
+        // Vedení první a starší v něm úplně nahoře, zbytek podle abecedy.
+        return [.. teams
+            .OrderByDescending(t => t.Kind)
+            .ThenByDescending(t => t.Code == WellKnownServices.Elder)
+            .ThenBy(t => t.Name, StringComparer.CurrentCulture)];
     }
 
     public async Task<ServiceTypeDto> CreateAsync(CreateServiceTypeRequest request, CancellationToken cancellationToken)
@@ -63,10 +85,16 @@ internal sealed class ServiceTypeService(
         currentUser.EnsurePermission(Permissions.ServiceTypesManage);
         await createValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var serviceType = ServiceType.Create(request.Code, request.Name, request.Description);
+        var serviceType = ServiceType.Create(request.Code, request.Name, request.Description, request.Kind, request.Color);
         if (await serviceTypes.CodeExistsAsync(serviceType.Code, cancellationToken))
         {
             throw new ConflictException(L.T("Služba s tímto kódem už existuje.", "A service with this code already exists."));
+        }
+
+        if (request.Kind == ServiceKind.Role
+            && (await serviceTypes.ListAsync(includeInactive: true, cancellationToken)).Count(s => s.Kind == ServiceKind.Role) >= MaxChurchRoles)
+        {
+            throw new DomainException(L.T($"Vlastních rolí může být nejvýš {MaxChurchRoles}.", $"There can be at most {MaxChurchRoles} custom roles."));
         }
 
         serviceTypes.Add(serviceType);
@@ -82,7 +110,7 @@ internal sealed class ServiceTypeService(
         await updateValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var serviceType = await serviceTypes.GetAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Služba", "Service"), id);
-        serviceType.Update(request.Name, request.Description);
+        serviceType.Update(request.Name, request.Description, request.Color);
         serviceType.SetActive(request.IsActive);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceTypeChanged, currentUser.PersonId, null, serviceType.Code, clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);

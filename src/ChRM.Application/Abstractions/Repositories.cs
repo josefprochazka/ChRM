@@ -61,6 +61,9 @@ public interface IPersonRepository
 
     Task<IReadOnlyList<string>> GetServiceCodesAsync(Guid personId, CancellationToken cancellationToken);
 
+    /// <summary>Štítky člověka (služby, vedení, vlastní role).</summary>
+    Task<IReadOnlyList<ServiceTagDto>> ListTagsAsync(Guid personId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Guid>> GetServiceTypeIdsAsync(Guid personId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AdminPersonRow>> ListForAdminAsync(CancellationToken cancellationToken);
@@ -104,11 +107,16 @@ public interface IServiceTypeRepository
 {
     Task<ServiceType?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<ServiceType?> GetByCodeAsync(string code, CancellationToken cancellationToken);
+
     Task<bool> CodeExistsAsync(string code, CancellationToken cancellationToken);
 
     void Add(ServiceType serviceType);
 
     Task<IReadOnlyList<ServiceTypeDto>> ListAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    /// <summary>Aktivní služby a vedení i s lidmi (bez odebraných).</summary>
+    Task<IReadOnlyList<TeamDto>> ListTeamsAsync(CancellationToken cancellationToken);
 }
 
 public interface INoteRepository
@@ -171,6 +179,8 @@ public interface IScheduleRepository
     /// <summary>Dny v období i s buňkami (sledované) – pro import.</summary>
     Task<IReadOnlyList<ScheduleDay>> GetDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    Task<MyBandsDto> GetMyBandsAsync(Guid personId, CancellationToken cancellationToken);
+
     void AddDay(ScheduleDay day);
 
     void RemoveDay(ScheduleDay day);
@@ -181,6 +191,7 @@ public interface IScheduleRepository
     /// <summary>Dny v období, které mají zapsané písně.</summary>
     Task<IReadOnlySet<DateOnly>> ListSongDatesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    /// <summary>Služby člověka – i ty, kde je v rozpisu jen vedoucí jeho kapely.</summary>
     Task<IReadOnlyList<MyDutyDto>> ListDutiesAsync(Guid personId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken);

@@ -63,9 +63,9 @@ internal static class DemoDataSeeder
         }
 
         founder.AssignService(services["kazatel"], today.AddYears(-1), founder.Id);
-        var jan = Add("Jan", "Novák", "vedouci@chrm.local", MembershipStatus.Member, "kazatel", "technika");
+        var jan = Add("Jan", "Novák", "vedouci@chrm.local", MembershipStatus.Member, "kazatel", "technika", "starsi", "vedouci-skupinky");
         var marie = Add("Marie", "Dvořáková", "clen@chrm.local", MembershipStatus.Member, "hudebnik", "vyznavac");
-        var david = Add("David", "Černý", null, MembershipStatus.Member, "hudebnik");
+        var david = Add("David", "Černý", null, MembershipStatus.Member, "hudebnik", "vedouci-kapely");
         var tomas = Add("Tomáš", "Král", null, MembershipStatus.Member, "technika");
         var eva = Add("Eva", "Malá", null, MembershipStatus.Member, "detska-sluzba");
         var lucie = Add("Lucie", "Horáková", null, MembershipStatus.Member, "detska-sluzba", "vitac");
@@ -76,7 +76,7 @@ internal static class DemoDataSeeder
         var tereza = Add("Tereza", "Šťastná", null, MembershipStatus.NonMember);
         tereza.FillMissing(null, today.AddDays(-20), now);
 
-        foreach (var (person, role) in new[] { (jan, Roles.Leader), (marie, Roles.Member) })
+        foreach (var (person, role) in new[] { (jan, Roles.Member), (marie, Roles.Member) })
         {
             var user = new AppUser
             {

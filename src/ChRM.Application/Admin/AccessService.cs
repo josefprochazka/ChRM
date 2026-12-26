@@ -1,9 +1,11 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
+using ChRM.Application.ServiceTypes;
 using ChRM.Domain.Access;
 using ChRM.Domain.Audit;
 using ChRM.Domain.People;
+using ChRM.Domain.Services;
 using FluentValidation;
 
 namespace ChRM.Application.Admin;
@@ -35,6 +37,7 @@ public interface IAccessService
 internal sealed class AccessService(
     IPersonRepository people,
     IOrganizationRepository organizations,
+    IServiceTypeRepository serviceTypes,
     IAccountService accounts,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
@@ -53,10 +56,9 @@ internal sealed class AccessService(
         return [.. rows.Select(row =>
         {
             accountsByPerson.TryGetValue(row.PersonId, out var account);
-            var roles = row.HasAccess ? row.Roles : [];
+            IReadOnlyList<string> roles = row.HasAccess ? Roles.Of(row.Roles, row.Services.Select(s => (s.Code, s.Kind))) : [];
             var serviceCodes = row.Services.Select(s => s.Code).ToHashSet(StringComparer.Ordinal);
             var isAdmin = roles.Contains(Roles.Admin);
-            IReadOnlyList<string> effectiveRoles = row.HasAccess && row.Services.Count > 0 ? [.. roles, Roles.Serving] : roles;
 
             return new AdminUserDto(
                 row.PersonId,
@@ -70,7 +72,7 @@ internal sealed class AccessService(
                 row.Services,
                 roles,
                 account is null ? null : new AccountStatusDto(account.HasPassword, account.HasGoogleLogin, account.EmailConfirmed, account.IsLockedOut),
-                [.. RolePermissions.Effective(effectiveRoles, currentUser.Modules, customPermissions).Order(StringComparer.Ordinal)],
+                [.. RolePermissions.Effective(roles, currentUser.Modules, customPermissions).Order(StringComparer.Ordinal)],
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)]);
@@ -96,15 +98,17 @@ internal sealed class AccessService(
             })
             .ToList();
         var roles = Roles.Configurable.Append(Roles.Admin)
+            .Select(role => (Code: role, Name: (string?)null))
+            .Concat((await ListChurchRolesAsync(cancellationToken)).Select(r => (r.Code, Name: (string?)r.Name)))
             .Select(role => new RolePermissionsDto(
-                role,
-                role != Roles.Admin,
-                custom?.ContainsKey(role) == true,
-                [.. Permissions.All.Where(RolePermissions.ForRole(role, custom).Contains)]))
+                role.Code,
+                role.Name,
+                role.Code != Roles.Admin,
+                custom?.ContainsKey(role.Code) == true,
+                [.. Permissions.All.Where(RolePermissions.ForRole(role.Code, custom).Contains)]))
             .ToList();
-        var sections = ServiceSections.RequiredServiceCodes.Select(s => new ServiceSectionDto(s.Key, s.Value)).ToList();
 
-        return new PermissionOverviewDto(permissions, roles, sections, await people.CountActiveAdminsAsync(cancellationToken));
+        return new PermissionOverviewDto(permissions, roles, await people.CountActiveAdminsAsync(cancellationToken));
     }
 
     public async Task<PermissionOverviewDto> SetRolePermissionsAsync(string role, SetRolePermissionsRequest request, CancellationToken cancellationToken)
@@ -119,9 +123,10 @@ internal sealed class AccessService(
         }
 
         var church = await organizations.GetCurrentAsync(cancellationToken);
+        var isChurchRole = (await ListChurchRolesAsync(cancellationToken)).Any(r => r.Code == role);
         var before = RolePermissions.ForRole(role, church.CustomRolePermissions);
         var desired = request.Permissions is null ? null : PermissionRules.Complete(request.Permissions);
-        church.SetRolePermissions(role, desired is null || RolePermissions.ForRole(role).SetEquals(desired) ? null : desired);
+        church.SetRolePermissions(role, desired is null || RolePermissions.ForRole(role).SetEquals(desired) ? null : desired, isChurchRole);
 
         var after = RolePermissions.ForRole(role, church.CustomRolePermissions);
         var changes = after.Except(before).Select(p => $"+{p}").Concat(before.Except(after).Select(p => $"-{p}")).ToList();
@@ -209,14 +214,45 @@ internal sealed class AccessService(
             await LastAdminGuard.EnsureNotLastAdminAsync(people, person, cancellationToken);
         }
 
-        person.SetRoles(request.Roles, clock.Now);
+        person.SetRoles(request.Roles.Intersect(Roles.Stored), clock.Now);
+        var added = person.Roles.Except(before).ToList();
+        var removed = before.Except(person.Roles).ToList();
 
-        foreach (var role in person.Roles.Except(before))
+        // Hudebník, starší a vlastní role = členství ve skupině, ne další údaj u osoby.
+        var churchRoles = (await ListChurchRolesAsync(cancellationToken)).Select(r => r.Code).ToList();
+        if (request.Roles.FirstOrDefault(r => !Roles.IsAssignable(r) && !churchRoles.Contains(r, StringComparer.Ordinal)) is { } unknown)
+        {
+            throw new NotFoundException(L.T("Role", "Role"), unknown);
+        }
+
+        foreach (var role in Roles.Assignable.Where(r => Roles.ServiceCodeOf(r) is not null).Concat(churchRoles))
+        {
+            var service = await serviceTypes.GetByCodeAsync(Roles.ServiceCodeOf(role) ?? role, cancellationToken)
+                ?? throw new NotFoundException(L.T("Služba", "Service"), role);
+            var wanted = request.Roles.Contains(role, StringComparer.Ordinal);
+            if (wanted == person.HasService(service.Id))
+            {
+                continue;
+            }
+
+            if (wanted)
+            {
+                person.AssignService(service, clock.Today, currentUser.PersonId);
+                added.Add(role);
+            }
+            else
+            {
+                person.RemoveService(service.Id);
+                removed.Add(role);
+            }
+        }
+
+        foreach (var role in added)
         {
             auditLog.Add(AuditLogEntry.Create(AuditAction.RoleAdded, currentUser.PersonId, personId, role, clock.Now));
         }
 
-        foreach (var role in before.Except(person.Roles))
+        foreach (var role in removed)
         {
             auditLog.Add(AuditLogEntry.Create(AuditAction.RoleRemoved, currentUser.PersonId, personId, role, clock.Now));
         }
@@ -236,6 +272,10 @@ internal sealed class AccessService(
         auditLog.Add(AuditLogEntry.Create(AuditAction.InvitationSent, currentUser.PersonId, person.Id, null, clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Role, které si kostel přidal sám.</summary>
+    private async Task<IReadOnlyList<ServiceTypeDto>> ListChurchRolesAsync(CancellationToken cancellationToken) =>
+        [.. (await serviceTypes.ListAsync(includeInactive: false, cancellationToken)).Where(s => s.Kind == ServiceKind.Role)];
 
     private async Task<Person> LoadAsync(Guid personId, CancellationToken cancellationToken) =>
         await people.GetAsync(personId, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), personId);

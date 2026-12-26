@@ -1,4 +1,5 @@
 using ChRM.Domain.Common;
+using ChRM.Domain.Services;
 
 namespace ChRM.Domain.Schedule;
 
@@ -8,17 +9,23 @@ namespace ChRM.Domain.Schedule;
 /// </summary>
 public static class ChurchDefaults
 {
-    public static IReadOnlyList<(string Code, string Name)> ServiceTypes() =>
+    public static IReadOnlyList<ServiceTemplate> ServiceTypes() =>
     [
-        ("kazatel", L.T("Kazatel", "Preacher")),
-        ("hudebnik", L.T("Hudebník", "Musician")),
-        ("vyznavac", L.T("Vyznavač", "Confession leader")),
-        ("detska-sluzba", L.T("Dětská služba", "Children's ministry")),
-        ("tlumocnik", L.T("Tlumočník", "Interpreter")),
-        ("technika", L.T("Zvukař / technika", "Sound / tech")),
-        ("vitac", L.T("Vítač", "Greeter")),
-        ("kava", L.T("Káva", "Coffee")),
+        new(WellKnownServices.Elder, L.T("Starší", "Elder"), "violet", ServiceKind.Leadership),
+        new(WellKnownServices.BandLeader, L.T("Vedoucí kapely", "Band leader"), "pink", ServiceKind.Leadership),
+        new(WellKnownServices.GroupLeader, L.T("Vedoucí skupinky", "Group leader"), "teal", ServiceKind.Leadership),
+        new(WellKnownServices.ServiceLeader, L.T("Vedoucí služby", "Ministry leader"), "orange", ServiceKind.Leadership),
+        new("kazatel", L.T("Kazatel", "Preacher"), "indigo"),
+        new(WellKnownServices.Musician, L.T("Hudebník", "Musician"), "sky"),
+        new("vyznavac", L.T("Vyznavač", "Confession leader"), "rose"),
+        new("detska-sluzba", L.T("Dětská služba", "Children's ministry"), "amber"),
+        new("tlumocnik", L.T("Tlumočník", "Interpreter"), "lime"),
+        new("technika", L.T("Zvukař / technika", "Sound / tech"), "slate"),
+        new("vitac", L.T("Vítač", "Greeter"), "emerald"),
+        new("kava", L.T("Káva", "Coffee"), "orange"),
     ];
+
+    public sealed record ServiceTemplate(string Code, string Name, string Color, ServiceKind Kind = ServiceKind.Service);
 
     /// <summary>Sloupce rozpisu: název, popisek, barva, typ, kód navázané služby, samopřihlášení.</summary>
     public static IReadOnlyList<ColumnTemplate> ScheduleColumns() =>

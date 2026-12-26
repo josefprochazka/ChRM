@@ -10,6 +10,9 @@ import { PersonPicker } from '../components/PersonPicker'
 import { Avatar, Badge, Button, Card, Empty, ErrorMessage, Field, Input, Modal, PageHeader, Spinner } from '../components/ui'
 import { fullName } from '../lib/labels'
 
+/** Kapela určuje i to, kdo má v rozpisu službu, a označení vedoucích. */
+const bandQueries = [['bands'], ['my-schedule'], ['schedule'], ['teams'], ['admin-users']]
+
 /** Modul Kapely – hudebníci vidí, kdo hraje v které kapele a kdo ji vede. Spravuje admin. */
 export function BandsPage() {
   const { t } = useTranslation()
@@ -60,9 +63,9 @@ function BandCard({ band, canManage, onEdit }: { band: Band; canManage: boolean;
   const setMember = useApiMutation(
     (m: { personId: string; instrument: string | null; isLeader: boolean }) =>
       api.put(`/api/bands/${band.id}/members/${m.personId}`, { instrument: m.instrument, isLeader: m.isLeader }),
-    [['bands']],
+    bandQueries,
   )
-  const removeMember = useApiMutation((personId: string) => api.delete(`/api/bands/${band.id}/members/${personId}`), [['bands']])
+  const removeMember = useApiMutation((personId: string) => api.delete(`/api/bands/${band.id}/members/${personId}`), bandQueries)
   const leaders = band.members.filter((m) => m.isLeader)
 
   return (
@@ -82,6 +85,11 @@ function BandCard({ band, canManage, onEdit }: { band: Band; canManage: boolean;
           <Crown size={15} className="text-amber-500" />
           <span className="text-slate-500">{t('bands.leaders')}:</span>
           <span className="font-semibold">{leaders.map(fullName).join(', ')}</span>
+        </p>
+      )}
+      {canManage && leaders.length === 0 && band.members.length > 0 && (
+        <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <Crown size={15} className="shrink-0" /> {t('bands.chooseLeader')}
         </p>
       )}
       {band.members.length === 0 ? (
@@ -177,9 +185,9 @@ function BandForm({ band, onClose }: { band?: Band; onClose: () => void }) {
   const [note, setNote] = useState(band?.note ?? '')
   const save = useApiMutation(
     () => (band ? api.put(`/api/bands/${band.id}`, { name, note: note || null }) : api.post('/api/bands', { name, note: note || null })),
-    [['bands']],
+    bandQueries,
   )
-  const remove = useApiMutation(() => api.delete(`/api/bands/${band!.id}`), [['bands']])
+  const remove = useApiMutation(() => api.delete(`/api/bands/${band!.id}`), bandQueries)
 
   return (
     <Modal

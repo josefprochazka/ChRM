@@ -26,6 +26,7 @@ import type {
   PersonListItem,
   PersonRef,
   ServiceType,
+  Team,
   WeekAttendance,
 } from './types'
 
@@ -48,6 +49,9 @@ export const useServiceTypes = (includeInactive = false) =>
     queryFn: () => api.get<ServiceType[]>(`/api/service-types${query({ includeInactive })}`),
     staleTime: 5 * 60_000,
   })
+
+/** Starší, vedoucí a služby i s lidmi. */
+export const useTeams = () => useQuery({ queryKey: ['teams'], queryFn: () => api.get<Team[]>('/api/service-types/teams') })
 
 export const useGroups = (filter: { search?: string; leaderPersonId?: string; includeArchived?: boolean } = {}) =>
   useQuery({ queryKey: ['groups', filter], queryFn: () => api.get<GroupListItem[]>(`/api/groups${query(filter)}`) })

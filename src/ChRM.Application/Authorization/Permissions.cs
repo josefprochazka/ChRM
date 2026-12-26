@@ -66,35 +66,43 @@ public static class Permissions
     /// <summary>Zakládání kapel, členové a vedoucí.</summary>
     public const string BandsManage = "bands.manage";
 
+    /// <summary>„Kdo je kdo“ – kdo patří ke starším, hudebníkům, vedoucím a do služeb (jen jména).</summary>
+    public const string TeamsRead = "teams.read";
+
     public static IReadOnlyList<string> All { get; } =
     [
-        ScheduleRead, ScheduleEdit, ScheduleSetup, PeopleDirectory, PeopleDetails, PeopleManage, PeopleImport,
-        GroupsManage, GroupsLead, NotesReadAll, CareManage, ServiceTypesManage, AccessManage, ChurchManage, AuditRead,
-        EldersNotes, SongsRead, SongsEdit, BandsRead, BandsManage,
+        ScheduleRead, ScheduleEdit, ScheduleSetup,
+        SongsRead, SongsEdit,
+        BandsRead, BandsManage,
+        PeopleDirectory, PeopleDetails, NotesReadAll, CareManage,
+        GroupsLead, GroupsManage,
+        EldersNotes,
+        TeamsRead, PeopleManage, ChurchManage, PeopleImport, ServiceTypesManage, AccessManage, AuditRead,
     ];
 
     public static string Describe(string permission) => permission switch
     {
-        ScheduleRead => L.T("Rozpis služeb (čtení, moje služby)", "Duty rota (read, my duties)"),
-        ScheduleEdit => L.T("Plánování rozpisu služeb", "Planning the duty rota"),
-        ScheduleSetup => L.T("Nastavení rozpisu (sloupce, import)", "Rota setup (columns, import)"),
-        PeopleDirectory => L.T("Seznam lidí (jméno, štítek, služby)", "People directory (name, label, services)"),
-        PeopleDetails => L.T("Detail osoby, kontakt, filtry, noví příchozí", "Person detail, contact, filters, newcomers"),
-        PeopleManage => L.T("Správa lidí a jejich služeb", "Managing people and their services"),
-        PeopleImport => L.T("Import lidí z CSV", "Importing people from CSV"),
-        GroupsManage => L.T("Správa všech skupinek a docházky", "Managing all groups and attendance"),
-        GroupsLead => L.T("Vedení vlastní skupinky (členové, docházka)", "Leading own group (members, attendance)"),
-        NotesReadAll => L.T("Poznámky ke všem lidem", "Notes on everyone"),
-        CareManage => L.T("Přiřazení, kdo se komu věnuje", "Assigning who cares for whom"),
-        ServiceTypesManage => L.T("Číselník služeb", "Service types"),
-        AccessManage => L.T("Přístupy, role, pozvánky a žádosti o vstup", "Access, roles, invitations and join requests"),
-        ChurchManage => L.T("Nastavení kostela a pozvánkový odkaz", "Church settings and invite link"),
-        AuditRead => L.T("Auditní záznam", "Audit log"),
-        EldersNotes => L.T("Zápisky ze staršovstva", "Elders' meeting notes"),
-        SongsRead => L.T("Písně (čtení, statistiky)", "Songs (read, statistics)"),
-        SongsEdit => L.T("Zapisování písní a co se zpívalo", "Editing songs and what was sung"),
-        BandsRead => L.T("Kapely a jejich vedoucí", "Bands and their leaders"),
-        BandsManage => L.T("Správa kapel", "Managing bands"),
+        ScheduleRead => L.T("Vidí rozpis a svoje služby", "See the rota and own duties"),
+        ScheduleEdit => L.T("Plánuje rozpis (lidi, písně)", "Plan the rota (people, songs)"),
+        ScheduleSetup => L.T("Nastavuje sloupce a import rozpisu", "Set up rota columns and import"),
+        PeopleDirectory => L.T("Vidí seznam lidí", "See the people list"),
+        PeopleDetails => L.T("Vidí kontakty a detail lidí", "See contacts and details"),
+        PeopleManage => L.T("Upravuje lidi, služby a vedoucí", "Edit people, services and leaders"),
+        PeopleImport => L.T("Importuje lidi z CSV", "Import people from CSV"),
+        GroupsManage => L.T("Spravuje všechny skupinky", "Manage all groups"),
+        GroupsLead => L.T("Zapisuje do skupinky, kterou vede", "Record the group they lead"),
+        NotesReadAll => L.T("Vidí poznámky ke všem lidem", "See notes on everyone"),
+        CareManage => L.T("Určuje, kdo se komu věnuje", "Assign who cares for whom"),
+        ServiceTypesManage => L.T("Upravuje seznam služeb", "Edit the list of services"),
+        AccessManage => L.T("Dává přístupy a role", "Grant access and roles"),
+        ChurchManage => L.T("Mění nastavení kostela a pozvánkový odkaz", "Change church settings and invite link"),
+        AuditRead => L.T("Vidí záznam změn (audit)", "See the audit log"),
+        EldersNotes => L.T("Čte a píše zápisky staršovstva", "Read and write elders’ notes"),
+        SongsRead => L.T("Vidí písně a co se kdy hrálo", "See songs and when they were sung"),
+        SongsEdit => L.T("Upravuje písně a co se hrálo", "Edit songs and what was sung"),
+        BandsRead => L.T("Vidí kapely", "See bands"),
+        BandsManage => L.T("Spravuje kapely", "Manage bands"),
+        TeamsRead => L.T("Vidí, kdo je kdo (služby a vedení)", "See who is who (services and leadership)"),
         _ => permission,
     };
 }

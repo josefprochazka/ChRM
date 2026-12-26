@@ -5,7 +5,7 @@ import type { ChurchMe } from '../api/types'
 // z oprávnění, která vrátil server (/api/account → otevřený kostel). Server kontroluje vše znovu, UI jen skrývá.
 
 type Action = 'read' | 'readDetails' | 'manage' | 'import' | 'lead' | 'view' | 'edit' | 'setup'
-type SubjectName = 'Person' | 'Group' | 'Note' | 'Care' | 'ServiceType' | 'Access' | 'Audit' | 'Section' | 'Schedule' | 'Church' | 'Elders' | 'Song' | 'Band' | 'all'
+type SubjectName = 'Person' | 'Group' | 'Note' | 'Care' | 'ServiceType' | 'Access' | 'Audit' | 'Section' | 'Schedule' | 'Church' | 'Elders' | 'Song' | 'Band' | 'Team' | 'all'
 
 // Konkrétní objekty pro podmínky: skupinka podle id, sekce podle klíče.
 type Subject =
@@ -47,6 +47,7 @@ export function defineAbilityFor(me: ChurchMe | null): AppAbility {
   if (has('elders.notes')) can('read', 'Elders')
   if (has('songs.read')) can('read', 'Song')
   if (has('songs.edit')) can('edit', 'Song')
+  if (has('teams.read')) can('read', 'Team')
   if (has('bands.read')) can('read', 'Band')
   if (has('bands.manage')) can('manage', 'Band')
 

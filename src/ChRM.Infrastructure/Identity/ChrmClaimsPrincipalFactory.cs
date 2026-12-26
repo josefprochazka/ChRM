@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using ChRM.Application.Authorization;
+using ChRM.Domain.Services;
 using ChRM.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -30,17 +31,7 @@ public sealed class ChrmClaimsPrincipalFactory(
         {
             identity.AddClaim(new Claim(ChrmClaimTypes.PersonId, membership.PersonId.ToString("D", CultureInfo.InvariantCulture)));
             identity.AddClaim(new Claim(ChrmClaimTypes.OrganizationId, membership.OrganizationId.ToString("D", CultureInfo.InvariantCulture)));
-            List<string> roles = [.. membership.Roles];
-            if (membership.HasServices)
-            {
-                roles.Add(Domain.Access.Roles.Serving);
-            }
-
-            if (membership.LeadsBand)
-            {
-                roles.Add(Domain.Access.Roles.BandLeader);
-            }
-
+            var roles = Domain.Access.Roles.Of(membership.Roles, membership.Services);
             foreach (var role in roles)
             {
                 identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, role));
@@ -79,16 +70,16 @@ public sealed class ChrmClaimsPrincipalFactory(
             return null;
         }
 
-        var hasServices = await db.PersonServices
+        var services = await db.PersonServices
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
-            .AnyAsync(s => s.PersonId == chosen.Id && s.OrganizationId == chosen.OrganizationId && s.ServiceType.IsActive);
-        var leadsBand = await db.BandMembers
-            .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
-            .AnyAsync(m => m.PersonId == chosen.Id && m.OrganizationId == chosen.OrganizationId && m.IsLeader);
-        return new ChurchMembership(chosen.Id, chosen.OrganizationId, chosen.Roles, hasServices, leadsBand, chosen.Modules, chosen.CustomRolePermissions);
+            .Where(s => s.PersonId == chosen.Id && s.OrganizationId == chosen.OrganizationId && s.ServiceType.IsActive)
+            .Select(s => new { s.ServiceType.Code, s.ServiceType.Kind })
+            .ToListAsync();
+        return new ChurchMembership(
+            chosen.Id, chosen.OrganizationId, chosen.Roles, [.. services.Select(s => (s.Code, s.Kind))], chosen.Modules, chosen.CustomRolePermissions);
     }
 
     internal sealed record ChurchMembership(
-        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, bool HasServices, bool LeadsBand, IReadOnlyList<string> Modules,
+        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, IReadOnlyList<(string Code, ServiceKind Kind)> Services, IReadOnlyList<string> Modules,
         IReadOnlyDictionary<string, List<string>>? CustomRolePermissions);
 }

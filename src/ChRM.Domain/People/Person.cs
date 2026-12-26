@@ -198,7 +198,10 @@ public sealed class Person : OrganizationScopedEntity
 
     public bool HasRole(string role) => HasAccess && Roles.Contains(role, StringComparer.Ordinal);
 
-    /// <summary>Nastaví role v kostele. Prázdný seznam = přístup bez role (čeká na přiřazení).</summary>
+    /// <summary>
+    /// Nastaví uložené role (správce, člen). Hudebník a starší plynou ze služeb – viz <see cref="Access.Roles.Of"/>.
+    /// Prázdný seznam = přístup bez role (nečlen).
+    /// </summary>
     public void SetRoles(IEnumerable<string> roles, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(roles);
@@ -208,13 +211,13 @@ public sealed class Person : OrganizationScopedEntity
         }
 
         var desired = roles.Distinct(StringComparer.Ordinal).ToList();
-        if (desired.FirstOrDefault(r => !Access.Roles.IsKnown(r)) is { } unknown)
+        if (desired.FirstOrDefault(r => !Access.Roles.Stored.Contains(r, StringComparer.Ordinal)) is { } unknown)
         {
             throw new DomainException(L.T($"Neznámá role {unknown}.", $"Unknown role {unknown}."));
         }
 
         // Stabilní pořadí kvůli porovnávání a zobrazení.
-        Roles = [.. Access.Roles.All.Where(desired.Contains)];
+        Roles = [.. Access.Roles.Stored.Where(desired.Contains)];
         UpdatedAt = now;
     }
 
@@ -265,6 +268,8 @@ public sealed class Person : OrganizationScopedEntity
         _services.Add(assignment);
         return assignment;
     }
+
+    public bool HasService(Guid serviceTypeId) => _services.Exists(s => s.ServiceTypeId == serviceTypeId);
 
     public void RemoveService(Guid serviceTypeId)
     {

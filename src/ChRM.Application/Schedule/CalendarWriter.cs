@@ -27,7 +27,8 @@ public static class CalendarWriter
         var stamp = now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         foreach (var duty in duties.Where(d => !d.Declined))
         {
-            var summary = duty.DayTitle is null ? duty.ColumnName : $"{duty.ColumnName} – {duty.DayTitle}";
+            var name = duty.Band is null ? duty.ColumnName : $"{L.T("Kapela", "Band")}: {duty.Band}";
+            var summary = duty.DayTitle is null ? name : $"{name} – {duty.DayTitle}";
             var description = new List<string>();
             if (duty.Text is not null)
             {

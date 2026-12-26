@@ -166,6 +166,50 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     private sealed record SongId(Guid Id);
 
     [Fact]
+    public async Task Whole_band_serves_when_its_leader_is_on_the_rota()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (leaderId, _) = await factory.CreateUserAsync("Kapelnik");
+        var (memberId, memberEmail) = await factory.CreateUserAsync("Basak");
+        using var member = await factory.LoginAsAsync(memberEmail);
+        var band = await admin.PostJsonAsync<SongId>("/api/bands", new { name = "Kapela Test" });
+        await SetMemberAsync(leaderId, false);
+        await SetMemberAsync(memberId, false);
+        var schedule = await admin.GetJsonAsync<ScheduleDto>("/api/schedule");
+        var column = schedule.Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader");
+        var sermon = schedule.Columns.Single(c => c.Name is "Kázání" or "Sermon");
+        var date = schedule.Days[^8].Date;
+        await PutAsync(column.Id, leaderId);
+        await PutAsync(sermon.Id, leaderId);
+
+        // Dokud kapela nemá určeného vedoucího, zastupuje ji kdokoli z ní. Jiný sloupec (kázání) se kapely netýká.
+        var duty = Assert.Single(await DutiesAsync());
+        Assert.Equal((date, column.Id, "Kapela Test"), (duty.Date, duty.ColumnId, duty.Band));
+        Assert.Equal(leaderId, Assert.Single(duty.With).Id);
+        Assert.Contains(leaderId, (await member.GetJsonAsync<ScheduleDto>("/api/schedule")).MyBands.LeaderIds);
+
+        // S určeným vedoucím platí jen on.
+        await SetMemberAsync(memberId, true);
+        Assert.Empty(await DutiesAsync());
+        await SetMemberAsync(leaderId, true);
+        Assert.Single(await DutiesAsync());
+
+        // Kdo je zapsaný sám, má službu jen jednou.
+        await PutAsync(column.Id, leaderId, memberId);
+        Assert.Null(Assert.Single(await DutiesAsync()).Band);
+
+        async Task<IReadOnlyList<MyDutyDto>> DutiesAsync() => (await member.GetJsonAsync<MyScheduleDto>("/api/schedule/my")).Duties;
+
+        async Task SetMemberAsync(Guid personId, bool isLeader) => Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await admin.PutAsync($"/api/bands/{band.Id}/members/{personId}", new { instrument = (string?)null, isLeader })).StatusCode);
+
+        async Task PutAsync(Guid columnId, params Guid[] personIds) => Assert.Equal(
+            HttpStatusCode.OK,
+            (await admin.PutAsync("/api/schedule/cells", new { date, columnId, personIds, text = (string?)null })).StatusCode);
+    }
+
+    [Fact]
     public async Task Songs_are_picked_right_in_the_rota_cell()
     {
         using var admin = await factory.LoginAsAsync("admin@chrm.local");

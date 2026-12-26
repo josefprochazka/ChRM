@@ -11,6 +11,7 @@ import { GuidePage } from './pages/GuidePage'
 import { GroupsPage } from './pages/GroupsPage'
 import { ChurchHomePage, ExternalAppPage, HomePage } from './pages/HomePage'
 import { SongPage } from './pages/SongPage'
+import { TeamsPage } from './pages/TeamsPage'
 import { SongsPage } from './pages/SongsPage'
 import { BandsPage } from './pages/BandsPage'
 import { PeoplePage } from './pages/PeoplePage'
@@ -46,6 +47,7 @@ export function App() {
           <Route element={<RequireChurch />}>
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="my" element={<MySchedulePage />} />
+            <Route path="who" element={<TeamsPage />} />
             <Route path="people" element={<PeoplePage />} />
             <Route path="people/:id" element={<PersonDetailPage />} />
             <Route path="groups" element={<GroupsPage />} />

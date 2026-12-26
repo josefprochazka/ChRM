@@ -43,11 +43,19 @@ public sealed record ScheduleDto(
     IReadOnlyList<ScheduleDayDto> Days,
     IReadOnlyList<UnavailabilityDto> Unavailability,
     bool CanEdit,
-    bool CanSetup);
+    bool CanSetup,
+    MyBandsDto MyBands);
+
+/// <summary>
+/// Kdy sloužím s kapelou: ve sloupcích <paramref name="ColumnIds"/> je zapsaný někdo z <paramref name="LeaderIds"/>
+/// (vedoucí kapely, ve které hraju).
+/// </summary>
+public sealed record MyBandsDto(IReadOnlyList<Guid> ColumnIds, IReadOnlyList<Guid> LeaderIds);
 
 /// <summary>Člověk do výběru v buňce – služby určují, koho nabídnout jako prvního.</summary>
 public sealed record ScheduleCandidateDto(Guid Id, string FirstName, string LastName, IReadOnlyList<Guid> ServiceTypeIds, bool HasAccess);
 
+/// <summary>Moje služba. <paramref name="Band"/> = sloužím s kapelou, v rozpisu je zapsaný její vedoucí.</summary>
 public sealed record MyDutyDto(
     DateOnly Date,
     string? DayTitle,
@@ -57,7 +65,8 @@ public sealed record MyDutyDto(
     string? Text,
     bool Declined,
     bool CanWithdraw,
-    IReadOnlyList<PersonRefDto> With);
+    IReadOnlyList<PersonRefDto> With,
+    string? Band = null);
 
 /// <summary>Volné místo, kam se může člověk sám zapsat (má k tomu službu).</summary>
 public sealed record OpenSlotDto(DateOnly Date, Guid ColumnId, string ColumnName, string Color);

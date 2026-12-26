@@ -20,7 +20,7 @@ internal static class ChurchSetup
         tenant.Use(church.Id);
 
         var services = ChurchDefaults.ServiceTypes()
-            .Select(s => ServiceType.Create(s.Code, s.Name, null))
+            .Select(s => ServiceType.Create(s.Code, s.Name, null, s.Kind, s.Color))
             .ToList();
         db.ServiceTypes.AddRange(services);
 

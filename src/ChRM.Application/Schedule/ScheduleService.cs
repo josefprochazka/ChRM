@@ -85,7 +85,8 @@ internal sealed class ScheduleService(
             MergeWithSundays(stored, start, end),
             unavailability,
             canEdit,
-            currentUser.HasPermission(Permissions.ScheduleSetup));
+            currentUser.HasPermission(Permissions.ScheduleSetup),
+            await schedule.GetMyBandsAsync(currentUser.PersonId, cancellationToken));
     }
 
     public Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken)
