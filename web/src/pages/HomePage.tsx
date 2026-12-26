@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Smile, Inbox, MessageSquareQuote, Music, NotebookPen, Settings2, Users, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Inbox, type LucideIcon, MessageSquareQuote, Music, NotebookPen, Settings2, Smile, Users, UsersRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
@@ -289,7 +289,7 @@ export function ChurchHomePage() {
   const has = (module: string) => church.modules.includes(module as never)
   const canSchedule = ability.can('read', 'Schedule')
   const requestsTile = ability.can('manage', 'Access') && (
-    <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests} tone="rose" />
+    <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests + church.pendingRoleRequests} tone="rose" />
   )
 
   return (
@@ -308,12 +308,15 @@ export function ChurchHomePage() {
           <div>
             <p className="font-semibold text-amber-900">{t('home.waitingTitle')}</p>
             <p className="text-sm text-amber-900/80">{t('home.waitingText')}</p>
+            <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700">
+              {t('ask.title')} <ArrowRight size={17} />
+            </Link>
           </div>
         </Card>
       )}
 
       {/* Na počítači jsou žádosti schované v menu pod Správou – připomenout, jen když někdo opravdu čeká. */}
-      {canSchedule && church.pendingJoinRequests > 0 && requestsTile && <div className="hidden lg:block">{requestsTile}</div>}
+      {canSchedule && church.pendingJoinRequests + church.pendingRoleRequests > 0 && requestsTile && <div className="hidden lg:block">{requestsTile}</div>}
 
       {canSchedule && <NextDuty />}
       {canSchedule && <ThisSunday />}
@@ -325,6 +328,7 @@ export function ChurchHomePage() {
             {ability.can('read', 'Song') && <Tile to="/songs" icon={Music} title={t('nav.songs')} text={t('home.songsText')} tone="violet" />}
             {ability.can('read', 'Band') && <Tile to="/bands" icon={Guitar} title={t('nav.bands')} text={t('home.bandsText')} tone="amber" />}
             {ability.can('read', 'Schedule') && <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />}
+            {!ability.can('manage', 'Access') && <Tile to="/ask" icon={Hand} title={t('nav.ask')} text={t('home.askText')} tone="emerald" />}
             {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
             {has('people') && ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
             {has('groups') && ability.can('read', 'Person') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}

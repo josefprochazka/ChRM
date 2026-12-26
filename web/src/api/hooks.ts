@@ -9,6 +9,8 @@ import type {
   AuditEntry,
   ChurchSettings,
   JoinRequest,
+  RoleOption,
+  RoleRequest,
   MySchedule,
   PlatformOverview,
   Schedule,
@@ -132,6 +134,11 @@ export const useScheduleColumns = () =>
 
 export const useChurchSettings = (enabled = true) =>
   useQuery({ queryKey: ['church-settings'], queryFn: () => api.get<ChurchSettings>('/api/church'), enabled })
+
+export const useRoleOptions = () => useQuery({ queryKey: ['role-options'], queryFn: () => api.get<RoleOption[]>('/api/role-requests/my') })
+
+export const useRoleRequests = (enabled = true) =>
+  useQuery({ queryKey: ['role-requests'], queryFn: () => api.get<RoleRequest[]>('/api/role-requests'), enabled })
 
 export const useJoinRequests = (enabled = true) =>
   useQuery({ queryKey: ['join-requests'], queryFn: () => api.get<JoinRequest[]>('/api/church/join-requests'), enabled })

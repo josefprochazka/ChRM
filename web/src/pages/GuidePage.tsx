@@ -1,8 +1,9 @@
-import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, HandHeart, MessageSquareQuote, Music, Sparkles, User, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, Hand, HandHeart, MessageSquareQuote, Music, Sparkles, User, UserPlus, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/authContext'
+import { InstallSteps } from '../components/InstallApp'
 import { LanguageSwitch } from '../components/Layout'
 import { cx } from '../components/ui'
 import { defaultRoleGuide, guideItems, markGuideSeen } from '../lib/guide'
@@ -49,7 +50,11 @@ export function GuidePage() {
           <p className="mt-1 text-slate-600">{t('guide.subtitle')}</p>
         </header>
 
-        <Step number={1} title={t('guide.step1')} className="bg-sky-100 text-sky-950">
+        <Step number={1} title={t('guide.install')} className="bg-violet-100 text-violet-950">
+          <InstallSteps />
+        </Step>
+
+        <Step number={2} title={t('guide.step1')} className="bg-sky-100 text-sky-950">
           <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-md ring-4 ring-sky-300">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-600 text-white">
               <Church size={24} />
@@ -67,7 +72,7 @@ export function GuidePage() {
           </div>
         </Step>
 
-        <Step number={2} title={t('guide.step2')} className="bg-amber-100 text-amber-950">
+        <Step number={3} title={t('guide.step2')} className="bg-amber-100 text-amber-950">
           {church ? (
             <div className="flex flex-wrap items-center gap-2">
               <span>{t('guide.yourRole')}</span>
@@ -81,9 +86,16 @@ export function GuidePage() {
           ) : (
             <p>{t('guide.roleText')}</p>
           )}
+          {church ? (
+            <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-amber-900 shadow-sm hover:shadow">
+              <Hand size={18} /> {t('ask.title')}
+            </Link>
+          ) : (
+            <p className="mt-2">{t('guide.askText')}</p>
+          )}
         </Step>
 
-        <Step number={3} title={t('guide.step3')} className="bg-emerald-50 text-emerald-950">
+        <Step number={4} title={t('guide.step3')} className="bg-emerald-50 text-emerald-950">
           <div className="grid gap-3 sm:grid-cols-2">
             {people.map((p) => (
               <div key={p.key} className={cx('rounded-2xl p-4', p.color)}>

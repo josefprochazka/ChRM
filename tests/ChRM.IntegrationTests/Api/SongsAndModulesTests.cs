@@ -1,3 +1,4 @@
+using ChRM.Application.RoleRequests;
 using ChRM.Application.ServiceTypes;
 using ChRM.Application.People;
 using ChRM.Application.Admin;
@@ -5,6 +6,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using ChRM.Application.Songs;
+using ChRM.Domain.Services;
 using ChRM.Domain.Access;
 using ChRM.Domain.Organizations;
 using ChRM.Infrastructure.Persistence;
@@ -258,7 +260,7 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
         var (personId, email) = await factory.CreateUserAsync("Pavla");
         using var person = await factory.LoginAsAsync(email);
         var teams = await member.GetJsonAsync<List<TeamDto>>("/api/service-types/teams");
-        Assert.Equal("starsi", teams[0].Code);
+        Assert.Equal("starsi", teams.First(t => t.Kind == ServiceKind.Leadership).Code);
 
         // Vedoucí skupinky je jen označení – nic nepřidá.
         Assert.Equal(HttpStatusCode.OK, (await AddAsync("vedouci-skupinky")).StatusCode);
@@ -300,6 +302,44 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = List("role-neni") })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync("/api/admin/roles/role-neni/permissions", new { permissions = List("songs.read") })).StatusCode);
+    }
+
+    [Fact]
+    public async Task People_ask_for_roles_and_admin_approves_them_in_bulk()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (personId, email) = await factory.CreateUserAsync("Zadatel", Roles.NonMember);
+        using var person = await factory.LoginAsAsync(email);
+
+        // Starší ani správce se nenabízí a nejde si o ně říct.
+        var options = await person.GetJsonAsync<List<RoleOptionDto>>("/api/role-requests/my");
+        Assert.DoesNotContain(options, o => o.Code is "starsi" or "Admin");
+        Assert.Equal(HttpStatusCode.NotFound, (await person.PostAsync("/api/role-requests/my", new { codes = List("starsi") })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/role-requests")).StatusCode);
+
+        // Žádost sama nic nedává, dvojí odeslání nevadí a jde vzít zpět.
+        string[] codes = ["Clen", "hudebnik", "technika", "vitac"];
+        Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await person.DeleteAsync("/api/role-requests/my/vitac")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/songs")).StatusCode);
+        var pending = (await admin.GetJsonAsync<List<RoleRequestDto>>("/api/role-requests")).Where(r => r.PersonId == personId).ToList();
+        Assert.Equal(3, pending.Count);
+
+        Guid[] sound = [pending.Single(r => r.Code == "technika").Id];
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.PostAsync("/api/role-requests/decide", new { ids = sound, approve = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/role-requests/decide", new { ids = sound, approve = false })).StatusCode);
+        var all = pending.Select(r => r.Id).ToList();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/role-requests/decide", new { ids = all, approve = true })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/songs")).StatusCode);
+        var after = (await person.GetJsonAsync<List<RoleOptionDto>>("/api/role-requests/my")).ToDictionary(o => o.Code, o => o.State);
+        Assert.Equal((RoleOptionState.Owned, RoleOptionState.Owned, RoleOptionState.Free), (after["Clen"], after["hudebnik"], after["technika"]));
+
+        // V „Kdo je kdo“ je mezi členy i služebníky.
+        Assert.Contains(await TeamAsync(admin, "Clen"), p => p.Id == personId);
+        Assert.Contains(await TeamAsync(admin, "Sluzba"), p => p.Id == personId);
+        Assert.DoesNotContain(await TeamAsync(admin, "Neclen"), p => p.Id == personId);
     }
 
     private static string[] List(string item) => [item];

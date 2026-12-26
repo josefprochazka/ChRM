@@ -26,6 +26,7 @@ public sealed record ChurchMeDto(
     IReadOnlyList<Guid> MemberGroupIds,
     bool PrivacyNoticePending,
     int PendingJoinRequests,
+    int PendingRoleRequests,
     IReadOnlyDictionary<string, IReadOnlyList<string>> RoleGuide,
     IReadOnlyList<ServiceTagDto> Tags);
 
@@ -61,6 +62,7 @@ internal sealed class MeService(
     IGroupRepository groups,
     IOrganizationRepository organizations,
     IJoinRequestRepository joinRequests,
+    IRoleRequestRepository roleRequests,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock) : IMeService
@@ -94,6 +96,7 @@ internal sealed class MeService(
             await groups.GetMemberGroupIdsAsync(person.Id, cancellationToken),
             person.PrivacyNoticeSeenAt is null,
             currentUser.HasPermission(Permissions.AccessManage) ? await joinRequests.CountPendingAsync(cancellationToken) : 0,
+            currentUser.HasPermission(Permissions.AccessManage) ? await roleRequests.CountPendingAsync(cancellationToken) : 0,
             GuideRoles.ToDictionary(
                 role => role,
                 IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], currentUser.Modules, church.CustomRolePermissions).Order(StringComparer.Ordinal)]),

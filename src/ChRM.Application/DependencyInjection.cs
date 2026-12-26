@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<IMeService, MeService>();
+        services.AddScoped<RoleRequests.IRoleRequestService, RoleRequests.RoleRequestService>();
         services.AddScoped<IChurchAdminService, ChurchAdminService>();
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IScheduleColumnService, ScheduleColumnService>();

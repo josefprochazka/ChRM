@@ -3,6 +3,7 @@ import { RequireChurch, RequireSignedIn } from './auth/guards'
 import { Layout } from './components/Layout'
 import { AdminPage } from './pages/admin/AdminPage'
 import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
+import { AskRolePage } from './pages/AskRolePage'
 import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/church/ChurchAdminPages'
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
@@ -47,6 +48,7 @@ export function App() {
           <Route element={<RequireChurch />}>
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="my" element={<MySchedulePage />} />
+            <Route path="ask" element={<AskRolePage />} />
             <Route path="who" element={<TeamsPage />} />
             <Route path="people" element={<PeoplePage />} />
             <Route path="people/:id" element={<PersonDetailPage />} />

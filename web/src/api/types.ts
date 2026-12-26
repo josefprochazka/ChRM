@@ -40,6 +40,7 @@ export interface ChurchMe {
   memberGroupIds: string[]
   privacyNoticePending: boolean
   pendingJoinRequests: number
+  pendingRoleRequests: number
   /** Co v tomhle kostele smí role vysvětlené v návodu. */
   roleGuide: Partial<Record<Role, string[]>>
   /** Moje štítky – služby, vedení i vlastní role kostela. */
@@ -84,7 +85,9 @@ export interface ServiceTag {
 }
 
 /** Skupina na stránce „Kdo je kdo“. */
-export interface Team extends ServiceTag {
+/** Skupina v „Kdo je kdo“. Bez id = vestavěná role (kód je název role), lidé v ní plynou z rolí a služeb. */
+export interface Team extends Omit<ServiceTag, 'id'> {
+  id: string | null
   people: PersonRef[]
 }
 
@@ -282,6 +285,26 @@ export interface InviteInfo {
 export interface JoinResult {
   joined: boolean
   pending: boolean
+}
+
+/** O co si můžu říct: role Člen a štítky. */
+export interface RoleOption {
+  code: string
+  name: string
+  kind: ServiceKind
+  color: string
+  state: 'Free' | 'Pending' | 'Owned'
+}
+
+export interface RoleRequest {
+  id: string
+  personId: string
+  firstName: string
+  lastName: string
+  code: string
+  name: string
+  color: string
+  createdAt: string
 }
 
 export interface JoinRequest {

@@ -120,17 +120,20 @@ public static class EmailTemplates
     private static (string Title, string Text, string Color, string Background)[] GuideSteps(bool english) =>
     [
         english
+            ? ("Get the app on your phone", "On your phone open the guide below, it shows you how.", "#6d28d9", "#ede9fe")
+            : ("Dej si appku do mobilu", "V mobilu otevři návod níž, ukáže ti jak.", "#6d28d9", "#ede9fe"),
+        english
             ? ("Open “My church”", "The other tiles are different apps.", "#1d4ed8", "#dbeafe")
             : ("Otevři „Můj kostel“", "Ostatní dlaždice jsou jiné appky.", "#1d4ed8", "#dbeafe"),
         english
-            ? ("Check your role", "Everyone starts as a non-member; the admin adds other roles.", "#b45309", "#fef3c7")
-            : ("Podívej se na svoji roli", "Každý začíná jako Nečlen, další role přidává správce.", "#b45309", "#fef3c7"),
+            ? ("Check your role", "Everyone starts as a non-member. Do you play or serve? Ask for a role right in the app.", "#b45309", "#fef3c7")
+            : ("Podívej se na svoji roli", "Každý začíná jako Nečlen. Hraješ nebo sloužíš? Řekni si o roli přímo v appce.", "#b45309", "#fef3c7"),
         english
             ? ("Look around", "Your role decides what you see.", "#047857", "#d1fae5")
             : ("Rozhlédni se", "Podle role uvidíš písně, rozpis a další.", "#047857", "#d1fae5"),
     ];
 
-    /// <summary>Tři barevné kroky a odkaz na celý návod (tabulka, ať to drží i v Outlooku).</summary>
+    /// <summary>Barevné kroky a odkaz na celý návod (tabulka, ať to drží i v Outlooku).</summary>
     private static string GuideHtml(string guideLink, bool english)
     {
         var rows = string.Concat(GuideSteps(english).Select((s, i) => $"""

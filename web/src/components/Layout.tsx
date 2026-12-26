@@ -9,6 +9,7 @@ import {
   FileUp,
   Globe,
   Guitar,
+  Hand,
   Home,
   Inbox,
   LogOut,
@@ -64,7 +65,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
 
   if (church) {
     // Co člověk nesmí, to v menu nevidí (vypnuté moduly taky ne). Bez role a služby zbude jen přehled.
-    const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church }]
+    const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church, end: true }]
     if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
     if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
     if (ability.can('read', 'Schedule')) {
@@ -74,12 +75,13 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
     if (has('people') && ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
     if (has('groups') && ability.can('read', 'Person')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
+    if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
     groups.push({ key: 'church', label: church.churchName, icon: Church, items })
 
     const admin: NavItem[] = []
     if (ability.can('manage', 'Access')) {
-      admin.push({ to: '/church/requests', label: t('nav.joinRequests'), icon: Inbox, badge: church.pendingJoinRequests })
+      admin.push({ to: '/church/requests', label: t('nav.joinRequests'), icon: Inbox, badge: church.pendingJoinRequests + church.pendingRoleRequests })
       admin.push({ to: '/admin', label: t('nav.access'), icon: UserCog })
       // Bez modulu Lidé má správce seznam lidí (matriku) tady ve správě.
       if (!has('people') && ability.can('read', 'Person')) admin.push({ to: '/people', label: t('nav.people'), icon: Users })
@@ -371,7 +373,7 @@ export function Layout() {
           <button type="button" onClick={() => setDrawer(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
             <Menu size={21} />
             {t('nav.menu')}
-            {!!church?.pendingJoinRequests && <span className="absolute mt-0.5 ml-6 h-2 w-2 rounded-full bg-rose-500" />}
+            {!!church && church.pendingJoinRequests + church.pendingRoleRequests > 0 && <span className="absolute mt-0.5 ml-6 h-2 w-2 rounded-full bg-rose-500" />}
           </button>
         </div>
       </nav>

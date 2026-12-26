@@ -1,6 +1,7 @@
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApiMutation, useTeams } from '../api/hooks'
 import type { PersonRef, Team } from '../api/types'
@@ -15,6 +16,8 @@ import { paletteFor } from '../lib/palette'
 /** Skupiny, ze kterých plyne role (viz Roles.ServiceCodeOf na serveru). */
 const givesRole = (team: Team) => team.kind === 'Role' || ['starsi', 'hudebnik'].includes(team.code)
 
+const roleOrder = ['Neclen', 'Clen', 'hudebnik', 'Sluzba', 'starsi', 'Admin']
+
 /** „Kdo je kdo“: starší, vedoucí a služby. Klik rozbalí lidi, správce tu může někoho přidat nebo odebrat. */
 export function TeamsPage() {
   const { t } = useTranslation()
@@ -22,7 +25,14 @@ export function TeamsPage() {
   const teams = useTeams()
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  const kinds = (['Leadership', 'Service', 'Role'] as const).filter((kind) => teams.data?.some((team) => team.kind === kind))
+  const all = teams.data ?? []
+  // Role stejně a ve stejném pořadí jako v „Co kdo smí“; Hudebník a Starší jsou role, i když jsou uložené jako štítky.
+  const order = (team: Team) => (roleOrder.includes(team.code) ? roleOrder.indexOf(team.code) : roleOrder.length)
+  const sections = [
+    { title: t('teams.Role'), items: all.filter(givesRole).sort((a, b) => order(a) - order(b)) },
+    { title: `${t('admin.tabServices')}: ${t('teams.Leadership')}`, items: all.filter((team) => team.kind === 'Leadership' && !givesRole(team)) },
+    { title: `${t('admin.tabServices')}: ${t('teams.Service')}`, items: all.filter((team) => team.kind === 'Service' && !givesRole(team)) },
+  ].filter((s) => s.items.length > 0)
 
   return (
     <RequireAbility allowed={ability.can('read', 'Team')}>
@@ -38,14 +48,14 @@ export function TeamsPage() {
       />
       {teams.isLoading && <Spinner />}
       <ErrorMessage error={teams.error} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        {kinds.map((kind) => (
-          <section key={kind}>
-            <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{t(`teams.${kind}`)}</h2>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        {sections.map((section) => (
+          <section key={section.title}>
+            <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{section.title}</h2>
             <div className="space-y-2">
-              {teams.data
-                ?.filter((team) => team.kind === kind)
-                .map((team) => <TeamRow key={team.id} team={team} open={open === team.id} onToggle={() => setOpen(open === team.id ? null : team.id)} />)}
+              {section.items.map((team) => (
+                <TeamRow key={team.code} team={team} open={open === team.code} onToggle={() => setOpen(open === team.code ? null : team.code)} />
+              ))}
             </div>
           </section>
         ))}
@@ -54,7 +64,7 @@ export function TeamsPage() {
         <TagForm
           onClose={(created) => {
             setAdding(false)
-            if (created) setOpen(created.id)
+            if (created) setOpen(created.code)
           }}
         />
       )}
@@ -66,7 +76,7 @@ function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle
   const { t } = useTranslation()
   const ability = useAppAbility()
   // Starší a vlastní role dávají práva, proto je určuje jen správce.
-  const canManage = ability.can('manage', 'Person') && ((team.code !== 'starsi' && team.kind !== 'Role') || ability.can('manage', 'Access'))
+  const canManage = team.id !== null && ability.can('manage', 'Person') && ((team.code !== 'starsi' && team.kind !== 'Role') || ability.can('manage', 'Access'))
   const invalidate = [['teams'], ['people'], ['person'], ['service-types'], ['admin-users'], ['me']]
   const add = useApiMutation((personId: string) => api.post(`/api/people/${personId}/services`, { serviceTypeId: team.id }), invalidate)
   const remove = useApiMutation((personId: string) => api.delete(`/api/people/${personId}/services/${team.id}`), invalidate)
@@ -112,6 +122,16 @@ function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle
               <PersonPicker excludeIds={team.people.map((p) => p.id)} onSelect={(person) => add.mutate(person.id)} placeholder={t('teams.add')} />
               {givesRole(team) && <p className="text-xs text-slate-500">{t('teams.roleNote')}</p>}
             </>
+          )}
+          {team.id === null && ability.can('manage', 'Access') && (
+            <p className="text-xs text-slate-500">
+              {t(`teams.auto.${team.code}`)}{' '}
+              {(team.code === 'Clen' || team.code === 'Admin') && (
+                <Link to="/admin" className="text-indigo-700 hover:underline">
+                  {t('nav.access')}
+                </Link>
+              )}
+            </p>
           )}
           <ErrorMessage error={add.error ?? remove.error} />
         </div>

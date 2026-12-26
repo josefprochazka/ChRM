@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Blocks, Check, EyeOff, Inbox, Link2, Pencil, Plus, 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
-import { useApiMutation, useChurchSettings, useJoinRequests, useScheduleColumns, useServiceTypes } from '../../api/hooks'
+import { useApiMutation, useChurchSettings, useJoinRequests, useRoleRequests, useScheduleColumns, useServiceTypes } from '../../api/hooks'
 import { allModules, type ChurchModule, type ColumnInput, type JoinRequest, type ScheduleColumn } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
 import { RequireAbility } from '../../auth/guards'
@@ -10,6 +10,7 @@ import { PersonPicker } from '../../components/PersonPicker'
 import { Avatar, Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, Input, Modal, PageHeader, Select, Spinner, Toggle, cx } from '../../components/ui'
 import { formatDateTime, fullName } from '../../lib/labels'
 import { colorKeys, paletteFor } from '../../lib/palette'
+import { RoleRequests } from './RoleRequests'
 
 export function ChurchSettingsPage() {
   const { t } = useTranslation()
@@ -180,6 +181,7 @@ export function JoinRequestsPage() {
   const { t } = useTranslation()
   const ability = useAppAbility()
   const requests = useJoinRequests(ability.can('manage', 'Access'))
+  const roleRequests = useRoleRequests(ability.can('manage', 'Access'))
   const settings = useChurchSettings(ability.can('manage', 'Church'))
   const link = settings.data ? `${location.origin}/join/${settings.data.inviteCode}` : ''
 
@@ -187,14 +189,17 @@ export function JoinRequestsPage() {
     <RequireAbility allowed={ability.can('manage', 'Access')}>
       <div className="mx-auto max-w-2xl space-y-4">
         <PageHeader title={t('requests.title')} subtitle={t('requests.subtitle')} />
-        {requests.isLoading && <Spinner />}
-        {requests.data?.length === 0 && (
+        {(requests.isLoading || roleRequests.isLoading) && <Spinner />}
+        <ErrorMessage error={requests.error ?? roleRequests.error} />
+        {!!roleRequests.data?.length && <RoleRequests requests={roleRequests.data} />}
+        {requests.data?.length === 0 && roleRequests.data?.length === 0 && (
           <Card className="flex flex-col items-center gap-3 py-8 text-center">
             <Inbox size={32} className="text-slate-300" />
             <p className="text-slate-600">{t('requests.none')}</p>
             {link && <CopyButton text={link} label={t('requests.copyInvite')} />}
           </Card>
         )}
+        {!!requests.data?.length && <h2 className="pt-2 font-semibold">{`${t('requests.joinTitle')} (${requests.data.length})`}</h2>}
         {requests.data?.map((request) => <JoinRequestCard key={request.id} request={request} />)}
       </div>
     </RequireAbility>

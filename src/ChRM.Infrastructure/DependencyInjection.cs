@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLog, AuditLogRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<IJoinRequestRepository, JoinRequestRepository>();
+        services.AddScoped<IRoleRequestRepository, RoleRequestRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<ICalendarFeed, CalendarFeed>();
         services.AddSingleton<IPeopleCsvReader, CsvPeopleReader>();

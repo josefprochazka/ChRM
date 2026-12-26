@@ -150,6 +150,23 @@ public interface IAuditLog
     Task<PagedResult<AuditEntryDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken);
 }
 
+public interface IRoleRequestRepository
+{
+    /// <summary>Čekající žádosti jednoho člověka (sledované).</summary>
+    Task<IReadOnlyList<RoleRequest>> ListPendingOfAsync(Guid personId, CancellationToken cancellationToken);
+
+    /// <summary>Čekající žádosti podle id (sledované); vyřízené a od lidí bez přístupu vynechá.</summary>
+    Task<IReadOnlyList<RoleRequest>> GetPendingAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RoleRequests.RoleRequestDto>> ListPendingAsync(CancellationToken cancellationToken);
+
+    Task<int> CountPendingAsync(CancellationToken cancellationToken);
+
+    void Add(RoleRequest request);
+
+    void Remove(RoleRequest request);
+}
+
 public interface IJoinRequestRepository
 {
     Task<JoinRequest?> GetAsync(Guid id, CancellationToken cancellationToken);

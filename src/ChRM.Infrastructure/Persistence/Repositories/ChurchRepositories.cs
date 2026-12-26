@@ -16,6 +16,37 @@ internal sealed class OrganizationRepository(ChrmDbContext db, ITenantContext te
     }
 }
 
+internal sealed class RoleRequestRepository(ChrmDbContext db) : IRoleRequestRepository
+{
+    // Kdo mezitím přišel o přístup, na schválení nečeká.
+    private IQueryable<Domain.People.RoleRequest> Pending => db.RoleRequests.Where(r =>
+        r.Status == Domain.People.RoleRequestStatus.Pending && db.People.Any(p => p.Id == r.PersonId && p.HasAccess && p.ArchivedAt == null));
+
+    public async Task<IReadOnlyList<Domain.People.RoleRequest>> ListPendingOfAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.RoleRequests.Where(r => r.PersonId == personId && r.Status == Domain.People.RoleRequestStatus.Pending).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Domain.People.RoleRequest>> GetPendingAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) =>
+        await Pending.Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken);
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken) => Pending.CountAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Application.RoleRequests.RoleRequestDto>> ListPendingAsync(CancellationToken cancellationToken)
+    {
+        var rows = await Pending.AsNoTracking()
+            .Join(db.People, r => r.PersonId, p => p.Id, (r, p) => new { r.Id, r.PersonId, p.FirstName, p.LastName, r.Code, r.CreatedAt })
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var types = await db.ServiceTypes.AsNoTracking().ToDictionaryAsync(s => s.Code, cancellationToken);
+        return [.. rows.Select(r => types.TryGetValue(r.Code, out var type)
+            ? new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, type.Name, type.Color, r.CreatedAt)
+            : new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, L.T("Člen", "Member"), "indigo", r.CreatedAt))];
+    }
+
+    public void Add(Domain.People.RoleRequest request) => db.RoleRequests.Add(request);
+
+    public void Remove(Domain.People.RoleRequest request) => db.RoleRequests.Remove(request);
+}
+
 internal sealed class JoinRequestRepository(ChrmDbContext db) : IJoinRequestRepository
 {
     public Task<JoinRequest?> GetAsync(Guid id, CancellationToken cancellationToken) =>

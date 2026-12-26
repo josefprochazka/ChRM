@@ -10,8 +10,8 @@ namespace ChRM.Application.ServiceTypes;
 
 public sealed record ServiceTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive, int PeopleCount, ServiceKind Kind, string Color);
 
-/// <summary>Skupina na stránce „Kdo je kdo“.</summary>
-public sealed record TeamDto(Guid Id, string Code, string Name, ServiceKind Kind, string Color, IReadOnlyList<PersonRefDto> People);
+/// <summary>Skupina na stránce „Kdo je kdo“. Bez Id = vestavěná role, kód je název role (lidé v ní plynou z jejich rolí a služeb).</summary>
+public sealed record TeamDto(Guid? Id, string Code, string Name, ServiceKind Kind, string Color, IReadOnlyList<PersonRefDto> People);
 
 public sealed record CreateServiceTypeRequest(
     string Code, string Name, string? Description, ServiceKind Kind = ServiceKind.Service, string Color = "indigo");
@@ -74,7 +74,9 @@ internal sealed class ServiceTypeService(
         var teams = await serviceTypes.ListTeamsAsync(cancellationToken);
 
         // Vedení první a starší v něm úplně nahoře, zbytek podle abecedy.
+        // Kdo je „nečlen“, ví jen ten, kdo přiděluje role.
         return [.. teams
+            .Where(t => t.Code != Domain.Access.Roles.NonMember || currentUser.HasPermission(Permissions.AccessManage))
             .OrderByDescending(t => t.Kind)
             .ThenByDescending(t => t.Code == WellKnownServices.Elder)
             .ThenBy(t => t.Name, StringComparer.CurrentCulture)];

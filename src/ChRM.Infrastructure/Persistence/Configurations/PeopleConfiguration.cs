@@ -40,6 +40,20 @@ internal sealed class JoinRequestConfiguration : IEntityTypeConfiguration<JoinRe
     }
 }
 
+internal sealed class RoleRequestConfiguration : IEntityTypeConfiguration<RoleRequest>
+{
+    public void Configure(EntityTypeBuilder<RoleRequest> builder)
+    {
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Code).HasMaxLength(ServiceType.CodeMaxLength);
+        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne<Person>().WithMany().HasForeignKey(r => r.PersonId).OnDelete(DeleteBehavior.Cascade);
+
+        // O jednu věc se dá najednou žádat jen jednou.
+        builder.HasUniqueIndexWhere("PendingFlag", "`Status` = 'Pending'", nameof(RoleRequest.OrganizationId), nameof(RoleRequest.PersonId), nameof(RoleRequest.Code));
+    }
+}
+
 internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
 {
     public void Configure(EntityTypeBuilder<Person> builder)

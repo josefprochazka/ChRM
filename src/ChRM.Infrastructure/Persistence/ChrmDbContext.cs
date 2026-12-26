@@ -32,6 +32,8 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<Person> People => Set<Person>();
 
+    public DbSet<RoleRequest> RoleRequests => Set<RoleRequest>();
+
     public DbSet<ServiceType> ServiceTypes => Set<ServiceType>();
 
     public DbSet<PersonService> PersonServices => Set<PersonService>();

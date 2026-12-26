@@ -1,7 +1,7 @@
-import { Download, Share, Smartphone, X } from 'lucide-react'
+import { Download, EllipsisVertical, Share, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card } from './ui'
+import { Button, Card, cx } from './ui'
 
 // Instalace jako aplikace (PWA). Android/Chrome/Edge nabídne vlastní dialog (beforeinstallprompt),
 // iPhone/iPad to neumí – tam ukážeme návod „Sdílet → Přidat na plochu“.
@@ -102,5 +102,50 @@ export function InstallAppCard({ compact }: { compact?: boolean }) {
         )}
       </div>
     </Card>
+  )
+}
+
+/** Návod: jak dostat appku do mobilu. Na počítači řekne, co v mobilu otevřít. */
+export function InstallSteps() {
+  const { t } = useTranslation()
+  const { installed, canPrompt, ios, install } = useInstallState()
+  if (installed) return <p className="font-semibold">✅ {t('install.done')}</p>
+
+  const mobile = ios || /android/i.test(navigator.userAgent)
+  const phones = [
+    { key: 'android', show: !ios, icon: EllipsisVertical, steps: ['openChrome', 'androidMenu', 'androidAdd'] },
+    { key: 'ios', show: ios || !mobile, icon: Share, steps: ['openSafari', 'iosShare', 'iosAdd'] },
+  ].filter((p) => p.show)
+
+  return (
+    <div className="space-y-3">
+      <p>{t('install.guideText')}</p>
+      {!mobile && (
+        <p className="rounded-2xl bg-white px-4 py-3 text-center shadow-sm">
+          {t('install.onPhone')} <b className="block text-lg break-all">{location.host}</b>
+        </p>
+      )}
+      {canPrompt && (
+        <Button className="w-full" onClick={() => void install()}>
+          <Download size={18} /> {t(mobile ? 'install.button' : 'install.buttonHere')}
+        </Button>
+      )}
+      <div className={cx('grid gap-3', phones.length > 1 && 'sm:grid-cols-2')}>
+        {phones.map((phone) => (
+          <div key={phone.key} className="rounded-2xl bg-white/70 p-4">
+            <p className="mb-2 flex items-center gap-2 font-bold">
+              <Smartphone size={18} /> {t(`install.${phone.key}Title`)}
+            </p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+              <li>{t(`install.${phone.steps[0]}`)}</li>
+              <li>
+                {t(`install.${phone.steps[1]}`)} <phone.icon size={18} className="inline rounded bg-white p-0.5 shadow-sm" />
+              </li>
+              <li>{t(`install.${phone.steps[2]}`)}</li>
+            </ol>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
