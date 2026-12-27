@@ -65,6 +65,8 @@ internal sealed class PlatformAdminService(ChrmDbContext db, ICurrentUser curren
             await db.ScheduleEntries.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.ScheduleDays.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.ScheduleColumns.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.BandRotationChanges.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.BandRotations.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.Unavailability.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.Attendance.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.GroupMemberships.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);

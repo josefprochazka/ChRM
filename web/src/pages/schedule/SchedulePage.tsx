@@ -1,10 +1,11 @@
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, StickyNote, Table2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, StickyNote, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSchedule, useSongs } from '../../api/hooks'
 import type { Schedule, ScheduleCell, ScheduleColumn, ScheduleDay } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
+import { SwapDialog } from '../../components/BandRotation'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
 import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
@@ -44,6 +45,7 @@ export function SchedulePage() {
   const [selected, setSelected] = useState<Selection | null>(null)
   const [dayEdit, setDayEdit] = useState<ScheduleDay | null>(null)
   const [adding, setAdding] = useState(false)
+  const [swapping, setSwapping] = useState<string | null>(null)
 
   const changeView = (next: 'table' | 'cards') => {
     setView(next)
@@ -117,10 +119,10 @@ export function SchedulePage() {
       {data && days.length > 0 && (
         <>
           <div className={cx(view === 'cards' ? 'hidden' : 'hidden sm:block')}>
-            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} />
+            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} />
           </div>
           <div className={cx(view === 'cards' ? 'block' : 'sm:hidden')}>
-            <ScheduleCards data={data} days={showPast || from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} />
+            <ScheduleCards data={data} days={showPast || from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} />
           </div>
         </>
       )}
@@ -138,6 +140,7 @@ export function SchedulePage() {
         ))}
       {dayEdit && <DayEditor day={dayEdit} onClose={() => setDayEdit(null)} />}
       {adding && <AddDayDialog onClose={() => setAdding(false)} />}
+      {swapping && <SwapDialog date={swapping} onClose={() => setSwapping(null)} />}
     </div>
   )
 }
@@ -148,6 +151,7 @@ interface ViewProps {
   myId: string | undefined
   onCell: (selection: Selection) => void
   onDay: (day: ScheduleDay) => void
+  onSwap: (date: string) => void
 }
 
 function useUnavailable(data: Schedule) {
@@ -175,7 +179,21 @@ function CellText({ text, column }: { text: string; column: ScheduleColumn }) {
   )
 }
 
-function CellContent({ data, day, column, myId, unavailable }: { data: Schedule; day: ScheduleDay; column: ScheduleColumn; myId?: string; unavailable: Set<string> }) {
+function CellContent({
+  data,
+  day,
+  column,
+  myId,
+  unavailable,
+  onSwap,
+}: {
+  data: Schedule
+  day: ScheduleDay
+  column: ScheduleColumn
+  myId?: string
+  unavailable: Set<string>
+  onSwap: (date: string) => void
+}) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
   if (!cell || (!cell.people.length && !cell.text)) {
@@ -205,6 +223,18 @@ function CellContent({ data, day, column, myId, unavailable }: { data: Schedule;
         )
       })}
       {cell.text && <CellText text={cell.text} column={column} />}
+      {cell.bandId && data.canSwapBands && day.date >= todayIso() && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onSwap(day.date)
+          }}
+          className="inline-flex items-center gap-1 rounded-md bg-white/80 px-1.5 py-1 text-xs text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50"
+        >
+          <ArrowLeftRight size={12} /> {t('rotation.swap')}
+        </button>
+      )}
     </span>
   )
 }
@@ -214,6 +244,7 @@ const isMyBand = (personId: string, cell: ScheduleCell, data: Schedule) =>
   data.myBands.columnIds.includes(cell.columnId) && data.myBands.leaderIds.includes(personId)
 
 const servesIn = (cell: ScheduleCell, data: Schedule, myId?: string) =>
+  (cell.bandId !== null && data.myBands.bandIds.includes(cell.bandId)) ||
   cell.people.some((p) => p.id === myId || (!p.declined && isMyBand(p.id, cell, data)))
 
 /** Kam ještě jde tabulku posunout do stran a kde končí přilepený sloupec s datem. */
@@ -250,7 +281,7 @@ function useSideScroll() {
 
 const sideButton = 'absolute top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-indigo-700 shadow-md transition hover:bg-indigo-50'
 
-function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
+function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
@@ -329,7 +360,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
                       data.canEdit && 'cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-indigo-300',
                     )}
                   >
-                    <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} />
+                    <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} onSwap={onSwap} />
                   </td>
                 ))}
                 <td className="border-b border-slate-100 px-1 align-middle">
@@ -347,7 +378,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
   )
 }
 
-function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
+function ScheduleCards({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
@@ -396,7 +427,7 @@ function ScheduleCards({ data, days, myId, onCell, onDay }: ViewProps) {
                     <span className={cx('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', paletteFor(column.color).dot)} />
                     <span className="w-28 shrink-0 text-sm text-slate-500">{column.name}</span>
                     <span className="min-w-0 flex-1">
-                      <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} />
+                      <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} onSwap={onSwap} />
                     </span>
                   </div>
                 </li>

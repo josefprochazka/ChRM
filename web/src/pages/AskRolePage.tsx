@@ -23,8 +23,7 @@ export function AskRolePage() {
   const all = (options.data ?? []).filter((o) => o.state !== 'Owned')
   const groups = [
     { title: t('ask.roles'), items: all.filter(isRole) },
-    { title: t('ask.services'), items: all.filter((o) => o.kind === 'Service' && !isRole(o)) },
-    { title: t('ask.leadership'), items: all.filter((o) => o.kind === 'Leadership' && !isRole(o)) },
+    { title: t('ask.services'), items: all.filter((o) => !isRole(o)) },
   ]
   const waiting = all.some((o) => o.state === 'Pending')
 

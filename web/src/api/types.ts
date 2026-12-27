@@ -362,6 +362,11 @@ export interface ScheduleColumn {
   entryCount: number
   /** Sloupec s písněmi: první, druhá, zbytek (po kázání). */
   songSlot: 'First' | 'Second' | 'Rest' | null
+  /** Druhý štítek, ze kterého se vybírá (Starší nebo Vikář). */
+  secondServiceTypeId: string | null
+  secondServiceTypeName: string | null
+  /** Pod seznamem je i „Přidat někoho jiného“. */
+  allowOthers: boolean
 }
 
 export interface ScheduleSong {
@@ -387,6 +392,8 @@ export interface ScheduleCell {
   /** Buňka je ze zápisu písní (stejná data jako v Písních). */
   fromSongs: boolean
   songs: ScheduleSong[]
+  /** Kapela dopočítaná podle střídání, v buňce nic zapsaného není. */
+  bandId: string | null
 }
 
 export interface ScheduleDay {
@@ -411,8 +418,9 @@ export interface Schedule {
   unavailability: Unavailability[]
   canEdit: boolean
   canSetup: boolean
-  /** Kdy sloužím s kapelou: v těchto sloupcích je zapsaný některý z těchto vedoucích. */
-  myBands: { columnIds: string[]; leaderIds: string[] }
+  /** Kdy sloužím s kapelou: v těchto sloupcích je některý z těchto vedoucích, nebo tam vychází moje kapela. */
+  myBands: { columnIds: string[]; leaderIds: string[]; bandIds: string[] }
+  canSwapBands: boolean
 }
 
 export interface ScheduleCandidate {
@@ -449,6 +457,8 @@ export interface ColumnInput {
   color: string
   kind: ColumnKind
   serviceTypeId: string | null
+  secondServiceTypeId: string | null
+  allowOthers: boolean
   allowSelfSignup: boolean
   isActive: boolean
 }
@@ -536,6 +546,12 @@ export interface BandMember {
   shownAs: string | null
   instrument: string | null
   isLeader: boolean
+}
+
+export interface BandRotation {
+  startsOn: string | null
+  bands: { id: string; name: string }[]
+  upcoming: { date: string; bandId: string; bandName: string }[]
 }
 
 export interface Band {

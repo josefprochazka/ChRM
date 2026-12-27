@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<Chat.IChatService, Chat.ChatService>();
         services.AddScoped<ISongService, SongService>();
         services.AddScoped<IBandService, BandService>();
+        services.AddScoped<IBandRotationService, BandRotationService>();
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<IMeService, MeService>();

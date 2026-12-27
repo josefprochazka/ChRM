@@ -120,7 +120,10 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 c.AllowSelfSignup,
                 c.IsActive,
                 db.ScheduleEntries.Count(e => e.ColumnId == c.Id),
-                c.SongSlot))
+                c.SongSlot,
+                c.SecondServiceTypeId,
+                db.ServiceTypes.Where(s => s.Id == c.SecondServiceTypeId).Select(s => s.Name).FirstOrDefault(),
+                c.AllowOthers))
             .ToListAsync(cancellationToken);
 
     public Task<Domain.Schedule.ScheduleColumn?> GetColumnAsync(Guid id, CancellationToken cancellationToken) =>
@@ -187,7 +190,51 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
             d.IsExtra,
             [.. d.Cells.Select(c => new ScheduleCellDto(c.ColumnId, c.Text, c.People))])).ToDictionary(d => d.Date);
         await FillSongsAsync(result, from, to, cancellationToken);
+        await FillBandsAsync(result, from, to, cancellationToken);
         return [.. result.Values.OrderBy(d => d.Date)];
+    }
+
+    public async Task<IReadOnlyList<BandTurnDto>> ListBandTurnsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var plan = await new BandRotationRepository(db).GetPlanAsync(cancellationToken);
+        if (plan.Latest is null || await BandColumns().OrderBy(c => c.SortOrder).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken) is not { } columnId)
+        {
+            return [];
+        }
+
+        // Co je v buňce napsané ručně, má přednost.
+        var manual = (await db.ScheduleDays.AsNoTracking()
+            .Where(d => d.Date >= from && d.Date <= to && d.Entries.Any(e => e.ColumnId == columnId && (e.Text != null || e.People.Count > 0)))
+            .Select(d => d.Date)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var names = await db.Bands.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken);
+        return [.. plan.Between(from, to)
+            .Where(turn => !manual.Contains(turn.Date))
+            .Select(turn => new BandTurnDto(turn.Date, columnId, turn.Band.BandId, names.GetValueOrDefault(turn.Band.BandId, turn.Band.Name)))];
+    }
+
+    /// <summary>Do prázdných buněk doplní kapelu, na kterou neděle vychází podle střídání.</summary>
+    private async Task FillBandsAsync(Dictionary<DateOnly, ScheduleDayDto> days, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var turns = await ListBandTurnsAsync(from, to, cancellationToken);
+        if (turns.Count == 0)
+        {
+            return;
+        }
+
+        var leaders = (await (
+                from member in db.BandMembers.AsNoTracking()
+                join person in db.People on member.PersonId equals person.Id
+                where member.IsLeader && person.ArchivedAt == null
+                orderby person.FirstName, person.LastName
+                select new { member.BandId, Person = new SchedulePersonDto(person.Id, person.FirstName, person.LastName, person.Nickname, false, person.ShowNickname ? person.Nickname : null) })
+            .ToListAsync(cancellationToken)).ToLookup(x => x.BandId, x => x.Person);
+        foreach (var turn in turns)
+        {
+            var day = days.GetValueOrDefault(turn.Date) ?? new ScheduleDayDto(turn.Date, null, null, false, []);
+            var cell = new ScheduleCellDto(turn.ColumnId, turn.BandName, [.. leaders[turn.BandId]]) { BandId = turn.BandId };
+            days[turn.Date] = day with { Cells = [.. day.Cells.Where(c => c.ColumnId != turn.ColumnId), cell] };
+        }
     }
 
     public async Task<IReadOnlySet<DateOnly>> ListSongDatesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
@@ -277,17 +324,16 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
     {
         var bands = await ListMyBandsAsync(personId, cancellationToken);
         return bands.Count == 0
-            ? new MyBandsDto([], [])
-            : new MyBandsDto(await BandColumns().Select(c => c.Id).ToListAsync(cancellationToken), [.. bands.SelectMany(LeadersOf).Distinct()]);
+            ? new MyBandsDto([], [], [])
+            : new MyBandsDto(await BandColumns().Select(c => c.Id).ToListAsync(cancellationToken), [.. bands.SelectMany(LeadersOf).Distinct()], [.. bands.Select(b => b.Id)]);
     }
 
-    /// <summary>Sloupce, kam se píše vedoucí kapely – poznají se podle navázané služby.</summary>
+    /// <summary>Sloupce, kam se píše vedoucí kapely – poznají se podle štítku Vedoucí kapely.</summary>
     private IQueryable<Domain.Schedule.ScheduleColumn> BandColumns() =>
         db.ScheduleColumns.AsNoTracking().Where(c =>
             c.IsActive
             && c.Kind == Domain.Schedule.ScheduleColumnKind.People
-            && db.ServiceTypes.Any(s => s.Id == c.ServiceTypeId
-                && (s.Code == Domain.Services.WellKnownServices.Musician || s.Code == Domain.Services.WellKnownServices.BandLeader)));
+            && db.ServiceTypes.Any(s => s.Id == c.ServiceTypeId && s.Code == Domain.Services.WellKnownServices.BandLeader));
 
     private async Task<List<Domain.Bands.Band>> ListMyBandsAsync(Guid personId, CancellationToken cancellationToken) =>
         await db.Bands.AsNoTracking()
@@ -337,6 +383,26 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 .OrderByDescending(id => id == row.PersonId)
                 .Select(id => names[id]);
             duties.TryAdd((row.Date, row.Id), new MyDutyDto(row.Date, row.Title, row.Id, row.Name, row.Color, row.Text, false, false, [.. with], band.Name));
+        }
+
+        // Neděle, které na moji kapelu vycházejí podle střídání.
+        var turns = (await ListBandTurnsAsync(from, to, cancellationToken)).Where(t => bands.Exists(b => b.Id == t.BandId)).ToList();
+        if (turns.Count > 0)
+        {
+            var column = await db.ScheduleColumns.AsNoTracking().FirstAsync(c => c.Id == turns[0].ColumnId, cancellationToken);
+            var titles = await db.ScheduleDays.AsNoTracking()
+                .Where(d => d.Date >= from && d.Date <= to && d.Title != null)
+                .ToDictionaryAsync(d => d.Date, d => d.Title, cancellationToken);
+            foreach (var turn in turns)
+            {
+                var band = bands.First(b => b.Id == turn.BandId);
+                var with = band.Members.OrderByDescending(m => m.IsLeader)
+                    .Where(m => m.PersonId != personId && names.ContainsKey(m.PersonId))
+                    .Select(m => names[m.PersonId]);
+                duties.TryAdd(
+                    (turn.Date, column.Id),
+                    new MyDutyDto(turn.Date, titles.GetValueOrDefault(turn.Date), column.Id, column.Name, column.Color, null, false, false, [.. with], band.Name));
+            }
         }
 
         return [.. duties.Values];

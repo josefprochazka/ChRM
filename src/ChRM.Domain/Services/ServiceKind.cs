@@ -2,10 +2,10 @@ namespace ChRM.Domain.Services;
 
 public enum ServiceKind
 {
-    /// <summary>Služba (vítač, zvukař…). Kdo nějakou má, je služebník.</summary>
+    /// <summary>Běžný štítek (vítač, zvukař, vedoucí skupinky…). Kdo nějaký má, je služebník.</summary>
     Service = 0,
 
-    /// <summary>Vedení (starší, vedoucí skupinky…) – označení, podle kterého se lidé hledají. Některá jsou zároveň role (<see cref="WellKnownServices.GivingRole"/>).</summary>
+    /// <summary>Jen vestavěné role uložené jako štítek: Starší, Vikář a Vedoucí kapely. Služebníka samy nedávají.</summary>
     Leadership = 1,
 
     /// <summary>Vlastní role, kterou si kostel přidal – kdo v ní je, má práva nastavená v „Co kdo smí“.</summary>

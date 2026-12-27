@@ -33,10 +33,11 @@ public sealed class RolePermissionsTests
     [Theory]
     [InlineData(WellKnownServices.GroupLeader)]
     [InlineData(WellKnownServices.ServiceLeader)]
-    public void Being_a_leader_is_only_a_label_and_gives_no_role(string code)
+    public void Leader_label_is_a_tag_like_any_other_and_makes_a_servant(string code)
     {
-        Assert.Equal([Roles.Member], Roles.Of([Roles.Member], [(code, ServiceKind.Leadership)]));
-        Assert.Empty(RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Leadership)])));
+        Assert.Equal(ServiceKind.Service, ChRM.Domain.Schedule.ChurchDefaults.ServiceTypes().Single(s => s.Code == code).Kind);
+        Assert.Equal([Roles.Member, Roles.Serving], Roles.Of([Roles.Member], [(code, ServiceKind.Service)]));
+        Assert.Contains(Permissions.ScheduleRead, RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Service)])));
     }
 
     [Fact]

@@ -61,6 +61,10 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<BandMember> BandMembers => Set<BandMember>();
 
+    public DbSet<BandRotation> BandRotations => Set<BandRotation>();
+
+    public DbSet<BandRotationChange> BandRotationChanges => Set<BandRotationChange>();
+
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     public DbSet<ScheduleColumn> ScheduleColumns => Set<ScheduleColumn>();

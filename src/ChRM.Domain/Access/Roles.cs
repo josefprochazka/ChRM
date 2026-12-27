@@ -4,8 +4,8 @@ namespace ChRM.Domain.Access;
 
 /// <summary>
 /// Role v kostele – platí vždy jen pro jeden kostel (člověk může být správcem v jednom a členem v jiném).
-/// Práva dávají jen role. Vedoucí skupinky nebo služby není role, ale označení (<see cref="ServiceKind.Leadership"/>)
-/// a žádná práva nepřidává.
+/// Práva dávají jen role. Vedoucí skupinky nebo služby není role, ale štítek – jako každý štítek
+/// (<see cref="ServiceKind.Service"/>) z člověka dělá jen služebníka.
 /// U osoby se ukládá Správce, Člen a ručně přidělený Služebník; ostatní role plynou z toho, do čeho člověk patří – stejný údaj tak není na dvou místech.
 /// </summary>
 public static class Roles

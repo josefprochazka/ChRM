@@ -118,8 +118,24 @@ public sealed class SongsController(ISongService songs) : ControllerBase
 [Route("api/bands")]
 [Produces("application/json")]
 [HasPermission(Permissions.BandsRead)]
-public sealed class BandsController(IBandService bands) : ControllerBase
+public sealed class BandsController(IBandService bands, IBandRotationService rotation) : ControllerBase
 {
+    /// <summary>Střídání kapel a nejbližší neděle podle něj.</summary>
+    [HttpGet("rotation")]
+    public Task<BandRotationDto> GetRotation(CancellationToken cancellationToken) => rotation.GetAsync(cancellationToken);
+
+    /// <summary>Nové střídání od dané neděle; dřívější neděle se nemění.</summary>
+    [HttpPut("rotation")]
+    [HasPermission(Permissions.BandsManage)]
+    public Task<BandRotationDto> SetRotation(SetBandRotationRequest request, CancellationToken cancellationToken) =>
+        rotation.SetAsync(request, cancellationToken);
+
+    /// <summary>Prohodí kapely dvou nedělí, zbytek pořadí běží dál.</summary>
+    [HttpPost("rotation/swap")]
+    [HasPermission(Permissions.BandsSwap)]
+    public Task<BandRotationDto> Swap(SwapBandsRequest request, CancellationToken cancellationToken) =>
+        rotation.SwapAsync(request, cancellationToken);
+
     [HttpGet]
     public Task<IReadOnlyList<BandDto>> List(CancellationToken cancellationToken) => bands.ListAsync(cancellationToken);
 

@@ -17,14 +17,18 @@ const normalize = (value: string) =>
     .toLowerCase()
 
 /**
- * Editor buňky: lidé (nejdřív ti, kdo mají službu sloupce) + text. Upozorní, když člověk ten den
+ * Editor buňky: lidé se štítkem sloupce (u Kázání jde přidat i někdo jiný) + text. Upozorní, když člověk ten den
  * nemůže nebo už slouží jinde – rozhodnutí ale nechá na plánovači.
  */
 export function CellEditor({ schedule, day, column, onClose }: { schedule: Schedule; day: ScheduleDay; column: ScheduleColumn; onClose: () => void }) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
-  const [people, setPeople] = useState<string[]>(cell?.people.map((p) => p.id) ?? [])
-  const [text, setText] = useState(cell?.text ?? '')
+  // Kapela ze střídání není zapsaná, začíná se s prázdnou buňkou.
+  const [people, setPeople] = useState<string[]>(cell?.bandId ? [] : (cell?.people.map((p) => p.id) ?? []))
+  const [text, setText] = useState(cell?.bandId ? '' : (cell?.text ?? ''))
+  const [showOthers, setShowOthers] = useState(false)
+  const tags = [column.serviceTypeId, column.secondServiceTypeId].filter((id) => id !== null)
+  const tagNames = [column.serviceTypeName, column.secondServiceTypeName].filter(Boolean).join(', ')
   const [search, setSearch] = useState('')
   const candidates = useScheduleCandidates(column.kind === 'People')
   const save = useApiMutation(
@@ -52,12 +56,14 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
   const filtered = useMemo(() => {
     const term = normalize(search.trim())
     const list = (candidates.data ?? []).filter((c) => !term || normalize(nameWithNickname(c)).includes(term))
-    // Sloupec bez štítku (Kázání): nahoře jsou ti, kdo v něm v zobrazeném rozpisu už jsou.
+    // Sloupec bez štítku: nahoře jsou ti, kdo v něm v zobrazeném rozpisu už jsou.
     const servedHere = new Set(schedule.days.flatMap((d) => d.cells.filter((c) => c.columnId === column.id).flatMap((c) => c.people.map((p) => p.id))))
-    const withService = list.filter((c) => (column.serviceTypeId ? c.serviceTypeIds.includes(column.serviceTypeId) : servedHere.has(c.id)))
-    const others = list.filter((c) => !withService.includes(c))
+    const withService = list.filter((c) => 
+      column.serviceTypeId ? c.serviceTypeIds.some((id) => id === column.serviceTypeId || id === column.secondServiceTypeId) : servedHere.has(c.id),
+    )
+    const others = !column.serviceTypeId || showOthers ? list.filter((c) => !withService.includes(c)) : []
     return { withService, others }
-  }, [candidates.data, search, column, schedule])
+  }, [candidates.data, search, column, schedule, showOthers])
 
   const toggle = (id: string) => setPeople((current) => (current.includes(id) ? current.filter((p) => p !== id) : [...current, id]))
 
@@ -130,6 +136,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
       }
     >
       <div className="space-y-4">
+        {cell?.bandId && <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900">{t('editor.byRotation', { band: cell.text })}</p>}
         {column.kind === 'People' && (
           <>
             <div className="flex min-h-9 flex-wrap gap-1.5">
@@ -161,7 +168,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
             <div className="max-h-72 space-y-3 overflow-y-auto">
               {filtered.withService.length > 0 && (
                 <div>
-                  <p className="px-2 pb-1 text-xs font-semibold text-slate-500">{column.serviceTypeId ? t('editor.withService', { service: column.serviceTypeName }) : t('editor.servedHere')}</p>
+                  <p className="px-2 pb-1 text-xs font-semibold text-slate-500">{column.serviceTypeId ? tagNames : t('editor.servedHere')}</p>
                   <ul>{filtered.withService.map(renderCandidate)}</ul>
                 </div>
               )}
@@ -171,12 +178,20 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
                   <ul>{filtered.others.map(renderCandidate)}</ul>
                 </div>
               )}
+              {candidates.data && tags.length > 0 && filtered.withService.length === 0 && !showOthers && (
+                <p className="px-2 text-sm text-slate-500">{search.trim() ? t('editor.notFound') : t('editor.noneWithTag', { tags: tagNames })}</p>
+              )}
             </div>
+            {column.allowOthers && !showOthers && (
+              <Button variant="secondary" onClick={() => setShowOthers(true)}>
+                <Plus size={16} /> {t('editor.addOther')}
+              </Button>
+            )}
           </>
         )}
-        <Field label={column.kind === 'People' ? t('editor.noteLabel') : t('editor.textLabel')}>
+        <Field label={column.kind === 'People' ? t(column.allowOthers ? 'editor.orText' : 'editor.noteLabel') : t('editor.textLabel')}>
           {column.kind === 'People' ? (
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('editor.notePlaceholder')} />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={column.allowOthers ? undefined : t('editor.notePlaceholder')} />
           ) : (
             <Textarea rows={4} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={column.hint ?? ''} />
           )}
@@ -232,7 +247,10 @@ export function SongCellEditor({ data, day, column, onClose }: { data: Schedule;
 
   const pick = (song: ScheduleSong) => {
     if (selected.some((s) => s.id === song.id)) setPicked(selected.filter((s) => s.id !== song.id))
-    else setPicked(many ? [...selected, song] : [song])
+    else {
+      if (banned.has(song.id) && !confirm(t('editor.bannedConfirm', { name: song.name }))) return
+      setPicked(many ? [...selected, song] : [song])
+    }
     setSearch('')
   }
   const createAndPick = async () => {

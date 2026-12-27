@@ -346,7 +346,7 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         var teams = await admin.GetJsonAsync<List<TeamDto>>("/api/service-types/teams");
         Assert.Equal("starsi", teams.First(t => t.Kind == ServiceKind.Leadership).Code);
 
-        // Vedoucí skupinky je jen označení – nic nepřidá.
+        // Vedoucí skupinky je štítek jako každý jiný – udělá z člověka služebníka, staršovstvo neuvidí.
         Assert.Equal(HttpStatusCode.OK, (await AddAsync("vedouci-skupinky")).StatusCode);
         Assert.Contains(await TeamAsync(admin, "vedouci-skupinky"), p => p.Id == personId);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
@@ -355,7 +355,7 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await AddAsync("starsi")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/elders/notes")).StatusCode);
         var user = (await admin.GetJsonAsync<List<AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == personId);
-        Assert.Equal([Roles.Member, Roles.Elder], user.Roles);
+        Assert.Equal([Roles.Member, Roles.Serving, Roles.Elder], user.Roles);
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Member } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);

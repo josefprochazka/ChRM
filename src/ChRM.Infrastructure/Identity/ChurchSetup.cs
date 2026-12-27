@@ -28,8 +28,9 @@ internal static class ChurchSetup
         foreach (var template in ChurchDefaults.ScheduleColumns())
         {
             var serviceId = services.FirstOrDefault(s => s.Code == template.ServiceCode)?.Id;
+            var secondServiceId = services.FirstOrDefault(s => s.Code == template.SecondServiceCode)?.Id;
             db.ScheduleColumns.Add(ScheduleColumn.Create(
-                template.Name, template.Hint, template.Color, template.Kind, order++, serviceId, template.AllowSelfSignup));
+                template.Name, template.Hint, template.Color, template.Kind, order++, serviceId, template.AllowSelfSignup, secondServiceId, template.AllowOthers));
         }
 
         var founder = Person.Create(founderUser.FirstName, founderUser.LastName, founderUser.Email, MembershipStatus.Member, null, now);

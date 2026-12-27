@@ -16,7 +16,10 @@ public sealed record ScheduleColumnDto(
     bool AllowSelfSignup,
     bool IsActive,
     int EntryCount,
-    ScheduleSongSlot? SongSlot);
+    ScheduleSongSlot? SongSlot,
+    Guid? SecondServiceTypeId,
+    string? SecondServiceTypeName,
+    bool AllowOthers);
 
 /// <summary>Píseň v buňce nebo ve výběru do buňky.</summary>
 /// <param name="IsBanned">Nemá se hrát – vyplněné jen v nabídce písní a jen tomu, kdo to smí vidět.</param>
@@ -33,7 +36,13 @@ public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<
     public bool FromSongs { get; init; }
 
     public IReadOnlyList<ScheduleSongDto> Songs { get; init; } = [];
+
+    /// <summary>Kapela podle střídání – v buňce nic zapsaného není, je dopočítaná.</summary>
+    public Guid? BandId { get; init; }
 }
+
+/// <summary>Neděle, na kterou podle střídání vychází kapela (a v rozpisu ji nepřebíjí ruční zápis).</summary>
+public sealed record BandTurnDto(DateOnly Date, Guid ColumnId, Guid BandId, string BandName);
 
 public sealed record ScheduleDayDto(DateOnly Date, string? Title, string? Note, bool IsExtra, IReadOnlyList<ScheduleCellDto> Cells);
 
@@ -48,15 +57,16 @@ public sealed record ScheduleDto(
     IReadOnlyList<UnavailabilityDto> Unavailability,
     bool CanEdit,
     bool CanSetup,
-    MyBandsDto MyBands);
+    MyBandsDto MyBands,
+    bool CanSwapBands);
 
 /// <summary>
 /// Kdy sloužím s kapelou: ve sloupcích <paramref name="ColumnIds"/> je zapsaný někdo z <paramref name="LeaderIds"/>
-/// (vedoucí kapely, ve které hraju).
+/// (vedoucí kapely, ve které hraju), nebo tam podle střídání vychází moje kapela (<paramref name="BandIds"/>).
 /// </summary>
-public sealed record MyBandsDto(IReadOnlyList<Guid> ColumnIds, IReadOnlyList<Guid> LeaderIds);
+public sealed record MyBandsDto(IReadOnlyList<Guid> ColumnIds, IReadOnlyList<Guid> LeaderIds, IReadOnlyList<Guid> BandIds);
 
-/// <summary>Člověk do výběru v buňce – služby určují, koho nabídnout jako prvního.</summary>
+/// <summary>Člověk do výběru v buňce – štítky určují, ve kterém sloupci se nabídne.</summary>
 public sealed record ScheduleCandidateDto(Guid Id, string FirstName, string LastName, IReadOnlyList<Guid> ServiceTypeIds, bool HasAccess, string? Nickname);
 
 /// <summary>Moje služba. <paramref name="Band"/> = sloužím s kapelou, v rozpisu je zapsaný její vedoucí.</summary>
@@ -103,7 +113,9 @@ public sealed record UpsertColumnRequest(
     ScheduleColumnKind Kind,
     Guid? ServiceTypeId,
     bool AllowSelfSignup,
-    bool IsActive = true);
+    bool IsActive = true,
+    Guid? SecondServiceTypeId = null,
+    bool AllowOthers = false);
 
 public sealed record ReorderColumnsRequest(IReadOnlyList<Guid> ColumnIds);
 

@@ -61,8 +61,14 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
 
     public int SortOrder { get; private set; }
 
-    /// <summary>Služba z číselníku – lidé s ní se nabízejí jako první.</summary>
+    /// <summary>Štítek – do buňky se nabízejí jen lidé, kteří ho mají. Bez štítku se nabízejí všichni.</summary>
     public Guid? ServiceTypeId { get; private set; }
+
+    /// <summary>Druhý štítek (Kázání: Starší nebo Vikář, Hlídač a chůva).</summary>
+    public Guid? SecondServiceTypeId { get; private set; }
+
+    /// <summary>V editoru buňky je i „přidat někoho jiného“ – výběr z kohokoli.</summary>
+    public bool AllowOthers { get; private set; }
 
     /// <summary>Lidé s navázanou službou se můžou na volné místo zapsat sami.</summary>
     public bool AllowSelfSignup { get; private set; }
@@ -72,6 +78,10 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
     /// <summary>Sloupec s písněmi: plní se sám ze zápisu písní. Určí se podle názvu při založení, přejmenování ho nemění.</summary>
     public ScheduleSongSlot? SongSlot { get; private set; }
 
+    /// <summary>Patří sem člověk s těmito štítky? Sloupec bez štítku je pro všechny.</summary>
+    public bool IsFor(IEnumerable<Guid> serviceTypeIds) =>
+        ServiceTypeId is null || serviceTypeIds.Any(id => id == ServiceTypeId || id == SecondServiceTypeId);
+
     public static ScheduleColumn Create(
         string name,
         string? hint,
@@ -79,10 +89,12 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
         ScheduleColumnKind kind,
         int sortOrder,
         Guid? serviceTypeId,
-        bool allowSelfSignup)
+        bool allowSelfSignup,
+        Guid? secondServiceTypeId = null,
+        bool allowOthers = false)
     {
         var column = new ScheduleColumn { IsActive = true, SortOrder = sortOrder };
-        column.Update(name, hint, color, kind, serviceTypeId, allowSelfSignup);
+        column.Update(name, hint, color, kind, serviceTypeId, allowSelfSignup, secondServiceTypeId, allowOthers);
         column.SongSlot = kind == ScheduleColumnKind.Text ? SongSlotFor(column.Name) : null;
         return column;
     }
@@ -95,7 +107,8 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
         _ => null,
     };
 
-    public void Update(string name, string? hint, string color, ScheduleColumnKind kind, Guid? serviceTypeId, bool allowSelfSignup)
+    public void Update(
+        string name, string? hint, string color, ScheduleColumnKind kind, Guid? serviceTypeId, bool allowSelfSignup, Guid? secondServiceTypeId, bool allowOthers)
     {
         Name = Guard.Required(name, NameMaxLength, L.T("Název sloupce", "Column name"));
         Hint = Guard.Optional(hint, HintMaxLength, L.T("Popisek", "Hint"));
@@ -103,7 +116,9 @@ public sealed class ScheduleColumn : OrganizationScopedEntity
             ? color
             : throw new DomainException(L.T("Neznámá barva.", "Unknown colour."));
         Kind = Enum.IsDefined(kind) ? kind : throw new DomainException(L.T("Neznámý typ sloupce.", "Unknown column type."));
-        ServiceTypeId = serviceTypeId;
+        ServiceTypeId = serviceTypeId ?? secondServiceTypeId;
+        SecondServiceTypeId = secondServiceTypeId == ServiceTypeId ? null : secondServiceTypeId;
+        AllowOthers = allowOthers && ServiceTypeId is not null;
         AllowSelfSignup = allowSelfSignup && kind == ScheduleColumnKind.People;
     }
 

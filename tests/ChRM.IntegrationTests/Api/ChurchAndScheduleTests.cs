@@ -15,6 +15,7 @@ namespace ChRM.IntegrationTests.Api;
 public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
 {
     private static readonly string[] MemberRole = ["Clen"];
+    private static readonly string[] MusicianRole = ["Hudebnik"];
 
     [Fact]
     public async Task New_church_gets_default_rota_and_founder_is_admin()
@@ -244,6 +245,98 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         async Task PutAsync(Guid columnId, params Guid[] personIds) => Assert.Equal(
             HttpStatusCode.OK,
             (await admin.PutAsync("/api/schedule/cells", new { date, columnId, personIds, text = (string?)null })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Bands_rotate_forever_and_two_sundays_can_be_swapped()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (musicianId, musicianEmail) = await factory.CreateUserAsync("Stridava");
+        Assert.True((await admin.PutAsync($"/api/admin/users/{musicianId}/roles", new { roles = MusicianRole })).IsSuccessStatusCode);
+        using var musician = await factory.LoginAsAsync(musicianEmail);
+        var bands = new List<Guid>();
+        foreach (var letter in "ABC")
+        {
+            bands.Add((await admin.PostJsonAsync<SongId>("/api/bands", new { name = $"Střídání {letter}" })).Id);
+        }
+
+        Assert.True((await admin.PutAsync($"/api/bands/{bands[1]}/members/{musicianId}", new { instrument = (string?)null, isLeader = false })).IsSuccessStatusCode);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var start = today.AddDays(7 - (int)today.DayOfWeek).AddDays(7 * 10);
+        DateOnly Week(int index) => start.AddDays(7 * index);
+
+        // Střídání nastavuje jen vedoucí kapely a správce, začíná nedělí.
+        Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(musician, start, bands)).StatusCode);
+        Assert.False((await SetAsync(admin, start.AddDays(1), bands)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, start, bands)).StatusCode);
+        Assert.Equal("-ABCAB", await RotaAsync());
+
+        // Celá kapela má službu, i když v buňce nic zapsaného není.
+        var duties = (await musician.GetJsonAsync<MyScheduleDto>("/api/schedule/my")).Duties;
+        Assert.Contains(duties, d => d.Date == Week(1) && d.Band == "Střídání B");
+        Assert.DoesNotContain(duties, d => d.Date == Week(0));
+
+        // Hudebník prohodí dvě neděle, zbytek běží dál; prohodit zpátky jde taky.
+        Assert.Equal(HttpStatusCode.OK, (await SwapAsync(0, 1)).StatusCode);
+        Assert.Equal("-BACAB", await RotaAsync());
+        Assert.Equal(HttpStatusCode.OK, (await SwapAsync(1, 0)).StatusCode);
+        Assert.Equal("-ABCAB", await RotaAsync());
+        Assert.False((await SwapAsync(0, 3)).IsSuccessStatusCode);
+
+        // Ruční zápis má přednost a pořadí ostatních neposune.
+        var column = (await admin.GetJsonAsync<ScheduleDto>("/api/schedule")).Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader");
+        await WriteAsync("Host");
+        Assert.Equal("-ABtAB", await RotaAsync());
+        Assert.False((await SwapAsync(1, 2)).IsSuccessStatusCode);
+        await WriteAsync(null);
+        Assert.Equal("-ABCAB", await RotaAsync());
+
+        // Kapela končí: nové střídání od třetí neděle, dřívější zůstanou; dokud má neděli před sebou, smazat nejde.
+        Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, Week(2), [bands[2], bands[1]])).StatusCode);
+        Assert.Equal("-ABCBC", await RotaAsync());
+        Assert.False((await admin.DeleteAsync($"/api/bands/{bands[0]}")).IsSuccessStatusCode);
+
+        // Ukončení střídání = prázdné pořadí.
+        Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, start, [])).StatusCode);
+        Assert.Equal("------", await RotaAsync());
+        Assert.True((await admin.DeleteAsync($"/api/bands/{bands[0]}")).IsSuccessStatusCode);
+
+        Task<HttpResponseMessage> SetAsync(ApiClient client, DateOnly from, IReadOnlyList<Guid> bandIds) =>
+            client.PutAsync("/api/bands/rotation", new { startsOn = from, bandIds });
+
+        Task<HttpResponseMessage> SwapAsync(int first, int second) =>
+            musician.PostAsync("/api/bands/rotation/swap", new { date = Week(first), otherDate = Week(second) });
+
+        async Task WriteAsync(string? text) => Assert.Equal(
+            HttpStatusCode.OK,
+            (await admin.PutAsync("/api/schedule/cells", new { date = Week(2), columnId = column.Id, personIds = Array.Empty<Guid>(), text })).StatusCode);
+
+        // Poslední písmeno kapely v šesti nedělích od té před začátkem; pomlčka = prázdno.
+        async Task<string> RotaAsync()
+        {
+            var rota = await musician.GetJsonAsync<ScheduleDto>($"/api/schedule?from={Week(-1):yyyy-MM-dd}&to={Week(4):yyyy-MM-dd}");
+            var id = rota.Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader").Id;
+            return string.Concat(rota.Days.Select(d => d.Cells.FirstOrDefault(c => c.ColumnId == id)?.Text?[^1] ?? '-'));
+        }
+    }
+
+    [Fact]
+    public async Task Rota_columns_say_whom_to_offer()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var columns = (await admin.GetJsonAsync<ScheduleDto>("/api/schedule")).Columns;
+        var codes = (await admin.GetJsonAsync<List<ChRM.Application.ServiceTypes.ServiceTypeDto>>("/api/service-types")).ToDictionary(s => s.Id, s => s.Code);
+        string Of(params string[] names)
+        {
+            var column = columns.Single(c => names.Contains(c.Name));
+            return string.Join('+', new[] { column.ServiceTypeId, column.SecondServiceTypeId }.OfType<Guid>().Select(id => codes[id])) + (column.AllowOthers ? "+kdokoli" : "");
+        }
+
+        Assert.Equal("starsi+vikar+kdokoli", Of("Kázání", "Sermon"));
+        Assert.Equal("vedouci-kapely", Of("Vedoucí kapely", "Worship leader"));
+        Assert.Equal("hudebnik", Of("Vyznavač", "Confession"));
+        Assert.Equal("hlidac+chuva", columns.Where(c => c.SecondServiceTypeId is not null && !c.AllowOthers).Select(c => Of(c.Name)).Single());
     }
 
     [Fact]

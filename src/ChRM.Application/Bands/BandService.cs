@@ -62,6 +62,7 @@ public interface IBandService
 /// <summary>Modul Kapely: kdo hraje v které kapele a kdo ji vede. Korunka určuje vedoucího téhle kapely; když ji dá správce, přidá i roli Vedoucí kapely.</summary>
 internal sealed class BandService(
     IBandRepository bands,
+    IBandRotationRepository rotations,
     IPersonRepository people,
     LeaderLabels leaderLabels,
     IUnitOfWork unitOfWork,
@@ -98,7 +99,20 @@ internal sealed class BandService(
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.BandsManage);
-        bands.Remove(await LoadAsync(id, cancellationToken));
+        var band = await LoadAsync(id, cancellationToken);
+
+        // Jinak by na ni v rozpisu dál vycházely neděle.
+        var plan = await rotations.GetPlanAsync(cancellationToken);
+        var tomorrow = clock.Today.AddDays(1);
+        var turn = plan.Between(tomorrow, tomorrow.AddDays(7 * 2 * BandRotationService.MaxStartWeeks)).LastOrDefault(t => t.Band.BandId == id);
+        if (turn.Band is not null)
+        {
+            throw new DomainException(L.T(
+                $"„{band.Name}“ má podle střídání ještě neděli {turn.Date:d. M. yyyy}. Nastav nové střídání bez ní, smazat půjde, až svoji poslední neděli odehraje.",
+                $"“{band.Name}” still has Sunday {turn.Date:d MMM yyyy} in the rotation. Set a new rotation without it; it can be deleted after its last Sunday."));
+        }
+
+        bands.Remove(band);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

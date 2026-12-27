@@ -42,11 +42,12 @@ internal sealed class ScheduleColumnService(
         currentUser.EnsurePermission(Permissions.ScheduleSetup);
         await validator.ValidateAndThrowAsync(request, cancellationToken);
         await EnsureServiceTypeExistsAsync(request.ServiceTypeId, cancellationToken);
+        await EnsureServiceTypeExistsAsync(request.SecondServiceTypeId, cancellationToken);
 
         var columns = await schedule.GetColumnsAsync(cancellationToken);
         var sortOrder = columns.Count == 0 ? 0 : columns.Max(c => c.SortOrder) + 1;
         var column = ScheduleColumn.Create(
-            request.Name, request.Hint, request.Color, request.Kind, sortOrder, request.ServiceTypeId, request.AllowSelfSignup);
+            request.Name, request.Hint, request.Color, request.Kind, sortOrder, request.ServiceTypeId, request.AllowSelfSignup, request.SecondServiceTypeId, request.AllowOthers);
         schedule.AddColumn(column);
         Audit(column.Name);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -58,9 +59,11 @@ internal sealed class ScheduleColumnService(
         currentUser.EnsurePermission(Permissions.ScheduleSetup);
         await validator.ValidateAndThrowAsync(request, cancellationToken);
         await EnsureServiceTypeExistsAsync(request.ServiceTypeId, cancellationToken);
+        await EnsureServiceTypeExistsAsync(request.SecondServiceTypeId, cancellationToken);
 
         var column = await LoadAsync(id, cancellationToken);
-        column.Update(request.Name, request.Hint, request.Color, request.Kind, request.ServiceTypeId, request.AllowSelfSignup);
+        column.Update(
+            request.Name, request.Hint, request.Color, request.Kind, request.ServiceTypeId, request.AllowSelfSignup, request.SecondServiceTypeId, request.AllowOthers);
         column.SetActive(request.IsActive);
         Audit(column.Name);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -3,6 +3,7 @@ import { api, query } from './client'
 import type {
   AdminUser,
   Band,
+  BandRotation,
   SongDetail,
   SongListItem,
   AuditEntry,
@@ -137,6 +138,9 @@ export const useSong = (id: string | undefined) =>
   useQuery({ queryKey: ['song', id], queryFn: () => api.get<SongDetail>(`/api/songs/${id}`), enabled: !!id })
 
 export const useBands = (enabled = true) => useQuery({ queryKey: ['bands'], queryFn: () => api.get<Band[]>('/api/bands'), enabled })
+/** Střídání kapel a nejbližší neděle podle něj. */
+export const useBandRotation = (enabled: boolean) =>
+  useQuery({ queryKey: ['band-rotation'], queryFn: () => api.get<BandRotation>('/api/bands/rotation'), enabled })
 /** Veřejné volby serveru: přihlášení přes Google, zda smí kostel založit kdokoli (jinak jen správce platformy). */
 export const useAuthOptions = () =>
   useQuery({

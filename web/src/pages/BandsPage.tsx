@@ -2,16 +2,17 @@ import { Crown, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
-import { useApiMutation, useBands } from '../api/hooks'
+import { useApiMutation, useBandRotation, useBands } from '../api/hooks'
 import type { Band, BandMember } from '../api/types'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
+import { RotationCard, RotationDialog } from '../components/BandRotation'
 import { PersonPicker } from '../components/PersonPicker'
 import { Avatar, Badge, Button, Card, Empty, ErrorMessage, Field, Input, Modal, PageHeader, Spinner } from '../components/ui'
 import { fullName } from '../lib/labels'
 
 /** Kapela určuje i to, kdo má v rozpisu službu, a označení vedoucích. */
-const bandQueries = [['bands'], ['my-schedule'], ['schedule'], ['teams'], ['admin-users']]
+const bandQueries = [['bands'], ['band-rotation'], ['my-schedule'], ['schedule'], ['teams'], ['admin-users']]
 
 /** Modul Kapely – hudebníci vidí, kdo hraje v které kapele a kdo ji vede. Spravuje admin. */
 export function BandsPage() {
@@ -20,6 +21,8 @@ export function BandsPage() {
   const canRead = ability.can('read', 'Band')
   const canManage = ability.can('manage', 'Band')
   const bands = useBands(canRead)
+  const rotation = useBandRotation(canRead)
+  const [rotating, setRotating] = useState(false)
   const [editing, setEditing] = useState<Band | 'new' | null>(null)
 
   return (
@@ -45,14 +48,19 @@ export function BandsPage() {
             <Empty>{t('bands.empty')}</Empty>
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {bands.data!.map((band) => (
-              <BandCard key={band.id} band={band} canManage={canManage} onEdit={() => setEditing(band)} />
-            ))}
-          </div>
+          <>
+            {rotation.data && <RotationCard bands={bands.data!} rotation={rotation.data} canManage={canManage} onSet={() => setRotating(true)} />}
+            <ErrorMessage error={rotation.error} />
+            <div className="grid gap-4 md:grid-cols-2">
+              {bands.data!.map((band) => (
+                <BandCard key={band.id} band={band} canManage={canManage} onEdit={() => setEditing(band)} />
+              ))}
+            </div>
+          </>
         )}
       </div>
       {editing && <BandForm band={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {rotating && bands.data && rotation.data && <RotationDialog bands={bands.data} rotation={rotation.data} onClose={() => setRotating(false)} />}
     </RequireAbility>
   )
 }

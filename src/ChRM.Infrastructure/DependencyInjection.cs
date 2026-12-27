@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<Application.Songs.ISongRepository, SongRepository>();
         services.AddScoped<Application.Bands.IBandRepository, BandRepository>();
+        services.AddScoped<Application.Bands.IBandRotationRepository, BandRotationRepository>();
         services.AddScoped<ICareAssignmentRepository, CareAssignmentRepository>();
         services.AddScoped<IAuditLog, AuditLogRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();

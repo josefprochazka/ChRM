@@ -73,7 +73,7 @@ internal sealed class ServiceTypeService(
         currentUser.EnsurePermission(Permissions.TeamsRead);
         var teams = await serviceTypes.ListTeamsAsync(cancellationToken);
 
-        // Vedení první a starší v něm úplně nahoře, zbytek podle abecedy.
+        // Role první a starší v nich úplně nahoře, zbytek podle abecedy.
         // Kdo je „nečlen“, ví jen ten, kdo přiděluje role.
         return [.. teams
             .Where(t => t.Code != Domain.Access.Roles.NonMember || currentUser.HasPermission(Permissions.AccessManage))
@@ -88,7 +88,9 @@ internal sealed class ServiceTypeService(
         currentUser.EnsurePermission(Permissions.ServiceTypesManage);
         await createValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var serviceType = ServiceType.Create(request.Code, request.Name, request.Description, request.Kind, request.Color);
+        // Štítky jsou jen jedny: kdo nějaký má, slouží. Leadership je vyhrazené vestavěným rolím.
+        var kind = request.Kind == ServiceKind.Leadership ? ServiceKind.Service : request.Kind;
+        var serviceType = ServiceType.Create(request.Code, request.Name, request.Description, kind, request.Color);
         if (await serviceTypes.CodeExistsAsync(serviceType.Code, cancellationToken))
         {
             throw new ConflictException(L.T("Služba s tímto kódem už existuje.", "A service with this code already exists."));

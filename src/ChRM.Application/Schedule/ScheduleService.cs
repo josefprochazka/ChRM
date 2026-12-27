@@ -86,7 +86,8 @@ internal sealed class ScheduleService(
             unavailability,
             canEdit,
             currentUser.HasPermission(Permissions.ScheduleSetup),
-            await schedule.GetMyBandsAsync(currentUser.PersonId, cancellationToken));
+            await schedule.GetMyBandsAsync(currentUser.PersonId, cancellationToken),
+            currentUser.HasPermission(Permissions.BandsSwap));
     }
 
     public Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken)
@@ -276,7 +277,7 @@ internal sealed class ScheduleService(
         // Volná místa: sloupce se samopřihlášením, ke kterým má člověk službu, a v nichž zatím nikdo neslouží.
         var myServices = await people.GetServiceTypeIdsAsync(currentUser.PersonId, cancellationToken);
         var columns = (await schedule.ListColumnsAsync(includeInactive: false, cancellationToken))
-            .Where(c => c.AllowSelfSignup && (c.ServiceTypeId is null || myServices.Contains(c.ServiceTypeId.Value)))
+            .Where(c => c.AllowSelfSignup && (c.ServiceTypeId is null || myServices.Any(id => id == c.ServiceTypeId || id == c.SecondServiceTypeId)))
             .ToList();
         var openSlots = new List<OpenSlotDto>();
         if (columns.Count > 0)
@@ -289,7 +290,7 @@ internal sealed class ScheduleService(
                 foreach (var column in columns)
                 {
                     var cell = day.Cells.FirstOrDefault(c => c.ColumnId == column.Id);
-                    if (cell is null || (cell.People.All(p => p.Declined) && cell.People.All(p => p.Id != currentUser.PersonId)))
+                    if (cell is null || (cell.BandId is null && cell.People.All(p => p.Declined) && cell.People.All(p => p.Id != currentUser.PersonId)))
                     {
                         openSlots.Add(new OpenSlotDto(day.Date, column.Id, column.Name, column.Color));
                     }
@@ -402,8 +403,7 @@ internal sealed class ScheduleService(
             throw new DomainException(L.T("Tento den už proběhl.", "This day is already over."));
         }
 
-        if (column.ServiceTypeId is { } serviceTypeId
-            && !(await people.GetServiceTypeIdsAsync(currentUser.PersonId, cancellationToken)).Contains(serviceTypeId))
+        if (!column.IsFor(await people.GetServiceTypeIdsAsync(currentUser.PersonId, cancellationToken)))
         {
             throw new ForbiddenAccessException(L.T(
                 "Do této služby se můžou zapsat jen lidé, kteří ji mají přidělenou.",

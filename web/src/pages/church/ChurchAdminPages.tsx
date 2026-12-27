@@ -168,7 +168,7 @@ export function JoinRequestsPage() {
   )
 }
 
-const emptyColumn: ColumnInput = { name: '', hint: null, color: 'sky', kind: 'People', serviceTypeId: null, allowSelfSignup: false, isActive: true }
+const emptyColumn: ColumnInput = { name: '', hint: null, color: 'sky', kind: 'People', serviceTypeId: null, secondServiceTypeId: null, allowOthers: false, allowSelfSignup: false, isActive: true }
 
 function ColumnDialog({ column, onClose }: { column: ScheduleColumn | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -230,16 +230,19 @@ function ColumnDialog({ column, onClose }: { column: ScheduleColumn | null; onCl
         </Field>
         {value.kind === 'People' && (
           <>
-            <Field label={t('columns.service')}>
-              <Select value={value.serviceTypeId ?? ''} onChange={(e) => set('serviceTypeId', e.target.value || null)}>
-                <option value="">{t('columns.noService')}</option>
-                {services.data?.filter((s) => s.kind !== 'Role').map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {(value.serviceTypeId ? (['serviceTypeId', 'secondServiceTypeId'] as const) : (['serviceTypeId'] as const)).map((key) => (
+              <Field key={key} label={t(key === 'serviceTypeId' ? 'columns.service' : 'columns.secondService')}>
+                <Select value={value[key] ?? ''} onChange={(e) => set(key, e.target.value || null)}>
+                  <option value="">{t(key === 'serviceTypeId' ? 'columns.noService' : 'columns.noSecondService')}</option>
+                  {services.data?.filter((s) => s.kind !== 'Role').map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ))}
+            {value.serviceTypeId && <Toggle checked={value.allowOthers} onChange={(v) => set('allowOthers', v)} label={t('columns.allowOthers')} />}
           </>
         )}
         <Toggle checked={value.isActive} onChange={(v) => set('isActive', v)} label={t('columns.active')} />
@@ -291,7 +294,7 @@ export function ColumnsPage() {
                   </p>
                   <p className="text-xs text-slate-500">
                     {column.kind === 'People' ? t('columns.kindPeople') : t('columns.kindText')}
-                    {column.serviceTypeName && ` · ${column.serviceTypeName}`}
+                    {column.serviceTypeName && ` · ${[column.serviceTypeName, column.secondServiceTypeName].filter(Boolean).join(', ')}`}
                     {column.hint && ` · ${column.hint}`}
                   </p>
                 </div>

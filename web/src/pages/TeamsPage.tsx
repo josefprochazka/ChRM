@@ -17,7 +17,7 @@ import { builtInRoles, tagComesFromRole, tagGivesRole } from '../lib/roles'
 /** Skupina role má jako kód štítek, ze kterého role plyne, jinak název role. */
 const roleOrder: string[] = builtInRoles.map((r) => r.tag ?? r.role)
 
-/** „Kdo je kdo“: starší, vedoucí a služby. Klik rozbalí lidi, správce tu může někoho přidat nebo odebrat. */
+/** „Kdo je kdo“: role a štítky. Klik rozbalí lidi, správce tu může někoho přidat nebo odebrat. */
 export function TeamsPage() {
   const { t } = useTranslation()
   const ability = useAppAbility()
@@ -29,8 +29,7 @@ export function TeamsPage() {
   const order = (team: Team) => (roleOrder.includes(team.code) ? roleOrder.indexOf(team.code) : roleOrder.length)
   const sections = [
     { title: t('teams.Role'), items: all.filter(tagGivesRole).sort((a, b) => order(a) - order(b)) },
-    { title: `${t('admin.tabServices')}: ${t('teams.Leadership')}`, items: all.filter((team) => team.kind === 'Leadership' && !tagGivesRole(team)) },
-    { title: `${t('admin.tabServices')}: ${t('teams.Service')}`, items: all.filter((team) => team.kind === 'Service' && !tagGivesRole(team)) },
+    { title: t('admin.tabServices'), items: all.filter((team) => !tagGivesRole(team)) },
   ].filter((s) => s.items.length > 0)
 
   return (
@@ -47,7 +46,7 @@ export function TeamsPage() {
       />
       {teams.isLoading && <Spinner />}
       <ErrorMessage error={teams.error} />
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         {sections.map((section) => (
           <section key={section.title}>
             <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{section.title}</h2>

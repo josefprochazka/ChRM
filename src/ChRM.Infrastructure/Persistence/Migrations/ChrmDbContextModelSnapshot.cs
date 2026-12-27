@@ -118,6 +118,61 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.ToTable("BandMembers", (string)null);
                 });
 
+            modelBuilder.Entity("ChRM.Domain.Bands.BandRotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Slots")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("varchar(8000)");
+
+                    b.Property<DateTime>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("OrganizationId", "StartsOn");
+
+                    b.ToTable("BandRotations", (string)null);
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Bands.BandRotationChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("BandId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BandName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("OrganizationId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BandRotationChanges", (string)null);
+                });
+
             modelBuilder.Entity("ChRM.Domain.Chat.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -658,6 +713,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("AllowOthers")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("AllowSelfSignup")
                         .HasColumnType("tinyint(1)");
 
@@ -689,6 +747,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("SecondServiceTypeId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid?>("ServiceTypeId")
                         .HasColumnType("char(36)");
 
@@ -702,6 +763,8 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OrganizationId");
+
+                    b.HasIndex("SecondServiceTypeId");
 
                     b.HasIndex("ServiceTypeId");
 
@@ -1299,6 +1362,24 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ChRM.Domain.Bands.BandRotation", b =>
+                {
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Bands.BandRotationChange", b =>
+                {
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ChRM.Domain.Chat.ChatMessage", b =>
                 {
                     b.HasOne("ChRM.Domain.People.Person", null)
@@ -1491,6 +1572,11 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ChRM.Domain.Services.ServiceType", null)
+                        .WithMany()
+                        .HasForeignKey("SecondServiceTypeId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ChRM.Domain.Services.ServiceType", null)
                         .WithMany()

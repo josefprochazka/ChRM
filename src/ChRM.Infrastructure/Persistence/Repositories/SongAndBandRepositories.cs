@@ -56,3 +56,37 @@ internal sealed class BandRepository(ChrmDbContext db) : IBandRepository
             [.. byBand[b.Id].OrderByDescending(m => m.IsLeader).ThenBy(m => m.FirstName, StringComparer.CurrentCulture).ThenBy(m => m.LastName, StringComparer.CurrentCulture)]))];
     }
 }
+
+internal sealed class BandRotationRepository(ChrmDbContext db) : IBandRotationRepository
+{
+    public async Task<BandPlan> GetPlanAsync(CancellationToken cancellationToken) =>
+        new(await db.BandRotations.AsNoTracking().ToListAsync(cancellationToken), await db.BandRotationChanges.AsNoTracking().ToListAsync(cancellationToken));
+
+    public void Add(BandRotation rotation) => db.BandRotations.Add(rotation);
+
+    public async Task RemoveFromAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        db.BandRotations.RemoveRange(await db.BandRotations.Where(r => r.StartsOn >= date).ToListAsync(cancellationToken));
+        db.BandRotationChanges.RemoveRange(await db.BandRotationChanges.Where(c => c.Date >= date).ToListAsync(cancellationToken));
+    }
+
+    public async Task SetChangeAsync(DateOnly date, BandSlot? band, CancellationToken cancellationToken)
+    {
+        var change = await db.BandRotationChanges.FirstOrDefaultAsync(c => c.Date == date, cancellationToken);
+        if (band is null)
+        {
+            if (change is not null)
+            {
+                db.BandRotationChanges.Remove(change);
+            }
+        }
+        else if (change is null)
+        {
+            db.BandRotationChanges.Add(BandRotationChange.Create(date, band));
+        }
+        else
+        {
+            change.Set(band);
+        }
+    }
+}
