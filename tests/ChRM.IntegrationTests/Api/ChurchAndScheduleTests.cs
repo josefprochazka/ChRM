@@ -266,10 +266,12 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         var start = today.AddDays(7 - (int)today.DayOfWeek).AddDays(7 * 10);
         DateOnly Week(int index) => start.AddDays(7 * index);
 
-        // Střídání nastavuje jen vedoucí kapely a správce, začíná nedělí.
-        Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(musician, start, bands)).StatusCode);
-        Assert.False((await SetAsync(admin, start.AddDays(1), bands)).IsSuccessStatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SetAsync(admin, start, bands)).StatusCode);
+        // Střídání plánuje i hudebník, běžný člen ne; začíná nedělí.
+        var (_, memberEmail) = await factory.CreateUserAsync("Nehraje", "Clen");
+        using var member = await factory.LoginAsAsync(memberEmail);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SetAsync(member, start, bands)).StatusCode);
+        Assert.False((await SetAsync(musician, start.AddDays(1), bands)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SetAsync(musician, start, bands)).StatusCode);
         Assert.Equal("-ABCAB", await RotaAsync());
 
         // Celá kapela má službu, i když v buňce nic zapsaného není.
@@ -285,7 +287,9 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.False((await SwapAsync(0, 3)).IsSuccessStatusCode);
 
         // Ruční zápis má přednost a pořadí ostatních neposune.
-        var column = (await admin.GetJsonAsync<ScheduleDto>("/api/schedule")).Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader");
+        var current = await admin.GetJsonAsync<ScheduleDto>("/api/schedule");
+        var column = current.Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader");
+        Assert.Equal(column.Id, current.BandColumnId);
         await WriteAsync("Host");
         Assert.Equal("-ABtAB", await RotaAsync());
         Assert.False((await SwapAsync(1, 2)).IsSuccessStatusCode);

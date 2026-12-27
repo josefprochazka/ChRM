@@ -58,7 +58,8 @@ public sealed record ScheduleDto(
     bool CanEdit,
     bool CanSetup,
     MyBandsDto MyBands,
-    bool CanSwapBands);
+    bool CanSwapBands,
+    Guid? BandColumnId);
 
 /// <summary>
 /// Kdy sloužím s kapelou: ve sloupcích <paramref name="ColumnIds"/> je zapsaný někdo z <paramref name="LeaderIds"/>

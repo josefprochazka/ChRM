@@ -87,7 +87,8 @@ internal sealed class ScheduleService(
             canEdit,
             currentUser.HasPermission(Permissions.ScheduleSetup),
             await schedule.GetMyBandsAsync(currentUser.PersonId, cancellationToken),
-            currentUser.HasPermission(Permissions.BandsSwap));
+            currentUser.HasPermission(Permissions.BandsSwap),
+            await schedule.GetBandColumnIdAsync(cancellationToken));
     }
 
     public Task<IReadOnlyList<ScheduleCandidateDto>> ListCandidatesAsync(CancellationToken cancellationToken)

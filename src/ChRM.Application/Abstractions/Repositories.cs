@@ -205,6 +205,9 @@ public interface IScheduleRepository
     /// <summary>Dny pro zobrazení. Má-li den zapsané písně, sloupce s písněmi se vyplní z nich.</summary>
     Task<IReadOnlyList<ScheduleDayDto>> ListDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    /// <summary>Sloupec, kam patří kapela (Vedoucí kapely).</summary>
+    Task<Guid?> GetBandColumnIdAsync(CancellationToken cancellationToken);
+
     /// <summary>Neděle v období, na které vychází kapela podle střídání (bez těch, kde je v rozpisu něco ručně).</summary>
     Task<IReadOnlyList<BandTurnDto>> ListBandTurnsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 

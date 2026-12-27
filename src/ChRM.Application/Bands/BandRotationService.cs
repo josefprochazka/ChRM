@@ -39,7 +39,7 @@ public interface IBandRotationService
     Task<BandRotationDto> SwapAsync(SwapBandsRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>Střídání kapel v rozpisu: nastavuje ho, kdo spravuje kapely; prohodit dvě neděle smí i hudebník.</summary>
+/// <summary>Střídání kapel v rozpisu: plánuje a prohazuje hudebník, vedoucí kapely a správce.</summary>
 internal sealed class BandRotationService(
     IBandRotationRepository rotations,
     IBandRepository bands,
@@ -67,7 +67,7 @@ internal sealed class BandRotationService(
 
     public async Task<BandRotationDto> SetAsync(SetBandRotationRequest request, CancellationToken cancellationToken)
     {
-        currentUser.EnsurePermission(Permissions.BandsManage);
+        currentUser.EnsurePermission(Permissions.BandsSwap);
         ArgumentNullException.ThrowIfNull(request);
         if (request.StartsOn < clock.Today || request.StartsOn > clock.Today.AddDays(7 * MaxStartWeeks))
         {

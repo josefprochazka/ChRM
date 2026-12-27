@@ -420,7 +420,9 @@ export interface Schedule {
   canSetup: boolean
   /** Kdy sloužím s kapelou: v těchto sloupcích je některý z těchto vedoucích, nebo tam vychází moje kapela. */
   myBands: { columnIds: string[]; leaderIds: string[]; bandIds: string[] }
+  /** Smí plánovat a prohazovat kapely. */
   canSwapBands: boolean
+  bandColumnId: string | null
 }
 
 export interface ScheduleCandidate {

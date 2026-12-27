@@ -194,10 +194,13 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
         return [.. result.Values.OrderBy(d => d.Date)];
     }
 
+    public Task<Guid?> GetBandColumnIdAsync(CancellationToken cancellationToken) =>
+        BandColumns().OrderBy(c => c.SortOrder).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<BandTurnDto>> ListBandTurnsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var plan = await new BandRotationRepository(db).GetPlanAsync(cancellationToken);
-        if (plan.Latest is null || await BandColumns().OrderBy(c => c.SortOrder).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken) is not { } columnId)
+        if (plan.Latest is null || await GetBandColumnIdAsync(cancellationToken) is not { } columnId)
         {
             return [];
         }

@@ -1,14 +1,15 @@
-import { AlertTriangle, ArrowLeftRight, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, StickyNote, Table2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, Repeat, StickyNote, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSchedule, useSongs } from '../../api/hooks'
 import type { Schedule, ScheduleCell, ScheduleColumn, ScheduleDay } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
-import { SwapDialog } from '../../components/BandRotation'
+import { PlanPanel, SwapDialog } from '../../components/BandRotation'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
 import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
+import { type BandPlanning, useBandPlanning } from '../../lib/useBandPlanning'
 import { isSongColumn, linkSongs } from '../../lib/songLinks'
 import { AddDayDialog, CellEditor, DayEditor, SongCellEditor } from './ScheduleEditors'
 
@@ -46,6 +47,8 @@ export function SchedulePage() {
   const [dayEdit, setDayEdit] = useState<ScheduleDay | null>(null)
   const [adding, setAdding] = useState(false)
   const [swapping, setSwapping] = useState<string | null>(null)
+  const [planStart, setPlanStart] = useState<string | null>(null)
+  const planning = useBandPlanning(planStart)
 
   const changeView = (next: 'table' | 'cards') => {
     setView(next)
@@ -66,6 +69,18 @@ export function SchedulePage() {
       return true
     })
   }, [data, showPast, onlyMine, from, today, myId])
+
+  // Tady plánování kapel nabízíme: první neděle, kde ještě žádná není.
+  const firstWithoutBand = data?.canSwapBands
+    ? data.days.find((d) => d.date >= today && isSunday(d.date) && !d.cells.some((c) => c.columnId === data.bandColumnId && (c.text || c.people.length)))?.date
+    : undefined
+
+  // Ať je začátek plánu i neděle před ním v rozpisu vidět nad panelem.
+  useEffect(() => {
+    if (!planStart) return
+    const row = [...document.querySelectorAll<HTMLElement>(`[data-day="${planStart}"]`)].find((el) => el.offsetParent)
+    row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [planStart])
 
   const shift = (weeks: number) => setFrom(addDaysIso(from ?? data?.from ?? today, weeks * 7))
 
@@ -119,13 +134,15 @@ export function SchedulePage() {
       {data && days.length > 0 && (
         <>
           <div className={cx(view === 'cards' ? 'hidden' : 'hidden sm:block')}>
-            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} />
+            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} />
           </div>
           <div className={cx(view === 'cards' ? 'block' : 'sm:hidden')}>
-            <ScheduleCards data={data} days={showPast || from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} />
+            <ScheduleCards data={data} days={showPast || from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} />
           </div>
         </>
       )}
+
+      {planning && <PlanPanel planning={planning} onClose={() => setPlanStart(null)} />}
 
       {data?.canEdit && data.columns.length > 0 && (
         <p className="text-center text-xs text-slate-400">{t('schedule.editHint')}</p>
@@ -152,7 +169,14 @@ interface ViewProps {
   onCell: (selection: Selection) => void
   onDay: (day: ScheduleDay) => void
   onSwap: (date: string) => void
+  onPlan: (date: string) => void
+  planning: BandPlanning | null
+  firstWithoutBand: string | undefined
 }
+
+const isSunday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 0
+
+const bandButton = 'inline-flex items-center gap-1 rounded-md bg-white/80 px-1.5 py-1 text-xs text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50'
 
 function useUnavailable(data: Schedule) {
   return useMemo(() => new Set(data.unavailability.map((u) => `${u.personId}|${u.date}`)), [data])
@@ -186,17 +210,38 @@ function CellContent({
   myId,
   unavailable,
   onSwap,
+  onPlan,
+  planning,
+  firstWithoutBand,
 }: {
   data: Schedule
   day: ScheduleDay
   column: ScheduleColumn
   myId?: string
   unavailable: Set<string>
-  onSwap: (date: string) => void
-}) {
+} & Pick<ViewProps, 'onSwap' | 'onPlan' | 'planning' | 'firstWithoutBand'>) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
-  if (!cell || (!cell.people.length && !cell.text)) {
+  const empty = !cell || (!cell.people.length && !cell.text)
+  // Rozdělaný plán kapel: bledě, uloží se až potvrzením. Ruční zápis zůstává, jak je.
+  if (planning && column.id === data.bandColumnId && day.date >= planning.start && isSunday(day.date) && (empty || cell?.bandId)) {
+    return <span className="text-[13px] text-indigo-500 italic">{planning.bandOn(day.date) ?? '–'}</span>
+  }
+  if (empty) {
+    if (column.id === data.bandColumnId && day.date === firstWithoutBand && !planning) {
+      return (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onPlan(day.date)
+          }}
+          className={bandButton}
+        >
+          <Repeat size={12} /> {t('rotation.plan')}
+        </button>
+      )
+    }
     return <span className="text-slate-300">{data.canEdit ? '+' : '–'}</span>
   }
   const unnamed = peopleNotInText(cell.people, cell.text)
@@ -223,17 +268,30 @@ function CellContent({
         )
       })}
       {cell.text && <CellText text={cell.text} column={column} />}
-      {cell.bandId && data.canSwapBands && day.date >= todayIso() && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onSwap(day.date)
-          }}
-          className="inline-flex items-center gap-1 rounded-md bg-white/80 px-1.5 py-1 text-xs text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50"
-        >
-          <ArrowLeftRight size={12} /> {t('rotation.swap')}
-        </button>
+      {cell.bandId && data.canSwapBands && !planning && day.date >= todayIso() && (
+        <span className="flex gap-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSwap(day.date)
+            }}
+            className={bandButton}
+          >
+            <ArrowLeftRight size={12} /> {t('rotation.swap')}
+          </button>
+          <button
+            type="button"
+            title={t('rotation.replan')}
+            onClick={(e) => {
+              e.stopPropagation()
+              onPlan(day.date)
+            }}
+            className={bandButton}
+          >
+            <Repeat size={12} /> {t('rotation.orderShort')}
+          </button>
+        </span>
       )}
     </span>
   )
@@ -281,7 +339,7 @@ function useSideScroll() {
 
 const sideButton = 'absolute top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-indigo-700 shadow-md transition hover:bg-indigo-50'
 
-function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
+function ScheduleTable({ data, days, myId, onCell, onDay, ...band }: ViewProps) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
@@ -300,7 +358,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
         <ChevronRight size={20} />
       </button>
     )}
-    <div ref={ref} className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 13rem)' }}>
+    <div ref={ref} className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: band.planning ? '45vh' : 'calc(100vh - 13rem)' }}>
       <table className="border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -323,7 +381,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
           {days.map((day) => {
             const isNext = day.date === nextDay
             return (
-              <tr key={day.date} className="group">
+              <tr key={day.date} data-day={day.date} className="group">
                 <th
                   scope="row"
                   onClick={() => data.canEdit && onDay(day)}
@@ -360,7 +418,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
                       data.canEdit && 'cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-indigo-300',
                     )}
                   >
-                    <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} onSwap={onSwap} />
+                    <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} {...band} />
                   </td>
                 ))}
                 <td className="border-b border-slate-100 px-1 align-middle">
@@ -378,7 +436,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
   )
 }
 
-function ScheduleCards({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
+function ScheduleCards({ data, days, myId, onCell, onDay, ...band }: ViewProps) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
@@ -392,6 +450,7 @@ function ScheduleCards({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
         return (
           <article
             key={day.date}
+            data-day={day.date}
             className={cx(
               'overflow-hidden rounded-2xl border bg-white shadow-sm',
               isNext ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200',
@@ -427,7 +486,7 @@ function ScheduleCards({ data, days, myId, onCell, onDay, onSwap }: ViewProps) {
                     <span className={cx('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', paletteFor(column.color).dot)} />
                     <span className="w-28 shrink-0 text-sm text-slate-500">{column.name}</span>
                     <span className="min-w-0 flex-1">
-                      <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} onSwap={onSwap} />
+                      <CellContent data={data} day={day} column={column} myId={myId} unavailable={unavailable} {...band} />
                     </span>
                   </div>
                 </li>

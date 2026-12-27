@@ -126,7 +126,7 @@ public sealed class BandsController(IBandService bands, IBandRotationService rot
 
     /// <summary>Nové střídání od dané neděle; dřívější neděle se nemění.</summary>
     [HttpPut("rotation")]
-    [HasPermission(Permissions.BandsManage)]
+    [HasPermission(Permissions.BandsSwap)]
     public Task<BandRotationDto> SetRotation(SetBandRotationRequest request, CancellationToken cancellationToken) =>
         rotation.SetAsync(request, cancellationToken);
 
