@@ -37,6 +37,7 @@ function NicknameCard({ church }: { church: ChurchMe }) {
         <Input aria-label={t('settings.nickname')} value={nickname} maxLength={200} placeholder={t('settings.nicknameHint')} onChange={(e) => setNickname(e.target.value)} />
         <Toggle checked={show} onChange={setShow} label={t('settings.showNickname')} />
         <p className="text-sm text-slate-600">{t('settings.shownAs', { name: fullName({ ...church, shownAs: show ? first : null }) })}</p>
+        <p className="text-xs text-slate-500">{t('settings.nicknameExplain')}</p>
         <ErrorMessage error={save.error} />
         <div className="flex items-center justify-end gap-3">
           <Saved show={save.isSuccess} />

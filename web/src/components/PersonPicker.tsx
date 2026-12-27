@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { usePeople } from '../api/hooks'
-import { fullName } from '../lib/labels'
+import { nameWithNickname } from '../lib/labels'
 import { Input } from './ui'
 
 /** Vyhledání a výběr člověka (pro přidání do skupinky, přiřazení „kdo se věnuje“ apod.). */
@@ -35,7 +35,7 @@ export function PersonPicker({
                   setSearch('')
                 }}
               >
-                {fullName(person)}
+                {nameWithNickname(person)}
               </button>
             </li>
           ))}

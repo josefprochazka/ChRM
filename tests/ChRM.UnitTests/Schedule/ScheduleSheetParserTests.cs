@@ -128,13 +128,15 @@ public sealed class ScheduleSheetParserTests
     {
         static MyDutyDto Duty(string column, bool declined) => new(
             new DateOnly(2027, 1, 3), null, Guid.CreateVersion7(), column, "sky", "Píseň; druhá, třetí", declined, false,
-            [new PersonRefDto(Guid.CreateVersion7(), "Eva", "Malá")]);
+            [new PersonRefDto(Guid.CreateVersion7(), "Eva", "Malá"), new PersonRefDto(Guid.CreateVersion7(), "Barbora", "Nová", "Babu, Bára")]);
 
         var ics = CalendarWriter.Write("Kostel", [Duty("Kázání", false), Duty("Zvučení", true)], DateTimeOffset.UnixEpoch);
 
         Assert.Contains("SUMMARY:Kázání", ics, StringComparison.Ordinal);
         Assert.DoesNotContain("Zvučení", ics, StringComparison.Ordinal);
         Assert.Contains("Píseň\\; druhá\\, třetí", ics, StringComparison.Ordinal);
+        Assert.Contains("Eva Malá\\, Babu", ics.Replace("\r\n ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.DoesNotContain("Barbora", ics, StringComparison.Ordinal);
         Assert.Contains("DTSTART;VALUE=DATE:20270103", ics, StringComparison.Ordinal);
         Assert.All(ics.Split("\r\n"), line => Assert.True(System.Text.Encoding.UTF8.GetByteCount(line) <= 75));
     }

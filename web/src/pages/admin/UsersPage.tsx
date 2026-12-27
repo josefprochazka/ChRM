@@ -9,7 +9,7 @@ import { InviteButton } from '../../components/InviteButton'
 import { PersonEditModal } from '../../components/PersonEditForm'
 import { Tag } from '../../components/Tag'
 import { Badge, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
-import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
+import { nameWithNickname, roleLabel, sectionLabel } from '../../lib/labels'
 
 const shownRoles: Role[] = ['Neclen', 'Clen', 'Hudebnik', 'Sluzba', 'Starsi', 'Admin']
 // Plynou samy: nečlen nemá žádnou roli, služebník má nějakou službu.
@@ -26,7 +26,7 @@ export function UsersPage() {
 
   const term = search.trim().toLocaleLowerCase('cs')
   const rows = users.data!.filter(
-    (u) => (!onlyWithAccess || u.hasAccess) && (!term || `${u.firstName} ${u.lastName} ${u.email ?? ''}`.toLocaleLowerCase('cs').includes(term)),
+    (u) => (!onlyWithAccess || u.hasAccess) && (!term || `${u.firstName} ${u.lastName} ${u.email ?? ''} ${u.nickname ?? ''}`.toLocaleLowerCase('cs').includes(term)),
   )
 
   return (
@@ -84,7 +84,7 @@ function UserRow({ user }: { user: AdminUser }) {
   const toggleRole = (role: Role, enabled: boolean) => {
     const own = user.roles.filter((r) => !derivedRoles.includes(r))
     const roles = enabled ? [...own, role] : own.filter((r) => r !== role)
-    if (role === 'Admin' && enabled && !confirm(t('admin.promoteConfirm', { name: fullName(user) }))) return
+    if (role === 'Admin' && enabled && !confirm(t('admin.promoteConfirm', { name: nameWithNickname(user) }))) return
     setRoles.mutate(roles)
   }
 
@@ -94,10 +94,10 @@ function UserRow({ user }: { user: AdminUser }) {
         <div className="font-medium">
           {canEdit ? (
             <button type="button" className="text-left text-indigo-700 hover:underline" onClick={() => setEditing(true)}>
-              {fullName(user)}
+              {nameWithNickname(user)}
             </button>
           ) : (
-            fullName(user)
+            nameWithNickname(user)
           )}{' '}
           {user.personId === me?.personId && <span className="text-xs text-slate-400">{t('admin.you')}</span>}
         </div>
@@ -131,7 +131,7 @@ function UserRow({ user }: { user: AdminUser }) {
               <button
                 type="button"
                 className="text-rose-600 hover:underline"
-                onClick={() => confirm(t('admin.revokeConfirm', { name: fullName(user) })) && revoke.mutate(undefined)}
+                onClick={() => confirm(t('admin.revokeConfirm', { name: nameWithNickname(user) })) && revoke.mutate(undefined)}
               >
                 {t('admin.revoke')}
               </button>

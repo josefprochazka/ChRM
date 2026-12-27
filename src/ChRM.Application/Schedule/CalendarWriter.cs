@@ -37,7 +37,7 @@ public static class CalendarWriter
 
             if (duty.With.Count > 0)
             {
-                description.Add(L.T("Spolu s: ", "Together with: ") + string.Join(", ", duty.With.Select(p => $"{p.FirstName} {p.LastName}".Trim())));
+                description.Add(L.T("Spolu s: ", "Together with: ") + string.Join(", ", duty.With.Select(p => p.ShownAs ?? $"{p.FirstName} {p.LastName}".Trim())));
             }
 
             Line(builder, "BEGIN:VEVENT");

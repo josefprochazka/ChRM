@@ -228,7 +228,8 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 p.Services
                     .Where(s => s.ServiceType.IsActive)
                     .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color))
-                    .ToList()))
+                    .ToList(),
+                p.Nickname))
             .ToListAsync(cancellationToken);
 
     public async Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken)

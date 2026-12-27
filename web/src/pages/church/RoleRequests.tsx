@@ -5,7 +5,7 @@ import { useApiMutation } from '../../api/hooks'
 import type { RoleRequest } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
 import { Avatar, Button, Card, ErrorMessage, cx } from '../../components/ui'
-import { fullName } from '../../lib/labels'
+import { nameWithNickname } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 
 /** Žádosti o role a štítky po lidech. Schválit jde jedna, celý člověk, nebo všechno naráz. */
@@ -19,7 +19,7 @@ export function RoleRequests({ requests }: { requests: RoleRequest[] }) {
   const run = async (items: RoleRequest[], approve: boolean) => {
     // Správce smí úplně všechno – ať se neschválí omylem mezi ostatními.
     const admin = approve && items.find((r) => r.code === 'Admin')
-    if (admin && !confirm(t('admin.promoteConfirm', { name: fullName(admin) }))) return
+    if (admin && !confirm(t('admin.promoteConfirm', { name: nameWithNickname(admin) }))) return
     await decide.mutateAsync({ ids: items.map((r) => r.id), approve })
     await reload()
   }
@@ -42,7 +42,7 @@ export function RoleRequests({ requests }: { requests: RoleRequest[] }) {
         {people.map((items) => (
           <li key={items[0].personId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <Avatar firstName={items[0].firstName} lastName={items[0].lastName} />
-            <span className="font-medium">{fullName(items[0])}</span>
+            <span className="font-medium">{nameWithNickname(items[0])}</span>
             <span className="flex flex-1 flex-wrap gap-1.5">
               {items.map((r) => (
                 <span key={r.id} className={cx('inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-3 text-sm font-medium', paletteFor(r.color).chip)}>

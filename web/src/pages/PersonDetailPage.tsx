@@ -10,7 +10,7 @@ import { PersonEditForm } from '../components/PersonEditForm'
 import { PersonPicker } from '../components/PersonPicker'
 import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, PageHeader, Select, Spinner, Textarea } from '../components/ui'
-import { formatDate, formatDateTime, fullName, membershipLabel } from '../lib/labels'
+import { formatDate, formatDateTime, fullName, membershipLabel, nameWithNickname } from '../lib/labels'
 
 export function PersonDetailPage() {
   const { t } = useTranslation()
@@ -40,7 +40,7 @@ export function PersonDetailPage() {
   return (
     <>
       <PageHeader
-        title={fullName(p)}
+        title={nameWithNickname(p)}
         subtitle={p.isArchived ? t('people.archivedPerson') : undefined}
         actions={
           <>

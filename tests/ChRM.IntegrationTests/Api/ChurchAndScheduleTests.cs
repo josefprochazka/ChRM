@@ -119,6 +119,7 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.Equal("Babu", (await AuthorAsync()).ShownAs);
         Assert.Equal(HttpStatusCode.NoContent, (await author.PutAsync("/api/me/nickname", new { nickname = "Babu, Bára", showNickname = false })).StatusCode);
         Assert.Null((await AuthorAsync()).ShownAs);
+        Assert.Equal("Babu, Bára", (await admin.GetJsonAsync<List<ChRM.Application.Admin.AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == authorId).Nickname);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await author.DeleteAsync($"/api/chat/{second.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await other.DeleteAsync($"/api/chat/{second.Id}")).StatusCode);

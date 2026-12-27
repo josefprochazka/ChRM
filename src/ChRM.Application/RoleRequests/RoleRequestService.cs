@@ -21,7 +21,7 @@ public enum RoleOptionState
 public sealed record RoleOptionDto(string Code, string Name, ServiceKind Kind, string Color, RoleOptionState State);
 
 /// <summary>Čekající žádost, jak ji vidí správce.</summary>
-public sealed record RoleRequestDto(Guid Id, Guid PersonId, string FirstName, string LastName, string Code, string Name, string Color, DateTimeOffset CreatedAt);
+public sealed record RoleRequestDto(Guid Id, Guid PersonId, string FirstName, string LastName, string Code, string Name, string Color, DateTimeOffset CreatedAt, string? Nickname);
 
 public sealed record CreateRoleRequests(IReadOnlyList<string> Codes);
 

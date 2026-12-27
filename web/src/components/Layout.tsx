@@ -35,7 +35,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { currentLanguage, setLanguage } from '../i18n'
 import { api } from '../api/client'
-import { fullName } from '../lib/labels'
+import { fullName, myNickname } from '../lib/labels'
 import { PrivacyNotice } from './PrivacyNotice'
 import { Avatar, cx } from './ui'
 
@@ -299,7 +299,7 @@ function UserMenu() {
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
           <div className="border-b border-slate-100 px-2.5 pt-1 pb-2">
-            <p className="truncate text-sm font-semibold">{fullName(me)}</p>
+            <p className="truncate text-sm font-semibold">{fullName({ ...me, shownAs: myNickname(me.church) })}</p>
             <p className="truncate text-xs text-slate-500">{me.email}</p>
           </div>
           <button

@@ -29,6 +29,10 @@ export const fullName = (p: { firstName: string; lastName?: string | null; shown
 export const nameWithNickname = (p: { firstName: string; lastName?: string | null; nickname?: string | null }) =>
   p.nickname ? `${fullName(p)} (${p.nickname})` : fullName(p)
 
+/** Pod čím mě vidí ostatní: moje první přezdívka, když ji ukazuju; jinak null = normální jméno. */
+export const myNickname = (church: { nickname: string | null; showNickname: boolean } | null | undefined) =>
+  (church?.showNickname && nicknames(church)[0]) || null
+
 /** „Jan N.“ – krátké jméno do buněk rozpisu (jako v sheetu). */
 export const shortName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName[0]}.` : p.firstName)
 

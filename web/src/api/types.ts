@@ -209,6 +209,7 @@ export interface AdminUser {
   personId: string
   firstName: string
   lastName: string
+  nickname: string | null
   email: string | null
   membershipStatus: MembershipStatus
   hasAccess: boolean
@@ -288,6 +289,7 @@ export interface RoleRequest {
   personId: string
   firstName: string
   lastName: string
+  nickname: string | null
   code: string
   name: string
   color: string

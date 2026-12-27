@@ -440,6 +440,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     nickname: 'Nickname',
     nicknameHint: 'e.g. Bob',
     showNickname: 'Show others my nickname instead of my name',
+    nicknameExplain: 'Others will see your nickname everywhere the app mentions you: roster, chat, band and group. Leave it empty and they will see your normal name (shortened in the roster, e.g. Jan N.).',
     shownAs: 'Others will see you as: {{name}}',
     language: 'Language',
     aiTitle: 'Your own AI key',

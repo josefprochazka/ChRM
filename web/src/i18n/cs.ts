@@ -438,6 +438,7 @@ export const cs = {
     nickname: 'Přezdívka',
     nicknameHint: 'např. Babu',
     showNickname: 'Ukazovat ostatním přezdívku místo jména',
+    nicknameExplain: 'Přezdívku uvidí ostatní všude, kde se o tobě v appce píše: v rozpisu, chatu, kapele i skupince. Když ji nevyplníš, uvidí tvoje normální jméno (v rozpisu zkráceně, třeba Jan N.).',
     shownAs: 'Ostatní tě uvidí jako: {{name}}',
     language: 'Jazyk',
     aiTitle: 'Vlastní AI klíč',

@@ -33,13 +33,13 @@ internal sealed class RoleRequestRepository(ChrmDbContext db) : IRoleRequestRepo
     public async Task<IReadOnlyList<Application.RoleRequests.RoleRequestDto>> ListPendingAsync(CancellationToken cancellationToken)
     {
         var rows = await Pending.AsNoTracking()
-            .Join(db.People, r => r.PersonId, p => p.Id, (r, p) => new { r.Id, r.PersonId, p.FirstName, p.LastName, r.Code, r.CreatedAt })
+            .Join(db.People, r => r.PersonId, p => p.Id, (r, p) => new { r.Id, r.PersonId, p.FirstName, p.LastName, r.Code, r.CreatedAt, p.Nickname })
             .OrderBy(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
         var types = await db.ServiceTypes.AsNoTracking().ToDictionaryAsync(s => s.Code, cancellationToken);
         return [.. rows.Select(r => types.TryGetValue(r.Code, out var type)
-            ? new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, type.Name, type.Color, r.CreatedAt)
-            : new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, r.Code == Domain.Access.Roles.Admin ? L.T("Správce", "Admin") : L.T("Člen", "Member"), r.Code == Domain.Access.Roles.Admin ? "rose" : "indigo", r.CreatedAt))];
+            ? new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, type.Name, type.Color, r.CreatedAt, r.Nickname)
+            : new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, r.Code == Domain.Access.Roles.Admin ? L.T("Správce", "Admin") : L.T("Člen", "Member"), r.Code == Domain.Access.Roles.Admin ? "rose" : "indigo", r.CreatedAt, r.Nickname))];
     }
 
     public void Add(Domain.People.RoleRequest request) => db.RoleRequests.Add(request);

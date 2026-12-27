@@ -16,7 +16,8 @@ public sealed record AdminPersonRow(
     bool HasAccount,
     IReadOnlyList<string> Roles,
     bool IsArchived,
-    IReadOnlyList<ServiceTagDto> Services);
+    IReadOnlyList<ServiceTagDto> Services,
+    string? Nickname);
 
 /// <summary>Řádek admin obrazovky: člověk, přístup, role, služby a co z toho plyne, že vidí.</summary>
 public sealed record AdminUserDto(
@@ -32,7 +33,8 @@ public sealed record AdminUserDto(
     IReadOnlyList<string> Roles,
     AccountStatusDto? Account,
     IReadOnlyList<string> Permissions,
-    IReadOnlyList<string> Sections);
+    IReadOnlyList<string> Sections,
+    string? Nickname);
 
 public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, bool EmailConfirmed, bool IsLockedOut);
 

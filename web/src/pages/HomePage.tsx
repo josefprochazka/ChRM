@@ -7,7 +7,7 @@ import { useAppAbility, useAuth } from '../auth/authContext'
 import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
 import { Button, Card, Toggle, cx } from '../components/ui'
-import { addDaysIso, formatLongDate, fullName, peopleNotInText, relativeDay, rosterName, todayIso } from '../lib/labels'
+import { addDaysIso, formatLongDate, fullName, myNickname, peopleNotInText, relativeDay, rosterName, todayIso } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
 
 function nextSunday(): string {
@@ -218,7 +218,7 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t('home.hello', { name: me?.firstName })}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('home.hello', { name: myNickname(me?.church) ?? me?.firstName })}</h1>
         <p className="text-slate-500">{t('apps.title')}</p>
       </div>
 
