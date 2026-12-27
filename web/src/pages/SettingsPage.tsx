@@ -10,6 +10,7 @@ import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordIn
 import { setLanguage, type Language } from '../i18n'
 import { formatDate, fullName } from '../lib/labels'
 import { viewAs } from '../lib/viewAs'
+import { useCommentKey } from './reading/bibleApi'
 import { KeyHelp } from './reading/KeyHelp'
 
 function Saved({ show }: { show: boolean }) {
@@ -69,7 +70,7 @@ export function SettingsPage() {
   const profile = useApiMutation(() => api.put('/api/account/profile', { firstName, lastName: lastName || null }), [])
   const password = useApiMutation(() => api.put('/api/account/password', { currentPassword: current || null, newPassword: next }), [])
   const saveKey = useApiMutation(() => api.put('/api/account/ai-key', { key: aiKey.trim() }), [['bible', 'key']])
-  const shareKey = useApiMutation((shared: boolean) => api.put('/api/account/ai-key/shared', { shared }), [['bible', 'key']])
+  const commentKey = useCommentKey()
   const removeKey = useApiMutation(() => api.delete('/api/account/ai-key'), [['bible', 'key']])
   if (!me) return null
 
@@ -151,7 +152,7 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            <KeyHelp inSettings />
+            {commentKey.data?.source === 'shared' ? <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{t('settings.aiOptional')}</p> : <KeyHelp inSettings />}
             <Field label={t('settings.aiKey')}>
               <PasswordInput autoComplete="off" value={aiKey} onChange={(e) => setAiKey(e.target.value)} placeholder="AIza… / AQ.… / sk-ant-…" />
             </Field>
@@ -168,21 +169,6 @@ export function SettingsPage() {
                 {t('settings.aiSave')}
               </Button>
             </div>
-          </div>
-        )}
-        {me.isPlatformAdmin && me.aiKey?.provider === 'gemini' && (
-          <div className="mt-3 rounded-xl border border-slate-200 p-3">
-            <Toggle
-              checked={me.aiKey.shared}
-              disabled={shareKey.isPending}
-              label={t('settings.aiShare')}
-              onChange={async (shared) => {
-                await shareKey.mutateAsync(shared)
-                await reload()
-              }}
-            />
-            <p className="text-xs text-slate-500">{t('settings.aiShareText')}</p>
-            <ErrorMessage error={shareKey.error} />
           </div>
         )}
         <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">

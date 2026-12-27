@@ -1189,9 +1189,6 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(20)")
                         .UseCollation("utf8mb4_0900_bin");
 
-                    b.Property<bool>("AiKeyShared")
-                        .HasColumnType("tinyint(1)");
-
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext")

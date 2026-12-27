@@ -65,7 +65,7 @@ export interface Me {
   isPlatformAdmin: boolean
   hasPassword: boolean
   hasGoogleLogin: boolean
-  aiKey: { provider: string; hint: string; shared: boolean } | null
+  aiKey: { provider: string; hint: string } | null
   churches: MyChurch[]
   church: ChurchMe | null
 }

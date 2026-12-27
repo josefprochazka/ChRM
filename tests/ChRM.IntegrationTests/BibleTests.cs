@@ -1,7 +1,8 @@
 using System.Net;
 using ChRM.Application.Bible;
-using ChRM.Application.Profile;
 using ChRM.IntegrationTests.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ChRM.IntegrationTests;
 
@@ -75,21 +76,18 @@ public sealed class BibleTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Shared_key_is_offered_by_platform_admin_only_and_has_a_daily_limit()
+    public async Task Shared_key_from_server_settings_works_for_everyone_and_has_a_daily_limit()
     {
         var (_, email) = await factory.CreateAccountAsync("Zdarma");
         using var client = await factory.LoginAsAsync(email);
-        using var admin = await factory.LoginAsAsync("admin@chrm.local");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsync("/api/account/ai-key/shared", new { shared = true })).StatusCode);
+        var settings = factory.Services.GetRequiredService<IConfiguration>();
 
         try
         {
-            // Placený klíč se nabídnout nedá, bezplatný ano.
-            await admin.PutAsync("/api/account/ai-key", new { key = "sk-ant-placeny-klic-spravce" });
-            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync("/api/account/ai-key/shared", new { shared = true })).StatusCode);
-            await admin.PutAsync("/api/account/ai-key", new { key = FakeGeminiKey });
+            // Placený klíč se pro všechny nepoužije, bezplatný ano.
+            settings["Ai:SharedKey"] = "sk-ant-placeny-klic-serveru";
             Assert.Equal("none", (await client.GetJsonAsync<CommentKeyDto>("/api/bible/key")).Source);
-            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync("/api/account/ai-key/shared", new { shared = true })).StatusCode);
+            settings["Ai:SharedKey"] = FakeGeminiKey;
 
             Assert.Equal(new CommentKeyDto("shared", "gemini", BibleOptions.SharedKeyDailyLimit), await client.GetJsonAsync<CommentKeyDto>("/api/bible/key"));
             for (var chapter = 1; chapter <= BibleOptions.SharedKeyDailyLimit; chapter++)
@@ -109,10 +107,9 @@ public sealed class BibleTests(ChrmApiFactory factory)
         }
         finally
         {
-            await admin.DeleteAsync("/api/account/ai-key");
+            settings["Ai:SharedKey"] = null;
         }
 
         Assert.Equal("none", (await client.GetJsonAsync<CommentKeyDto>("/api/bible/key")).Source);
-        Assert.Null((await admin.GetJsonAsync<MeDto>("/api/account")).AiKey);
     }
 }

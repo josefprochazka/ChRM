@@ -53,16 +53,6 @@ public sealed class AccountController(IAccountProfileService account) : Controll
         return await account.SetAiKeyAsync(request, cancellationToken);
     }
 
-    /// <summary>Správce platformy nabídne svůj bezplatný klíč Gemini všem, kdo vlastní nemají (nebo to zruší).</summary>
-    [HttpPut("ai-key/shared")]
-    [Authorize(Policy = DependencyInjection.PlatformAdminPolicy)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ShareAiKey(ShareAiKeyRequest request, CancellationToken cancellationToken)
-    {
-        await account.ShareAiKeyAsync(request.Shared, cancellationToken);
-        return NoContent();
-    }
-
     [HttpDelete("ai-key")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveAiKey(CancellationToken cancellationToken)

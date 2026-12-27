@@ -26,9 +26,6 @@ public sealed class AppUser : IdentityUser<Guid>
     /// <summary>Konec klíče pro poznání („…a1b2“).</summary>
     public string? AiKeyHint { get; set; }
 
-    /// <summary>Správce platformy svůj (bezplatný) klíč nabídl všem, kdo vlastní nemají.</summary>
-    public bool AiKeyShared { get; set; }
-
     public DateTimeOffset CreatedAt { get; set; }
 }
 

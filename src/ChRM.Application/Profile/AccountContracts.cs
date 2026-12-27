@@ -16,9 +16,6 @@ public interface IAccountProfileService
 
     Task RemoveAiKeyAsync(CancellationToken cancellationToken);
 
-    /// <summary>Nabídne vlastní klíč ostatním. Jen Gemini – placený klíč by někdo jiný utrácel.</summary>
-    Task ShareAiKeyAsync(bool shared, CancellationToken cancellationToken);
-
     Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken);
 }
 
@@ -38,8 +35,6 @@ public sealed record UpdateProfileRequest(string FirstName, string? LastName);
 public sealed record SetLanguageRequest(string Language);
 
 public sealed record SetAiKeyRequest(string Key);
-
-public sealed record ShareAiKeyRequest(bool Shared);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
 

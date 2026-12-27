@@ -5,6 +5,7 @@ using ChRM.Application.Common;
 using ChRM.Application.Profile;
 using ChRM.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,8 @@ internal sealed class AccountProfileService(
     ICurrentUser currentUser,
     IChurchDirectory churches,
     IMeService me,
-    IDataProtectionProvider dataProtection) : IAccountProfileService, IAiKeyStore
+    IDataProtectionProvider dataProtection,
+    IConfiguration configuration) : IAccountProfileService, IAiKeyStore
 {
     // Ukázka: ASP.NET Core Data Protection – citlivý údaj (API klíč) se v databázi ukládá šifrovaně.
     private const string AiKeyPurpose = "ChRM.AiKey.v1";
@@ -47,7 +49,7 @@ internal sealed class AccountProfileService(
             currentUser.IsPlatformAdmin,
             user.PasswordHash is not null,
             hasGoogle,
-            user.AiKeyProvider is null ? null : new AiKeyDto(user.AiKeyProvider, user.AiKeyHint ?? string.Empty, user.AiKeyShared),
+            user.AiKeyProvider is null ? null : new AiKeyDto(user.AiKeyProvider, user.AiKeyHint ?? string.Empty),
             mine,
             currentUser.IsAuthenticated ? await me.GetChurchAsync(cancellationToken) : null);
     }
@@ -79,7 +81,6 @@ internal sealed class AccountProfileService(
         var user = await GetUserAsync();
         user.AiKeyProtected = dataProtection.CreateProtector(AiKeyPurpose).Protect(key);
         user.AiKeyProvider = provider;
-        user.AiKeyShared = false;
         user.AiKeyHint = "…" + key[^4..];
         EnsureSucceeded(await userManager.UpdateAsync(user));
         return new AiKeyDto(user.AiKeyProvider, user.AiKeyHint);
@@ -91,19 +92,6 @@ internal sealed class AccountProfileService(
         user.AiKeyProtected = null;
         user.AiKeyProvider = null;
         user.AiKeyHint = null;
-        user.AiKeyShared = false;
-        EnsureSucceeded(await userManager.UpdateAsync(user));
-    }
-
-    public async Task ShareAiKeyAsync(bool shared, CancellationToken cancellationToken)
-    {
-        var user = await GetUserAsync();
-        if (shared && (!currentUser.IsPlatformAdmin || user.AiKeyProvider != Gemini))
-        {
-            throw new DomainException(L.T("Nabídnout ostatním jde jen klíč Google Gemini.", "Only a Google Gemini key can be offered to others."));
-        }
-
-        user.AiKeyShared = shared;
         EnsureSucceeded(await userManager.UpdateAsync(user));
     }
 
@@ -124,23 +112,25 @@ internal sealed class AccountProfileService(
 
     public async Task<AiKeyChoice?> FindAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var rows = await db.Users.AsNoTracking()
-            .Where(u => u.AiKeyProtected != null && (u.Id == userId || u.AiKeyShared) && (u.AiKeyProvider == Claude || u.AiKeyProvider == Gemini))
-            .Select(u => new { u.Id, u.AiKeyProtected, u.AiKeyProvider })
-            .ToListAsync(cancellationToken);
-        foreach (var row in rows.OrderByDescending(r => r.Id == userId))
+        var own = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId && (u.AiKeyProvider == Claude || u.AiKeyProvider == Gemini))
+            .Select(u => new { u.AiKeyProtected, u.AiKeyProvider })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (own?.AiKeyProtected is not null)
         {
             try
             {
-                return new AiKeyChoice(row.AiKeyProvider!, dataProtection.CreateProtector(AiKeyPurpose).Unprotect(row.AiKeyProtected!), row.Id != userId);
+                return new AiKeyChoice(own.AiKeyProvider!, dataProtection.CreateProtector(AiKeyPurpose).Unprotect(own.AiKeyProtected), false);
             }
             catch (System.Security.Cryptography.CryptographicException)
             {
-                // Klíče Data Protection se změnily – tenhle je třeba zadat znovu.
+                // Klíče Data Protection se změnily – vlastní klíč je třeba zadat znovu, zatím poslouží společný.
             }
         }
 
-        return null;
+        // Společný klíč je jen v nastavení serveru (Ai__SharedKey). Placený se nepoužije – platil by ho jeden za všechny.
+        var shared = configuration["Ai:SharedKey"]?.Trim();
+        return !string.IsNullOrEmpty(shared) && DetectProvider(shared) == Gemini ? new AiKeyChoice(Gemini, shared, true) : null;
     }
 
     internal static string? DetectProvider(string key) =>
