@@ -6,7 +6,7 @@ namespace ChRM.Domain.Elders;
 public sealed class ElderNote : OrganizationScopedEntity
 {
     public const int TitleMaxLength = 200;
-    public const int BodyMaxLength = 20000;
+    public const int BodyMaxLength = 1_000_000;
 
     private ElderNote()
     {
@@ -17,7 +17,11 @@ public sealed class ElderNote : OrganizationScopedEntity
 
     public string Title { get; private set; } = null!;
 
+    /// <summary>Dokument editoru jako JSON; zápisy z doby před ním jsou obyčejný text.</summary>
     public string Body { get; private set; } = null!;
+
+    /// <summary>Zvýší se každou úpravou – podle ní se pozná, že zápis mezitím změnil někdo jiný.</summary>
+    public int Revision { get; private set; }
 
     public Guid AuthorPersonId { get; private set; }
 
@@ -36,6 +40,7 @@ public sealed class ElderNote : OrganizationScopedEntity
     {
         SetContent(meetingOn, title, body);
         UpdatedAt = now;
+        Revision++;
     }
 
     private void SetContent(DateOnly meetingOn, string title, string body)

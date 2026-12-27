@@ -35,3 +35,54 @@
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: #0f172a;
 }
+
+/* Dokument (zápisy ze staršovstva) – vzhled jako v Google Docs, i pro tisk. */
+.doc {
+  min-height: 50vh;
+  font-size: 15px;
+  line-height: 1.5;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.doc p { min-height: 1.5em; }
+.doc h1 { margin: 1.1em 0 0.3em; font-size: 1.5em; font-weight: 700; }
+.doc h2 { margin: 1.2em 0 0.3em; font-size: 1.2em; font-weight: 700; }
+.doc h3 { margin: 1em 0 0.2em; font-size: 1.05em; font-weight: 600; }
+.doc > :first-child { margin-top: 0; }
+.doc a { color: var(--color-indigo-700); text-decoration: underline; cursor: pointer; }
+.doc mark { padding: 0.05em 0; color: inherit; }
+.doc blockquote { margin: 0.5em 0; border-left: 3px solid var(--color-slate-300); padding-left: 1em; color: var(--color-slate-600); }
+.doc hr { margin: 1.2em 0; border-color: var(--color-slate-300); }
+.doc ul, .doc ol { padding-left: 1.6em; }
+.doc ul { list-style: disc; }
+.doc ul ul { list-style: circle; }
+.doc ul ul ul { list-style: square; }
+.doc ul ul ul ul { list-style: disc; }
+.doc ul ul ul ul ul { list-style: circle; }
+.doc ol { list-style: decimal; }
+.doc ol ol { list-style: lower-alpha; }
+.doc ol ol ol { list-style: lower-roman; }
+.doc ol > li > ul { list-style: circle; }
+.doc ol > li > ul ul { list-style: square; }
+.doc ul[data-type='taskList'] { list-style: none; padding-left: 0; }
+.doc ul[data-type='taskList'] ul[data-type='taskList'] { padding-left: 1.6em; }
+.doc ul[data-type='taskList'] > li { display: flex; gap: 0.5em; }
+.doc ul[data-type='taskList'] > li > label { flex: none; padding-top: 0.15em; user-select: none; }
+.doc ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
+.doc ul[data-type='taskList'] input { width: 1.1em; height: 1.1em; accent-color: var(--color-indigo-600); cursor: pointer; }
+/* Samotné políčko v buňce (docházka) patří na střed. */
+.doc td > ul[data-type='taskList'] > li:has(> div > p:only-child > br:only-child) { justify-content: center; }
+.doc td > ul[data-type='taskList'] > li > div:has(> p:only-child > br:only-child) { flex: none; min-width: 2px; }
+.doc .tableWrapper { margin: 0.6em 0; overflow-x: auto; }
+.doc table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.doc td, .doc th { position: relative; min-width: 3.5em; border: 1px solid var(--color-slate-300); padding: 0.3em 0.5em; vertical-align: top; }
+.doc th { background: var(--color-slate-100); text-align: left; font-weight: 600; }
+.doc .selectedCell::after { position: absolute; inset: 0; background: rgb(42 139 216 / 0.18); content: ''; pointer-events: none; }
+.doc .column-resize-handle { position: absolute; top: 0; right: -2px; bottom: 0; width: 4px; background: var(--color-indigo-400); pointer-events: none; }
+.doc.resize-cursor { cursor: col-resize; }
+
+@media print {
+  input[type='date']::-webkit-calendar-picker-indicator { display: none; }
+  .doc { min-height: 0; font-size: 11pt; }
+  .doc td, .doc mark { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

@@ -12,7 +12,8 @@ internal sealed class ElderNoteConfiguration : IEntityTypeConfiguration<ElderNot
         builder.ToTable("ElderNotes");
         builder.Property(n => n.Id).ValueGeneratedNever();
         builder.Property(n => n.Title).HasMaxLength(ElderNote.TitleMaxLength);
-        builder.Property(n => n.Body).HasMaxLength(ElderNote.BodyMaxLength);
+        builder.Property(n => n.Body).HasMaxLength(ElderNote.BodyMaxLength).HasColumnType("longtext");
+        builder.Property(n => n.Revision).IsConcurrencyToken();
         builder.HasOne<Person>().WithMany().HasForeignKey(n => n.AuthorPersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(n => new { n.OrganizationId, n.MeetingOn });
     }

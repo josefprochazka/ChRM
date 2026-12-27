@@ -14,9 +14,16 @@ public sealed record ElderNoteDto(
     string Body,
     PersonRefDto Author,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    int Revision);
 
-public sealed record UpsertElderNoteRequest(DateOnly MeetingOn, string Title, string Body);
+/// <summary>Řádek v seznamu, bez textu zápisu.</summary>
+public sealed record ElderNoteListItemDto(Guid Id, DateOnly MeetingOn, string Title, PersonRefDto Author, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+
+/// <summary>Při úpravě musí <paramref name="Revision"/> sedět s uloženou, jinak by se přepsala cizí změna.</summary>
+public sealed record UpsertElderNoteRequest(DateOnly MeetingOn, string Title, string Body, int Revision = 0);
+
+public sealed record ElderNoteSavedDto(int Revision);
 
 internal sealed class UpsertElderNoteRequestValidator : AbstractValidator<UpsertElderNoteRequest>
 {
@@ -35,16 +42,20 @@ public interface IElderNoteRepository
 
     void Remove(ElderNote note);
 
-    Task<IReadOnlyList<ElderNoteDto>> ListAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ElderNoteListItemDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<ElderNoteDto?> FindAsync(Guid id, CancellationToken cancellationToken);
 }
 
 public interface IElderNoteService
 {
-    Task<IReadOnlyList<ElderNoteDto>> ListAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ElderNoteListItemDto>> ListAsync(CancellationToken cancellationToken);
+
+    Task<ElderNoteDto> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Guid> CreateAsync(UpsertElderNoteRequest request, CancellationToken cancellationToken);
 
-    Task UpdateAsync(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken);
+    Task<ElderNoteSavedDto> UpdateAsync(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken);
 
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);
 }
@@ -57,10 +68,16 @@ internal sealed class ElderNoteService(
     IAppClock clock,
     IValidator<UpsertElderNoteRequest> validator) : IElderNoteService
 {
-    public Task<IReadOnlyList<ElderNoteDto>> ListAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ElderNoteListItemDto>> ListAsync(CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.EldersNotes);
         return notes.ListAsync(cancellationToken);
+    }
+
+    public async Task<ElderNoteDto> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.EldersNotes);
+        return await notes.FindAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Zápis", "Note"), id);
     }
 
     public async Task<Guid> CreateAsync(UpsertElderNoteRequest request, CancellationToken cancellationToken)
@@ -73,13 +90,19 @@ internal sealed class ElderNoteService(
         return note.Id;
     }
 
-    public async Task UpdateAsync(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken)
+    public async Task<ElderNoteSavedDto> UpdateAsync(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.EldersNotes);
         await validator.ValidateAndThrowAsync(request, cancellationToken);
         var note = await LoadAsync(id, cancellationToken);
+        if (note.Revision != request.Revision)
+        {
+            throw new ConflictException(L.T("Zápis mezitím upravil někdo jiný.", "Someone else has edited the note in the meantime."));
+        }
+
         note.Edit(request.MeetingOn, request.Title, request.Body, clock.Now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new ElderNoteSavedDto(note.Revision);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)

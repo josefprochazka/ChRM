@@ -336,9 +336,9 @@ export function Layout() {
 
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 print:bg-white">
       {/* Horní lišta */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 print:hidden border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="flex h-14 items-center gap-2 px-3 lg:px-4">
           <div className="min-w-0 flex-1 lg:w-64 lg:flex-none">
             <ChurchSwitcher />
@@ -351,17 +351,17 @@ export function Layout() {
 
       <div className="flex">
         {/* Strom vlevo (počítač) */}
-        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-4 lg:block">
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-4 lg:block print:hidden">
           <NavTree />
         </aside>
 
-        <main className="min-w-0 flex-1 px-3 pt-4 pb-24 sm:px-5 lg:px-8 lg:pt-6 lg:pb-10">
+        <main className="min-w-0 flex-1 px-3 pt-4 pb-24 sm:px-5 lg:px-8 lg:pt-6 lg:pb-10 print:p-0">
           <Outlet />
         </main>
       </div>
 
       {/* Spodní lišta (mobil) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         <div className="flex">
           {bottom.map((item) => (
             <NavLink

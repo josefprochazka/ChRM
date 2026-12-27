@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { RequireChurch, RequireSignedIn } from './auth/guards'
 import { Layout } from './components/Layout'
@@ -23,6 +24,10 @@ import { SchedulePage } from './pages/schedule/SchedulePage'
 import { PlatformPage, SettingsPage } from './pages/SettingsPage'
 import { JoinPage, WelcomePage } from './pages/WelcomePages'
 import { NotFound } from './components/NotFound'
+import { Spinner } from './components/ui'
+
+// Editor dokumentů je velký, stáhne se až při otevření zápisu.
+const ElderNotePage = lazy(() => import('./pages/ElderNotePage').then((m) => ({ default: m.ElderNotePage })))
 
 export function App() {
   return (
@@ -61,6 +66,14 @@ export function App() {
             <Route path="songs/:id" element={<SongPage />} />
             <Route path="bands" element={<BandsPage />} />
             <Route path="elders" element={<EldersPage />} />
+            <Route
+              path="elders/:id"
+              element={
+                <Suspense fallback={<Spinner />}>
+                  <ElderNotePage />
+                </Suspense>
+              }
+            />
             <Route path="church/settings" element={<ChurchSettingsPage />} />
             <Route path="church/requests" element={<JoinRequestsPage />} />
             <Route path="church/columns" element={<ColumnsPage />} />

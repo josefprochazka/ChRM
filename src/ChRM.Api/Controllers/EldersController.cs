@@ -13,7 +13,10 @@ namespace ChRM.Api.Controllers;
 public sealed class EldersController(IElderNoteService notes) : ControllerBase
 {
     [HttpGet]
-    public Task<IReadOnlyList<ElderNoteDto>> List(CancellationToken cancellationToken) => notes.ListAsync(cancellationToken);
+    public Task<IReadOnlyList<ElderNoteListItemDto>> List(CancellationToken cancellationToken) => notes.ListAsync(cancellationToken);
+
+    [HttpGet("{id:guid}")]
+    public Task<ElderNoteDto> Get(Guid id, CancellationToken cancellationToken) => notes.GetAsync(id, cancellationToken);
 
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -23,13 +26,12 @@ public sealed class EldersController(IElderNoteService notes) : ControllerBase
         return Created($"/api/elders/notes/{id}", new { id });
     }
 
+    /// <summary>Průběžné ukládání z editoru; 409, když zápis mezitím změnil někdo jiný.</summary>
     [HttpPut("{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Update(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken)
-    {
-        await notes.UpdateAsync(id, request, cancellationToken);
-        return NoContent();
-    }
+    [ProducesResponseType<ElderNoteSavedDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<ElderNoteSavedDto> Update(Guid id, UpsertElderNoteRequest request, CancellationToken cancellationToken) =>
+        notes.UpdateAsync(id, request, cancellationToken);
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

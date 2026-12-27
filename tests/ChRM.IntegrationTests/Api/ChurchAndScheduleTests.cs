@@ -92,7 +92,29 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/elders/notes")).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await elder.PostAsync("/api/elders/notes", new { meetingOn = "2026-12-01", title = "Schůze", body = "Zápis" })).StatusCode);
-        Assert.Contains(await elder.GetJsonAsync<List<ElderNoteDto>>("/api/elders/notes"), n => n.Title == "Schůze");
+        Assert.Contains(await elder.GetJsonAsync<List<ElderNoteListItemDto>>("/api/elders/notes"), n => n.Title == "Schůze");
+    }
+
+    [Fact]
+    public async Task Elders_note_saves_as_you_type_and_never_overwrites_someone_elses_change()
+    {
+        var (_, elderEmail) = await factory.CreateUserAsync("Zapisovatel", "Starsi");
+        using var elder = await factory.LoginAsAsync(elderEmail);
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        using var member = await factory.LoginAsAsync("clen@chrm.local");
+        var url = $"/api/elders/notes/{(await elder.PostJsonAsync<SongId>("/api/elders/notes", new { meetingOn = "2026-12-01", title = "Dokument", body = "{}" })).Id}";
+        var longBody = "{\"type\":\"doc\",\"content\":\"" + new string('ž', 100_000) + "\"}";
+
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(elder, longBody, 0)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(elder, longBody + "konec", 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SaveAsync(admin, "přepsáno", 1)).StatusCode);
+
+        var note = await admin.GetJsonAsync<ElderNoteDto>(url);
+        Assert.Equal((longBody + "konec", 2), (note.Body, note.Revision));
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(url)).StatusCode);
+
+        Task<HttpResponseMessage> SaveAsync(ApiClient client, string body, int revision) =>
+            client.PutAsync(url, new { meetingOn = "2026-12-01", title = "Dokument", body, revision });
     }
 
     [Fact]

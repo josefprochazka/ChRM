@@ -325,14 +325,19 @@ export interface ChatPage {
   hasOlder: boolean
 }
 
-export interface ElderNote {
+export interface ElderNoteListItem {
   id: string
   meetingOn: string
   title: string
-  body: string
   author: PersonRef
   createdAt: string
   updatedAt: string | null
+}
+
+export interface ElderNote extends ElderNoteListItem {
+  body: string
+  /** Posílá se zpátky při uložení, ať se nepřepíše cizí změna. */
+  revision: number
 }
 
 export interface ChurchSettings {

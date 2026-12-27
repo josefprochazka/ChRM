@@ -14,10 +14,22 @@ internal sealed class ElderNoteRepository(ChrmDbContext db) : IElderNoteReposito
 
     public void Remove(ElderNote note) => db.ElderNotes.Remove(note);
 
-    public async Task<IReadOnlyList<ElderNoteDto>> ListAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ElderNoteListItemDto>> ListAsync(CancellationToken cancellationToken) =>
         await db.ElderNotes.AsNoTracking()
             .OrderByDescending(n => n.MeetingOn)
             .ThenByDescending(n => n.CreatedAt)
+            .Join(db.People, n => n.AuthorPersonId, a => a.Id, (n, a) => new ElderNoteListItemDto(
+                n.Id,
+                n.MeetingOn,
+                n.Title,
+                new PersonRefDto(a.Id, a.FirstName, a.LastName, a.ShowNickname ? a.Nickname : null),
+                n.CreatedAt,
+                n.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+    public Task<ElderNoteDto?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ElderNotes.AsNoTracking()
+            .Where(n => n.Id == id)
             .Join(db.People, n => n.AuthorPersonId, a => a.Id, (n, a) => new ElderNoteDto(
                 n.Id,
                 n.MeetingOn,
@@ -25,6 +37,7 @@ internal sealed class ElderNoteRepository(ChrmDbContext db) : IElderNoteReposito
                 n.Body,
                 new PersonRefDto(a.Id, a.FirstName, a.LastName, a.ShowNickname ? a.Nickname : null),
                 n.CreatedAt,
-                n.UpdatedAt))
-            .ToListAsync(cancellationToken);
+                n.UpdatedAt,
+                n.Revision))
+            .FirstOrDefaultAsync(cancellationToken);
 }

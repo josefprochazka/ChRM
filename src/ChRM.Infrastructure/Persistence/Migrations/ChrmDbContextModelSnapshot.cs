@@ -214,7 +214,7 @@ namespace ChRM.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Body")
                         .IsRequired()
-                        .HasMaxLength(20000)
+                        .HasMaxLength(1000000)
                         .HasColumnType("longtext")
                         .UseCollation("utf8mb4_0900_bin");
 
@@ -226,6 +226,10 @@ namespace ChRM.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
