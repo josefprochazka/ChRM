@@ -41,7 +41,8 @@ export function SchedulePage() {
   const to = from ? addDaysIso(from, WINDOW_DAYS) : undefined
   const schedule = useSchedule(from, to)
   const [view, setView] = useState<'table' | 'cards' | null>(() => (localStorage.getItem('chrm.scheduleView') as 'table' | 'cards' | null) ?? null)
-  const [showPast, setShowPast] = useState(false)
+  /** Tlačítka „Prohodit“ a „Pořadí“ u kapel – normálně schovaná, ať je rozpis čistý. */
+  const [editBands, setEditBands] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false)
   const [selected, setSelected] = useState<Selection | null>(null)
   const [dayEdit, setDayEdit] = useState<ScheduleDay | null>(null)
@@ -64,11 +65,11 @@ export function SchedulePage() {
     // Minulé neděle schované (kromě poslední), ať je hned vidět, co přijde.
     const lastPast = [...data.days].reverse().find((d) => d.date < today)
     return data.days.filter((d) => {
-      if (!showPast && !from && d.date < today && d !== lastPast) return false
+      if (!from && d.date < today && d !== lastPast) return false
       if (onlyMine) return d.cells.some((c) => servesIn(c, data, myId))
       return true
     })
-  }, [data, showPast, onlyMine, from, today, myId])
+  }, [data, onlyMine, from, today, myId])
 
   // Tady plánování kapel nabízíme: první neděle, kde ještě žádná není.
   const firstWithoutBand = data?.canSwapBands
@@ -123,7 +124,7 @@ export function SchedulePage() {
           </Button>
         </div>
         <Toggle checked={onlyMine} onChange={setOnlyMine} label={t('schedule.onlyMine')} />
-        {!from && <Toggle checked={showPast} onChange={setShowPast} label={t('schedule.showPast')} />}
+        {data?.canSwapBands && data.bandColumnId && <Toggle checked={editBands} onChange={setEditBands} label={t('rotation.edit')} />}
       </div>
 
       {schedule.isLoading && <Spinner />}
@@ -134,10 +135,10 @@ export function SchedulePage() {
       {data && days.length > 0 && (
         <>
           <div className={cx(view === 'cards' ? 'hidden' : 'hidden sm:block')}>
-            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} />
+            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} editBands={editBands} />
           </div>
           <div className={cx(view === 'cards' ? 'block' : 'sm:hidden')}>
-            <ScheduleCards data={data} days={showPast || from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} />
+            <ScheduleCards data={data} days={from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} editBands={editBands} />
           </div>
         </>
       )}
@@ -172,6 +173,7 @@ interface ViewProps {
   onPlan: (date: string) => void
   planning: BandPlanning | null
   firstWithoutBand: string | undefined
+  editBands: boolean
 }
 
 const isSunday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 0
@@ -213,13 +215,14 @@ function CellContent({
   onPlan,
   planning,
   firstWithoutBand,
+  editBands,
 }: {
   data: Schedule
   day: ScheduleDay
   column: ScheduleColumn
   myId?: string
   unavailable: Set<string>
-} & Pick<ViewProps, 'onSwap' | 'onPlan' | 'planning' | 'firstWithoutBand'>) {
+} & Pick<ViewProps, 'onSwap' | 'onPlan' | 'planning' | 'firstWithoutBand' | 'editBands'>) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
   const empty = !cell || (!cell.people.length && !cell.text)
@@ -268,7 +271,7 @@ function CellContent({
         )
       })}
       {cell.text && <CellText text={cell.text} column={column} />}
-      {cell.bandId && data.canSwapBands && !planning && day.date >= todayIso() && (
+      {cell.bandId && editBands && data.canSwapBands && !planning && day.date >= todayIso() && (
         <span className="flex gap-1">
           <button
             type="button"
