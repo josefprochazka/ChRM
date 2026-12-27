@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useBands, useSchedule } from '../api/hooks'
 import type { Band } from '../api/types'
-import { bandInCell, previewRotation, suggestOrder } from './bandRotation'
-import { addDaysIso, peopleNotInText, rosterName } from './labels'
+import { bandInCell, previewRotation, suggestOrder, withBand } from './bandRotation'
+import { addDaysIso, cellAsText, rosterName } from './labels'
 
 export interface BandPlanning {
   start: string
@@ -11,7 +11,7 @@ export interface BandPlanning {
   bands: Band[]
   /** Kdo hrál poslední neděle před začátkem, nejnovější první. */
   history: { date: string; label: string }[]
-  /** Kapela, která podle rozdělaného pořadí vychází na daný den. */
+  /** Vedoucí a kapela, která podle rozdělaného pořadí vychází na daný den. */
   bandOn: (date: string) => string | null
   isLoading: boolean
   error: unknown
@@ -51,8 +51,11 @@ export function useBandPlanning(start: string | null): BandPlanning | null {
     history: played
       .slice(-6)
       .reverse()
-      .map(({ date, cell }) => ({ date, label: [...peopleNotInText(cell.people, cell.text).map(rosterName), cell.text].filter(Boolean).join(', ') })),
-    bandOn: (date) => bands.find((b) => b.id === plan.get(date))?.name ?? null,
+      .map(({ date, cell }) => ({ date, label: cellAsText(cell) })),
+    bandOn: (date) => {
+      const band = bands.find((b) => b.id === plan.get(date))
+      return band ? withBand(band.members.filter((m) => m.isLeader).map(rosterName), band.name) : null
+    },
     isLoading: bandsQuery.isLoading || past.isFetching,
     error: bandsQuery.error ?? past.error,
   }

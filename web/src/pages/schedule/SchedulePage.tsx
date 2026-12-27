@@ -7,7 +7,7 @@ import type { Schedule, ScheduleCell, ScheduleColumn, ScheduleDay } from '../../
 import { useAppAbility, useAuth } from '../../auth/authContext'
 import { PlanPanel, SwapDialog } from '../../components/BandRotation'
 import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } from '../../components/ui'
-import { addDaysIso, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
+import { addDaysIso, cellAsText, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 import { type BandPlanning, useBandPlanning } from '../../lib/useBandPlanning'
 import { isSongColumn, linkSongs } from '../../lib/songLinks'
@@ -21,8 +21,7 @@ function whatsAppText(day: ScheduleDay, columns: ScheduleColumn[]): string {
   for (const column of columns) {
     const cell = day.cells.find((c) => c.columnId === column.id)
     if (!cell) continue
-    const people = peopleNotInText(cell.people.filter((p) => !p.declined), cell.text).map(rosterName)
-    const value = [...people, cell.text].filter(Boolean).join(', ')
+    const value = cellAsText({ ...cell, people: cell.people.filter((p) => !p.declined) })
     if (value) lines.push(`${column.name}: ${value}`)
   }
   if (day.note) lines.push('', day.note)
@@ -247,7 +246,7 @@ function CellContent({
     }
     return <span className="text-slate-300">{data.canEdit ? '+' : '–'}</span>
   }
-  const unnamed = peopleNotInText(cell.people, cell.text)
+  const unnamed = cell.bandId ? cell.people : peopleNotInText(cell.people, cell.text)
   return (
     <span className="flex flex-wrap items-center gap-1">
       {cell.people.map((person) => {
@@ -270,7 +269,7 @@ function CellContent({
           </span>
         )
       })}
-      {cell.text && <CellText text={cell.text} column={column} />}
+      {cell.text && <CellText text={cell.bandId && cell.people.length ? `(${cell.text})` : cell.text} column={column} />}
       {cell.bandId && editBands && data.canSwapBands && !planning && day.date >= todayIso() && (
         <span className="flex gap-1">
           <button

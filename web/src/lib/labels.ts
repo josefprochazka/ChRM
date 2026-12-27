@@ -1,3 +1,4 @@
+import { withBand } from './bandRotation'
 import type { DayOfWeek, ImportRowStatus, MembershipStatus, Role } from '../api/types'
 import { currentLanguage, t } from '../i18n'
 
@@ -54,6 +55,15 @@ export function peopleNotInText<T extends { firstName: string; nickname?: string
   if (!text) return people
   const inText = ` ${words(text).join(' ')} `
   return people.filter((p) => ![p.firstName.split(' ')[0], ...nicknames(p)].some((n) => inText.includes(` ${words(n).join(' ')} `)))
+}
+
+/** Celá buňka rozpisu jako text: lidé a co je připsané; u kapely ze střídání „Vedoucí (kapela)“. */
+export function cellAsText<T extends { firstName: string; lastName?: string | null; nickname?: string | null; shownAs?: string | null }>(
+  cell: { people: T[]; text: string | null; bandId?: string | null },
+  nameOf: (person: T) => string = rosterName,
+): string {
+  if (cell.bandId) return withBand(cell.people.map(nameOf), cell.text ?? '')
+  return [...peopleNotInText(cell.people, cell.text).map(nameOf), cell.text].filter(Boolean).join(', ')
 }
 
 const locale = () => (currentLanguage() === 'en' ? 'en-GB' : 'cs-CZ')

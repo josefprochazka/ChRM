@@ -16,6 +16,9 @@ export const previewRotation = <T>(start: string, order: T[], count: number): { 
   return order.length === 0 ? [] : nextSundays(dayBefore.toISOString().slice(0, 10), count).map((date, i) => ({ date, band: order[i % order.length] }))
 }
 
+/** Kapela ze střídání: vedoucí a za nimi v závorce kapela. Bez vedoucího jen název. */
+export const withBand = (leaders: string[], band: string) => (leaders.length > 0 ? `${leaders.join(', ')} (${band})` : band)
+
 interface KnownBand {
   id: string
   name: string

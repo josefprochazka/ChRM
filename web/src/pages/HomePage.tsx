@@ -7,7 +7,7 @@ import { useAppAbility, useAuth } from '../auth/authContext'
 import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
 import { Button, Card, Toggle, cx } from '../components/ui'
-import { addDaysIso, formatLongDate, fullName, myNickname, peopleNotInText, relativeDay, rosterName, todayIso } from '../lib/labels'
+import { addDaysIso, cellAsText, formatLongDate, fullName, myNickname, relativeDay, rosterName, todayIso } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
 
 function nextSunday(): string {
@@ -84,7 +84,7 @@ function ThisSunday() {
                 <span className={cx('mt-1 h-2 w-2 shrink-0 rounded-full', paletteFor(column.color).dot)} />
                 <dt className="shrink-0 text-sm text-slate-500">{column.name}</dt>
                 <dd className="min-w-0 truncate text-sm font-medium">
-                  {[...peopleNotInText(cell.people, cell.text).map((p) => (p.id === church?.personId ? t('common.you') : rosterName(p))), cell.text].filter(Boolean).join(', ')}
+                  {cellAsText(cell, (p) => (p.id === church?.personId ? t('common.you') : rosterName(p)))}
                 </dd>
               </div>
             )

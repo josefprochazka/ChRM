@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bandInCell, nextSundays, previewRotation, suggestOrder } from '../src/lib/bandRotation.ts'
+import { bandInCell, nextSundays, previewRotation, suggestOrder, withBand } from '../src/lib/bandRotation.ts'
 
 test('další neděle začínají až po dnešku, i když je dnes neděle', () => {
   assert.deepEqual(nextSundays('2026-12-27', 2), ['2027-01-03', '2027-01-10'])
@@ -34,4 +34,9 @@ test('kapela se v buňce pozná podle vedoucího, názvu i domáckých jmen', ()
 test('první v návrhu je kapela, která hrála nejdéle zpátky, nová jde na konec', () => {
   assert.deepEqual(suggestOrder(['C', 'A', 'B', null, 'A', 'C'], bands), ['B', 'A', 'C'])
   assert.deepEqual(suggestOrder(['C', 'A'], bands), ['C', 'A', 'B'])
+})
+
+test('u kapely ze střídání je vedoucí a v závorce název', () => {
+  assert.equal(withBand(['Petr N.'], 'Petr a Jana'), 'Petr N. (Petr a Jana)')
+  assert.equal(withBand([], 'Ranní kapela'), 'Ranní kapela')
 })
