@@ -5,7 +5,7 @@ using ChRM.Domain.Schedule;
 namespace ChRM.Domain.Services;
 
 /// <summary>
-/// Číselník služeb a vedení (kazatel, vítač, hudebník, starší, vedoucí kapely…). <see cref="Code"/> je stabilní klíč,
+/// Číselník služeb a vedení (vyznavač, vítač, hudebník, starší, vedoucí kapely…). <see cref="Code"/> je stabilní klíč,
 /// na který se odkazují oprávnění (např. sekce jen pro službu "hudebnik").
 /// </summary>
 public sealed partial class ServiceType : OrganizationScopedEntity

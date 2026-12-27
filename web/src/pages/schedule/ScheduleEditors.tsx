@@ -52,10 +52,12 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
   const filtered = useMemo(() => {
     const term = normalize(search.trim())
     const list = (candidates.data ?? []).filter((c) => !term || normalize(nameWithNickname(c)).includes(term))
-    const withService = column.serviceTypeId ? list.filter((c) => c.serviceTypeIds.includes(column.serviceTypeId!)) : []
+    // Sloupec bez štítku (Kázání): nahoře jsou ti, kdo v něm v zobrazeném rozpisu už jsou.
+    const servedHere = new Set(schedule.days.flatMap((d) => d.cells.filter((c) => c.columnId === column.id).flatMap((c) => c.people.map((p) => p.id))))
+    const withService = list.filter((c) => (column.serviceTypeId ? c.serviceTypeIds.includes(column.serviceTypeId) : servedHere.has(c.id)))
     const others = list.filter((c) => !withService.includes(c))
     return { withService, others }
-  }, [candidates.data, search, column])
+  }, [candidates.data, search, column, schedule])
 
   const toggle = (id: string) => setPeople((current) => (current.includes(id) ? current.filter((p) => p !== id) : [...current, id]))
 
@@ -159,7 +161,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
             <div className="max-h-72 space-y-3 overflow-y-auto">
               {filtered.withService.length > 0 && (
                 <div>
-                  <p className="px-2 pb-1 text-xs font-semibold text-slate-500">{t('editor.withService', { service: column.serviceTypeName })}</p>
+                  <p className="px-2 pb-1 text-xs font-semibold text-slate-500">{column.serviceTypeId ? t('editor.withService', { service: column.serviceTypeName }) : t('editor.servedHere')}</p>
                   <ul>{filtered.withService.map(renderCandidate)}</ul>
                 </div>
               )}

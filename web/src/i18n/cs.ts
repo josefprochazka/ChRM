@@ -295,6 +295,7 @@ export const cs = {
     plannedText: 'V tabulce je napsáno: {{text}}',
     search: 'Hledat jméno…',
     nobody: 'Zatím nikdo',
+    servedHere: 'Už tu byli',
     withService: 'Mají službu: {{service}}',
     others: 'Ostatní',
     unavailable: 'Ten den nemůže',
@@ -689,6 +690,7 @@ export const cs = {
     later: 'Teď ne',
   },
   people: {
+    fromRole: 'má ho s rolí',
     title: 'Lidé',
     count: '{{count}} lidí',
     add: 'Přidat člověka',

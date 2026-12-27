@@ -11,6 +11,7 @@ import { PersonPicker } from '../components/PersonPicker'
 import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, PageHeader, Select, Spinner, Textarea } from '../components/ui'
 import { formatDate, formatDateTime, fullName, membershipLabel, nameWithNickname } from '../lib/labels'
+import { tagComesFromRole } from '../lib/roles'
 
 export function PersonDetailPage() {
   const { t } = useTranslation()
@@ -160,7 +161,7 @@ function ServicesCard({ person }: { person: PersonDetail }) {
   const invalidate = [['person', person.id], ['people'], ['teams'], ['admin-users'], ['me']]
   const assign = useApiMutation((serviceTypeId: string) => api.post(`/api/people/${person.id}/services`, { serviceTypeId }), invalidate)
   const remove = useApiMutation((serviceTypeId: string) => api.delete(`/api/people/${person.id}/services/${serviceTypeId}`), invalidate)
-  const available = (serviceTypes.data ?? []).filter((s) => (s.kind !== 'Role' || ability.can('manage', 'Access')) && !person.services.some((ps) => ps.serviceTypeId === s.id))
+  const available = (serviceTypes.data ?? []).filter((s) => !tagComesFromRole(s) && !person.services.some((ps) => ps.serviceTypeId === s.id))
 
   return (
     <Card title={t('people.services')}>
@@ -173,7 +174,9 @@ function ServicesCard({ person }: { person: PersonDetail }) {
               <span>
                 <Tag name={s.name} color={s.color} /> <span className="text-xs text-slate-500">{t('people.since', { date: formatDate(s.assignedOn) })}</span>
               </span>
-              {canManage && (
+              {tagComesFromRole(s) ? (
+                <span className="text-xs text-slate-500">{t('people.fromRole')}</span>
+              ) : canManage && (
                 <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => remove.mutate(s.serviceTypeId)}>
                   {t('people.removeLink')}
                 </button>

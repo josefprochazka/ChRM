@@ -297,6 +297,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     plannedText: 'The sheet says: {{text}}',
     search: 'Search name…',
     nobody: 'Nobody yet',
+    servedHere: 'Have been here before',
     withService: 'Serving as: {{service}}',
     others: 'Others',
     unavailable: 'Unavailable that day',
@@ -690,6 +691,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     later: 'Not now',
   },
   people: {
+    fromRole: 'comes with the role',
     title: 'People',
     count: '{{count}} people',
     add: 'Add person',

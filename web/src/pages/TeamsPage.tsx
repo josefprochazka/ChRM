@@ -12,7 +12,7 @@ import { TagForm } from '../components/TagForm'
 import { Button, ErrorMessage, PageHeader, Spinner, cx } from '../components/ui'
 import { fullName } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
-import { builtInRoles, tagGivesRole } from '../lib/roles'
+import { builtInRoles, tagComesFromRole, tagGivesRole } from '../lib/roles'
 
 /** Skupina role má jako kód štítek, ze kterého role plyne, jinak název role. */
 const roleOrder: string[] = builtInRoles.map((r) => r.tag ?? r.role)
@@ -75,7 +75,7 @@ function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle
   const { t } = useTranslation()
   const ability = useAppAbility()
   // Starší, vikář a vlastní role dávají práva, proto je určuje jen správce.
-  const canManage = team.id !== null && ability.can('manage', 'Person') && ((team.kind === 'Service' || !tagGivesRole(team)) || ability.can('manage', 'Access'))
+  const canManage = team.id !== null && ability.can('manage', 'Person') && (!tagComesFromRole(team) || ability.can('manage', 'Access'))
   const invalidate = [['teams'], ['people'], ['person'], ['service-types'], ['admin-users'], ['me']]
   const add = useApiMutation((personId: string) => api.post(`/api/people/${personId}/services`, { serviceTypeId: team.id }), invalidate)
   const remove = useApiMutation((personId: string) => api.delete(`/api/people/${personId}/services/${team.id}`), invalidate)

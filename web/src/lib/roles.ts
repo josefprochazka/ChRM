@@ -28,5 +28,11 @@ export const roleOfTag = (code: string) => builtInRoles.find((r) => r.tag === co
 /** Dává štítek roli? Pak patří mezi role, ne mezi štítky. */
 export const tagGivesRole = (tag: { kind: string; code: string }) => tag.kind === 'Role' || !!roleOfTag(tag.code)
 
+/**
+ * Štítek, který člověk dostane sám s rolí (Starší, Vikář, vlastní role) – ručně se mezi službami nenabízí.
+ * Hudebník je zároveň služba, ten se přidat dá.
+ */
+export const tagComesFromRole = (tag: { kind: string; code: string }) => tag.kind !== 'Service' && tagGivesRole(tag)
+
 /** Kdo vidí a mění štítek „Nehrát“ u písní (stejně jako SongBan na serveru). */
 export const songBanRoles: BuiltInRole[] = ['Hudebnik', 'Starsi', 'Vikar', 'Admin']

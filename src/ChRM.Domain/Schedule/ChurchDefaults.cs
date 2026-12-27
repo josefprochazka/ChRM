@@ -16,7 +16,6 @@ public static class ChurchDefaults
         new(WellKnownServices.BandLeader, L.T("Vedoucí kapely", "Band leader"), "pink", ServiceKind.Leadership),
         new(WellKnownServices.GroupLeader, L.T("Vedoucí skupinky", "Group leader"), "teal", ServiceKind.Leadership),
         new(WellKnownServices.ServiceLeader, L.T("Vedoucí služby", "Ministry leader"), "orange", ServiceKind.Leadership),
-        new("kazatel", L.T("Kazatel", "Preacher"), "indigo"),
         new(WellKnownServices.Musician, L.T("Hudebník", "Musician"), "sky"),
         new("vyznavac", L.T("Vyznavač", "Confession leader"), "rose"),
         new("detska-sluzba", L.T("Dětská služba", "Children's ministry"), "amber"),
@@ -33,7 +32,7 @@ public static class ChurchDefaults
     /// <summary>Sloupce rozpisu: název, popisek, barva, typ, kód navázané služby, samopřihlášení.</summary>
     public static IReadOnlyList<ColumnTemplate> ScheduleColumns() =>
     [
-        new(L.T("Kázání", "Sermon"), null, "indigo", ScheduleColumnKind.People, "kazatel", false),
+        new(L.T("Kázání", "Sermon"), null, "indigo", ScheduleColumnKind.People, null, false),
         new(L.T("Vedoucí kapely", "Worship leader"), null, "violet", ScheduleColumnKind.People, "hudebnik", true),
         new(L.T("Vyznavač", "Confession"), null, "pink", ScheduleColumnKind.People, "vyznavac", true),
         new(L.T("První píseň", "First song"), L.T("Kdo je Bůh?", "Who is God?"), "sky", ScheduleColumnKind.Text, null, false),

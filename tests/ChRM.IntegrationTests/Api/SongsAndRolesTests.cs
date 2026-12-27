@@ -365,6 +365,11 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Vicar } })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/elders/notes")).StatusCode);
         Assert.Contains(await TeamAsync(admin, "vikar"), p => p.Id == personId);
+
+        // Štítek přijde s rolí a běžný člen ho v Lidech vidí; Kazatel už mezi štítky není.
+        var listed = await member.GetJsonAsync<ChRM.Application.Common.PagedResult<PersonListItemDto>>("/api/people?search=Pavla&pageSize=100");
+        Assert.Equal(["vedouci-skupinky", "vikar"], listed.Items.Single(p => p.Id == personId).Services.Select(s => s.Code).Order());
+        Assert.DoesNotContain(teams, t => t.Code == "kazatel");
         Assert.DoesNotContain(await TeamAsync(admin, "starsi"), p => p.Id == personId);
 
         Task<HttpResponseMessage> AddAsync(string code) =>

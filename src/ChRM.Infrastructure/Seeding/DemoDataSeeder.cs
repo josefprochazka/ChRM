@@ -59,8 +59,7 @@ internal static class DemoDataSeeder
             return person;
         }
 
-        founder.AssignService(services["kazatel"], today.AddYears(-1), founder.Id);
-        var jan = Add("Jan", "Novák", "vedouci@chrm.local", MembershipStatus.Member, "kazatel", "technika", "starsi", "vedouci-skupinky");
+        var jan = Add("Jan", "Novák", "vedouci@chrm.local", MembershipStatus.Member, "technika", "starsi", "vedouci-skupinky");
         var marie = Add("Marie", "Dvořáková", "clen@chrm.local", MembershipStatus.Member, "hudebnik", "vyznavac");
         var david = Add("David", "Černý", null, MembershipStatus.Member, "hudebnik", "vedouci-kapely");
         var tomas = Add("Tomáš", "Král", null, MembershipStatus.Member, "technika");
@@ -69,7 +68,7 @@ internal static class DemoDataSeeder
         var ondrej = Add("Ondřej", "Beneš", null, MembershipStatus.Member, "tlumocnik");
         var anna = Add("Anna", "Veselá", null, MembershipStatus.Member, "vitac", "kava", "vyznavac");
         var klara = Add("Klára", "Pokorná", null, MembershipStatus.Member, "vitac", "detska-sluzba");
-        var pavel = Add("Pavel", "Marek", null, MembershipStatus.Member, "kazatel", "tlumocnik");
+        var pavel = Add("Pavel", "Marek", null, MembershipStatus.Member, "tlumocnik");
         var tereza = Add("Tereza", "Šťastná", null, MembershipStatus.NonMember);
         tereza.FillMissing(null, today.AddDays(-20), now);
 
@@ -99,9 +98,11 @@ internal static class DemoDataSeeder
         var columns = await db.ScheduleColumns.OrderBy(c => c.SortOrder).ToListAsync(cancellationToken);
         var byService = columns.Where(c => c.ServiceTypeId is not null).ToDictionary(c => c.ServiceTypeId!.Value);
         var textColumns = columns.Where(c => c.Kind == ScheduleColumnKind.Text).ToList();
+        // Kázání nemá štítek – kdo káže, je vidět v rozpisu.
+        var sermon = columns.First(c => c.Kind == ScheduleColumnKind.People && c.ServiceTypeId is null);
+        Person[] preachers = [jan, pavel, founder];
         var rotation = new Dictionary<string, Person[]>
         {
-            ["kazatel"] = [jan, pavel, founder],
             ["hudebnik"] = [marie, david],
             ["vyznavac"] = [anna, marie],
             ["detska-sluzba"] = [eva, lucie, klara],
@@ -117,6 +118,7 @@ internal static class DemoDataSeeder
             var day = ScheduleDay.Create(date, false);
             db.ScheduleDays.Add(day);
             var sparse = week >= 9;
+            day.GetOrAddEntry(sermon.Id).SetPeople([preachers[week % preachers.Length].Id]);
 
             foreach (var (code, people) in rotation)
             {
