@@ -1,4 +1,4 @@
-import { FileUp, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, FileUp, Plus, Search, X } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -10,10 +10,10 @@ import { RequireAbility } from '../auth/guards'
 import { SongForm } from '../components/SongForm'
 import { Badge, Button, Card, CopyButton, Empty, ErrorMessage, Field, FilePicker, Input, PageHeader, Select, Spinner, Success, Toggle, cx } from '../components/ui'
 import { addDaysIso, formatDate, formatLongDate, todayIso } from '../lib/labels'
+import { defaultDirection, type SongSort, type SortDirection, sortSongStats } from '../lib/songStats'
 
 type Tab = 'overview' | 'list' | 'stats' | 'record'
 type Period = 'all' | 'year' | 'month' | 'week'
-type Sort = 'count' | 'last' | 'alpha'
 
 const normalize = (text: string) =>
   text
@@ -218,24 +218,23 @@ function SongList({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
 function Stats({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: string) => void }) {
   const { t } = useTranslation()
   const [period, setPeriod] = useState<Period>('year')
-  const [sort, setSort] = useState<Sort>('count')
+  const [sort, setSort] = useState<SongSort>('count')
+  const [direction, setDirection] = useState<SortDirection>(defaultDirection.count)
   const start = periodStart(period)
 
-  const rows = songs
-    .filter((s) => !s.isArchived)
-    .map((song) => ({ song, count: sungOn(song).filter((d) => !start || d >= start).length, last: lastOf(song) ?? '' }))
-    .sort((a, b) =>
-      sort === 'alpha'
-        ? a.song.name.localeCompare(b.song.name, 'cs')
-        : sort === 'last'
-          ? b.last.localeCompare(a.last)
-          : b.count - a.count || b.last.localeCompare(a.last),
-    )
+  const rows = sortSongStats(
+    songs
+      .filter((s) => !s.isArchived)
+      .map((song) => ({ song, count: sungOn(song).filter((d) => !start || d >= start).length, last: lastOf(song) ?? '' })),
+    ({ song, count, last }) => ({ name: song.name, count, last }),
+    sort,
+    direction,
+  )
   const max = Math.max(1, ...rows.map((r) => r.count))
 
   return (
     <Card>
-      <div className="mb-3 grid gap-3 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-2 items-end gap-3 sm:flex">
         <Field label={t('songs.period')}>
           <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
             <option value="all">{t('songs.periodAll')}</option>
@@ -245,27 +244,40 @@ function Stats({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: string) 
           </Select>
         </Field>
         <Field label={t('songs.sortBy')}>
-          <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <Select
+            value={sort}
+            onChange={(e) => {
+              const next = e.target.value as SongSort
+              setSort(next)
+              setDirection(defaultDirection[next])
+            }}
+          >
             <option value="count">{t('songs.sortCount')}</option>
             <option value="last">{t('songs.sortLast')}</option>
             <option value="alpha">{t('songs.sortAlpha')}</option>
           </Select>
         </Field>
+        <Button variant="secondary" className="col-span-2" onClick={() => setDirection(direction === 'asc' ? 'desc' : 'asc')}>
+          {direction === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+          {t(direction === 'asc' ? 'songs.ascending' : 'songs.descending')}
+        </Button>
       </div>
       <ul className="divide-y divide-slate-100">
-        {rows.map(({ song, count }) => (
+        {rows.map(({ song, count, last }) => (
           <SongRow
             key={song.id}
             song={song}
             onOpen={onOpen}
-            right={
+            right={sort === 'last' ? (
+              <span className={cx('shrink-0 text-sm tabular-nums', last ? 'font-semibold' : 'text-slate-400')}>{last ? formatDate(last) : t('songs.never')}</span>
+            ) : (
               <span className="flex w-28 items-center gap-2">
                 <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                   <span className="block h-full rounded-full bg-indigo-500" style={{ width: `${(count / max) * 100}%` }} />
                 </span>
                 <span className="w-8 text-right text-sm font-semibold tabular-nums">{count}</span>
               </span>
-            }
+            )}
           />
         ))}
       </ul>

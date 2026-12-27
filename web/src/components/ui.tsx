@@ -58,7 +58,7 @@ export function PasswordInput({ className, ref, ...props }: Omit<InputHTMLAttrib
 }
 
 export const Select = ({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select {...props} className={cx(fieldClass, className)} />
+  <select {...props} className={cx(fieldClass, 'select-arrow cursor-pointer', className)} />
 )
 
 export const Textarea = ({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (

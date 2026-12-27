@@ -622,6 +622,8 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     sortCount: 'Times sung',
     sortLast: 'Last sung',
     sortAlpha: 'Title',
+    ascending: 'Ascending',
+    descending: 'Descending',
     date: 'Date',
     songsThatDay: 'Songs on this day',
     pickSong: 'Add a song…',

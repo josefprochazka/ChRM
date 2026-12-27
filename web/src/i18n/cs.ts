@@ -621,6 +621,8 @@ export const cs = {
     sortCount: 'Počtu zazpívání',
     sortLast: 'Naposledy zpíváno',
     sortAlpha: 'Abecedy',
+    ascending: 'Vzestupně',
+    descending: 'Sestupně',
     date: 'Datum',
     songsThatDay: 'Písně v tento den',
     pickSong: 'Přidat píseň…',
