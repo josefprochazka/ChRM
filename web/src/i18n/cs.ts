@@ -639,7 +639,7 @@ export const cs = {
   rotation: {
     title: 'Střídání kapel',
     plan: 'Naplánovat kapely',
-    edit: 'Upravit kapely',
+    edit: 'Upravit rozpis kapel',
     planTitle: 'Kapely od: {{date}}',
     planText: 'Srovnej pořadí. Jak to vyjde, vidíš bledě v rozpisu.',
     replan: 'Změnit pořadí kapel od téhle neděle',
@@ -648,7 +648,7 @@ export const cs = {
     history: 'Naposledy hráli',
     noHistory: 'Zatím nikdo.',
     noBands: 'Nejdřív založ kapely.',
-    missing: 'Ve střídání není: {{bands}}. Zapni „Upravit kapely“ a u neděle dej „Pořadí“:',
+    missing: 'Ve střídání není: {{bands}}. Zapni „Upravit rozpis kapel“ a u neděle dej „Pořadí“:',
     note: 'Co je v rozpisu zapsané ručně, zůstane. Prohozené neděle od začátku dál se zruší.',
     confirm: 'Potvrdit pořadí',
     stopped: 'Od téhle neděle se kapely nebudou střídat.',

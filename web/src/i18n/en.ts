@@ -640,7 +640,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
   rotation: {
     title: 'Band rotation',
     plan: 'Plan bands',
-    edit: 'Edit bands',
+    edit: 'Edit band rota',
     planTitle: 'Bands from: {{date}}',
     planText: 'Arrange the order. You see the result, pale, in the rota.',
     replan: 'Change the order of bands from this Sunday',
@@ -649,7 +649,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     history: 'Played recently',
     noHistory: 'Nobody yet.',
     noBands: 'Create bands first.',
-    missing: 'Not in the rotation: {{bands}}. Turn on “Edit bands” and tap “Order” at a Sunday:',
+    missing: 'Not in the rotation: {{bands}}. Turn on “Edit band rota” and tap “Order” at a Sunday:',
     note: 'Anything entered by hand stays. Swapped Sundays from the start on are cancelled.',
     confirm: 'Confirm order',
     stopped: 'Bands will not rotate from this Sunday.',
