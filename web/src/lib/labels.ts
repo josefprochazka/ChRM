@@ -21,7 +21,13 @@ export const sectionLabel = translated<string>('sections')
 
 export const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-export const fullName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName}` : p.firstName)
+/** Jméno, jak ho mají vidět ostatní: přezdívka, když si ji člověk nechal ukazovat, jinak jméno a příjmení. */
+export const fullName = (p: { firstName: string; lastName?: string | null; shownAs?: string | null }) =>
+  p.shownAs || (p.lastName ? `${p.firstName} ${p.lastName}` : p.firstName)
+
+/** „Barbora Nováková (Babu)“ – kde je potřeba poznat, kdo se pod přezdívkou skrývá. */
+export const nameWithNickname = (p: { firstName: string; lastName?: string | null; nickname?: string | null }) =>
+  p.nickname ? `${fullName(p)} (${p.nickname})` : fullName(p)
 
 /** „Jan N.“ – krátké jméno do buněk rozpisu (jako v sheetu). */
 export const shortName = (p: { firstName: string; lastName?: string | null }) => (p.lastName ? `${p.firstName} ${p.lastName[0]}.` : p.firstName)
@@ -37,7 +43,7 @@ const words = (text: string) =>
 const nicknames = (p: { nickname?: string | null }) => (p.nickname ?? '').split(',').map((n) => n.trim()).filter(Boolean)
 
 /** Jméno do buňky rozpisu: přezdívka („Pepík“), jinak „Jan N.“ */
-export const rosterName = (p: { firstName: string; lastName?: string | null; nickname?: string | null }) => nicknames(p)[0] ?? shortName(p)
+export const rosterName = (p: { firstName: string; lastName?: string | null; shownAs?: string | null }) => p.shownAs || shortName(p)
 
 /** Lidé, kteří nejsou jmenovaní už v textu buňky („St: Dan Ml: Eva“) – ať tam není každý dvakrát. */
 export function peopleNotInText<T extends { firstName: string; nickname?: string | null }>(people: T[], text: string | null): T[] {
@@ -94,11 +100,4 @@ export function daysUntil(iso: string): number {
 export function relativeDay(iso: string): string {
   const diff = daysUntil(iso)
   return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(diff, 'day')
-}
-
-/** Pondělí týdne (stejně jako AttendanceRecord.WeekStartOf na serveru). */
-export function weekStartIso(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
-  return addDaysIso(iso, -((day + 6) % 7))
 }

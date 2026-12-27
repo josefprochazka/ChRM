@@ -14,8 +14,8 @@ export function useCanEditGroupMembers(): boolean {
   return ability.can('manage', 'Group') || !!church?.ledGroupIds.length
 }
 
-/** Vede uživatel tuto konkrétní skupinku? (nebo je admin) */
-export function useCanLeadGroup(groupId: string | undefined): boolean {
-  const ability = useAppAbility()
-  return groupId !== undefined && ability.can('lead', subject('Group', { id: groupId }))
+/** Štítek „Nehrát“ u písní vidí a mění jen hudebník, starší a správce (hlídá i server). */
+export function useCanSeeSongBans(): boolean {
+  const { church } = useAuth()
+  return !!church?.roles.some((r) => r === 'Hudebnik' || r === 'Starsi' || r === 'Admin')
 }

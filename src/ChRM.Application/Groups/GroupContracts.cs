@@ -23,7 +23,10 @@ public sealed record GroupListItemDto(
     bool IsArchived);
 
 /// <param name="MembershipStatus">Štítek a datum vidí jen vedoucí, admin a členové skupinky; ostatní jen jména (null).</param>
-public sealed record GroupMemberDto(Guid PersonId, string FirstName, string LastName, MembershipStatus? MembershipStatus, DateOnly? JoinedOn);
+public sealed record GroupMemberDto(Guid PersonId, string FirstName, string LastName, MembershipStatus? MembershipStatus, DateOnly? JoinedOn, string? ShownAs)
+{
+    public string? ShownAs { get; } = Domain.People.Person.FirstNickname(ShownAs);
+}
 
 public sealed record GroupDetailDto(
     Guid Id,

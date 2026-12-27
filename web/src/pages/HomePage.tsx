@@ -100,45 +100,23 @@ function NextDuty() {
   const mine = useMySchedule()
   const upcoming = mine.data?.duties.filter((d) => d.date >= todayIso() && !d.declined) ?? []
   const next = upcoming[0]
-  const open = mine.data?.openSlots.length ?? 0
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Link to="/my" className="rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 p-5 text-white shadow-md transition hover:shadow-lg">
-        <p className="text-sm text-white/80">{t('home.nextDuty')}</p>
-        {next ? (
-          <>
-            <p className="mt-1 text-xl font-bold">{next.band ? t('my.band', { band: next.band }) : next.columnName}</p>
-            <p className="text-white/90">
-              {formatLongDate(next.date)} · {relativeDay(next.date)}
-            </p>
-            {next.with.length > 0 && <p className="mt-2 text-sm text-white/80">{t('home.with', { names: next.with.map(fullName).join(', ') })}</p>}
-            {upcoming.length > 1 && <p className="mt-3 text-sm text-white/80">{t('home.moreDuties', { count: upcoming.length - 1 })}</p>}
-          </>
-        ) : (
-          <p className="mt-1 text-lg font-semibold">{mine.isLoading ? '…' : t('home.noDuty')}</p>
-        )}
-      </Link>
-      <Link
-        to="/my#open"
-        className={cx(
-          'flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition hover:shadow-md',
-          open ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white',
-        )}
-      >
-        <div>
-          <p className="flex items-center gap-2 text-sm text-slate-600">
-            <Hand size={16} /> {t('home.openSlots')}
+    <Link to="/my" className="block rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 p-5 text-white shadow-md transition hover:shadow-lg">
+      <p className="text-sm text-white/80">{t('home.nextDuty')}</p>
+      {next ? (
+        <>
+          <p className="mt-1 text-xl font-bold">{next.band ? t('my.band', { band: next.band }) : next.columnName}</p>
+          <p className="text-white/90">
+            {formatLongDate(next.date)} · {relativeDay(next.date)}
           </p>
-          <p className="mt-1 text-xl font-bold text-slate-900">{open ? t('home.openCount', { count: open }) : t('home.allCovered')}</p>
-        </div>
-        {open > 0 && (
-          <p className="mt-3 flex items-center gap-1 text-sm font-medium text-amber-800">
-            {t('home.signUp')} <ArrowRight size={15} />
-          </p>
-        )}
-      </Link>
-    </div>
+          {next.with.length > 0 && <p className="mt-2 text-sm text-white/80">{t('home.with', { names: next.with.map(fullName).join(', ') })}</p>}
+          {upcoming.length > 1 && <p className="mt-3 text-sm text-white/80">{t('home.moreDuties', { count: upcoming.length - 1 })}</p>}
+        </>
+      ) : (
+        <p className="mt-1 text-lg font-semibold">{mine.isLoading ? '…' : t('home.noDuty')}</p>
+      )}
+    </Link>
   )
 }
 
@@ -308,7 +286,7 @@ export function ChurchHomePage() {
             <p className="font-semibold text-amber-900">{t('home.waitingTitle')}</p>
             <p className="text-sm text-amber-900/80">{t('home.waitingText')}</p>
             <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700">
-              {t('ask.title')} <ArrowRight size={17} />
+              {t('ask.cta')} <ArrowRight size={17} />
             </Link>
           </div>
         </Card>

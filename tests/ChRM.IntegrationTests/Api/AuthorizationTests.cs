@@ -105,7 +105,7 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Forbidden, (await nonMember.GetAsync("/api/groups")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await nonMember.GetAsync($"/api/groups/{groupId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await nonMember.GetAsync("/api/forum/topics")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await nonMember.GetAsync("/api/chat")).StatusCode);
     }
 
     [Fact]

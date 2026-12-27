@@ -17,6 +17,9 @@ export function RoleRequests({ requests }: { requests: RoleRequest[] }) {
     [['role-requests'], ['teams'], ['people'], ['person'], ['service-types'], ['admin-users']],
   )
   const run = async (items: RoleRequest[], approve: boolean) => {
+    // Správce smí úplně všechno – ať se neschválí omylem mezi ostatními.
+    const admin = approve && items.find((r) => r.code === 'Admin')
+    if (admin && !confirm(t('admin.promoteConfirm', { name: fullName(admin) }))) return
     await decide.mutateAsync({ ids: items.map((r) => r.id), approve })
     await reload()
   }

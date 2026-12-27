@@ -61,21 +61,21 @@ internal sealed class ServiceTypeRepository(ChrmDbContext db) : IServiceTypeRepo
         var types = await db.ServiceTypes.AsNoTracking().Where(s => s.IsActive).ToListAsync(cancellationToken);
         var people = await db.People.AsNoTracking()
             .Where(p => p.ArchivedAt == null)
-            .SelectMany(p => p.Services, (p, s) => new { s.ServiceTypeId, p.Id, p.FirstName, p.LastName })
+            .SelectMany(p => p.Services, (p, s) => new { s.ServiceTypeId, p.Id, p.FirstName, p.LastName, p.Nickname, p.ShowNickname })
             .OrderBy(x => x.FirstName).ThenBy(x => x.LastName)
             .ToListAsync(cancellationToken);
-        var byType = people.ToLookup(x => x.ServiceTypeId, x => new PersonRefDto(x.Id, x.FirstName, x.LastName));
+        var byType = people.ToLookup(x => x.ServiceTypeId, x => new PersonRefDto(x.Id, x.FirstName, x.LastName, x.ShowNickname ? x.Nickname : null));
 
         // Role, které nejsou štítkem: u osoby uložené (Člen, Správce) a automatické (Nečlen, Služebník).
         var members = await db.People.AsNoTracking()
             .Where(p => p.ArchivedAt == null)
             .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
-            .Select(p => new { p.Id, p.FirstName, p.LastName, p.HasAccess, p.Roles, Services = p.Services.Select(s => new { s.ServiceType.Code, s.ServiceType.Kind, s.ServiceType.IsActive }).ToList() })
+            .Select(p => new { p.Id, p.FirstName, p.LastName, p.Nickname, p.ShowNickname, p.HasAccess, p.Roles, Services = p.Services.Select(s => new { s.ServiceType.Code, s.ServiceType.Kind, s.ServiceType.IsActive }).ToList() })
             .ToListAsync(cancellationToken);
         var byRole = members
             .SelectMany(p => Roles.Of(p.Roles, p.Services.Where(s => s.IsActive).Select(s => (s.Code, s.Kind)))
                 .Where(role => p.HasAccess || role == Roles.Serving)
-                .Select(role => (Role: role, Person: new PersonRefDto(p.Id, p.FirstName, p.LastName))))
+                .Select(role => (Role: role, Person: new PersonRefDto(p.Id, p.FirstName, p.LastName, p.ShowNickname ? p.Nickname : null))))
             .ToLookup(x => x.Role, x => x.Person);
 
         TeamDto Role(string role, string name, string color) => new(null, role, name, ServiceKind.Role, color, [.. byRole[role]]);
@@ -108,7 +108,7 @@ internal sealed class NoteRepository(ChrmDbContext db) : INoteRepository
                 n.Id,
                 n.PersonId,
                 n.Text,
-                new PersonRefDto(a.Id, a.FirstName, a.LastName),
+                new PersonRefDto(a.Id, a.FirstName, a.LastName, a.ShowNickname ? a.Nickname : null),
                 n.CreatedAt,
                 n.UpdatedAt,
                 false))
@@ -134,7 +134,7 @@ internal sealed class CareAssignmentRepository(ChrmDbContext db) : ICareAssignme
             .Select(c => new CareAssignmentDto(
                 c.Id,
                 c.PersonId,
-                new PersonRefDto(c.Caregiver.Id, c.Caregiver.FirstName, c.Caregiver.LastName),
+                new PersonRefDto(c.Caregiver.Id, c.Caregiver.FirstName, c.Caregiver.LastName, c.Caregiver.ShowNickname ? c.Caregiver.Nickname : null),
                 c.AssignedOn,
                 c.EndedOn))
             .ToListAsync(cancellationToken);
@@ -144,7 +144,7 @@ internal sealed class CareAssignmentRepository(ChrmDbContext db) : ICareAssignme
             .Where(c => c.CaregiverPersonId == caregiverPersonId && c.EndedOn == null)
             .Join(db.People.Where(p => p.ArchivedAt == null), c => c.PersonId, p => p.Id, (c, p) => p)
             .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
-            .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName))
+            .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName, p.ShowNickname ? p.Nickname : null))
             .ToListAsync(cancellationToken);
 }
 
@@ -163,8 +163,8 @@ internal sealed class AuditLogRepository(ChrmDbContext db) : IAuditLog
                 a.Id,
                 a.OccurredAt,
                 a.Action,
-                db.People.Where(p => p.Id == a.ActorPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName)).FirstOrDefault(),
-                db.People.Where(p => p.Id == a.TargetPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName)).FirstOrDefault(),
+                db.People.Where(p => p.Id == a.ActorPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName, null)).FirstOrDefault(),
+                db.People.Where(p => p.Id == a.TargetPersonId).Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName, null)).FirstOrDefault(),
                 a.Details))
             .ToListAsync(cancellationToken);
 

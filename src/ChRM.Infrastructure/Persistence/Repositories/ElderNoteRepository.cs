@@ -23,7 +23,7 @@ internal sealed class ElderNoteRepository(ChrmDbContext db) : IElderNoteReposito
                 n.MeetingOn,
                 n.Title,
                 n.Body,
-                new PersonRefDto(a.Id, a.FirstName, a.LastName),
+                new PersonRefDto(a.Id, a.FirstName, a.LastName, a.ShowNickname ? a.Nickname : null),
                 n.CreatedAt,
                 n.UpdatedAt))
             .ToListAsync(cancellationToken);

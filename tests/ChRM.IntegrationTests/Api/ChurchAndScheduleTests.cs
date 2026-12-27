@@ -1,7 +1,7 @@
 using System.Net;
 using ChRM.Application.Churches;
 using ChRM.Application.Elders;
-using ChRM.Application.Forum;
+using ChRM.Application.Chat;
 using ChRM.Application.People;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
@@ -95,31 +95,38 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Everyone_in_church_writes_to_the_forum_but_deletes_only_own_posts()
+    public async Task Everyone_in_church_writes_to_the_chat_but_deletes_only_own_messages()
     {
-        var (_, authorEmail) = await factory.CreateUserAsync("Autor");
+        var (authorId, authorEmail) = await factory.CreateUserAsync("Autor");
         var (_, otherEmail) = await factory.CreateUserAsync("Jiny");
         using var author = await factory.LoginAsAsync(authorEmail);
         using var other = await factory.LoginAsAsync(otherEmail);
         using var admin = await factory.LoginAsAsync("admin@chrm.local");
 
-        Assert.Equal(HttpStatusCode.Created, (await author.PostAsync("/api/forum/topics", new { title = "Nápad", body = "Text 😊" })).StatusCode);
-        var topic = (await other.GetJsonAsync<List<ForumTopicListItemDto>>("/api/forum/topics")).Single(t => t.Title == "Nápad");
-        var url = $"/api/forum/topics/{topic.Id}";
-        Assert.Equal(HttpStatusCode.Created, (await other.PostAsync($"{url}/replies", new { body = "Souhlas" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsync($"{url}/replies", new { body = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await author.PostAsync("/api/chat", new { body = "Ahoj 😊" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await other.PostAsync("/api/chat", new { body = "Nazdar" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsync("/api/chat", new { body = " " })).StatusCode);
 
-        var detail = await author.GetJsonAsync<ForumTopicDto>(url);
-        Assert.Equal("Text 😊", detail.Body);
-        var reply = Assert.Single(detail.Replies);
-        Assert.Equal(1, (await author.GetJsonAsync<List<ForumTopicListItemDto>>("/api/forum/topics")).Single(t => t.Id == topic.Id).ReplyCount);
+        // Od nejstarší po nejnovější; starší stránka končí před danou zprávou.
+        var messages = (await other.GetJsonAsync<ChatPageDto>("/api/chat")).Messages;
+        var (first, second) = (messages[^2], messages[^1]);
+        Assert.Equal(("Ahoj 😊", "Nazdar"), (first.Body, second.Body));
+        var older = await other.GetJsonAsync<ChatPageDto>($"/api/chat?before={Uri.EscapeDataString(second.CreatedAt.ToString("O"))}");
+        Assert.Equal(first.Id, older.Messages[^1].Id);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await author.DeleteAsync($"{url}/replies/{reply.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await other.DeleteAsync($"{url}/replies/{reply.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await other.PostAsync($"{url}/replies", new { body = "Ještě něco" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await author.GetAsync(url)).StatusCode);
+        // Přezdívka se ostatním ukáže, a když si to člověk vypne, vidí zase jméno.
+        Assert.Equal(HttpStatusCode.NoContent, (await author.PutAsync("/api/me/nickname", new { nickname = "Babu, Bára", showNickname = true })).StatusCode);
+        Assert.Equal("Babu", (await AuthorAsync()).ShownAs);
+        Assert.Equal(HttpStatusCode.NoContent, (await author.PutAsync("/api/me/nickname", new { nickname = "Babu, Bára", showNickname = false })).StatusCode);
+        Assert.Null((await AuthorAsync()).ShownAs);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await author.DeleteAsync($"/api/chat/{second.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await other.DeleteAsync($"/api/chat/{second.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/chat/{first.Id}")).StatusCode);
+        Assert.DoesNotContain((await other.GetJsonAsync<ChatPageDto>("/api/chat")).Messages, m => m.Author.Id == authorId);
+
+        async Task<PersonRefDto> AuthorAsync() =>
+            (await other.GetJsonAsync<ChatPageDto>("/api/chat")).Messages.Single(m => m.Id == first.Id).Author;
     }
 
     [Fact]

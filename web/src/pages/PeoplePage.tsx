@@ -119,6 +119,7 @@ export function PeoplePage() {
                       ) : (
                         `${person.lastName} ${person.firstName}`
                       )}
+                      {person.nickname && <span className="font-normal text-slate-500"> ({person.nickname})</span>}
                       {person.isArchived && <span className="ml-2 text-xs text-slate-500">{t('people.archived')}</span>}
                     </td>
                     <td>

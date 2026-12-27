@@ -130,7 +130,8 @@ internal sealed class ScheduleService(
     public async Task<IReadOnlyList<ScheduleSongDto>> ListSongsAsync(CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.ScheduleEdit);
-        return [.. (await songs.ListAsync(cancellationToken)).Where(s => s.ArchivedAt is null).Select(s => new ScheduleSongDto(s.Id, s.Name))];
+        var canSeeBans = currentUser.CanSeeSongBans();
+        return [.. (await songs.ListAsync(cancellationToken)).Where(s => s.ArchivedAt is null).Select(s => new ScheduleSongDto(s.Id, s.Name, s.IsBanned && canSeeBans))];
     }
 
     public async Task<ScheduleDayDto> UpdateSongsAsync(UpdateSongCellRequest request, CancellationToken cancellationToken)

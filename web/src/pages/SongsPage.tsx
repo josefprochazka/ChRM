@@ -131,7 +131,10 @@ function SongRow({ song, onOpen, right }: { song: SongListItem; onOpen: (id: str
     <li>
       <button type="button" onClick={() => onOpen(song.id)} className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-slate-50">
         <span className="min-w-0 flex-1">
-          <span className={cx('block truncate font-medium', song.isArchived && 'text-slate-400 line-through')}>{song.name}</span>
+          <span className="flex items-center gap-2">
+            <span className={cx('truncate font-medium', song.isArchived && 'text-slate-400 line-through')}>{song.name}</span>
+            {song.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}
+          </span>
           <span className="block text-xs text-slate-500">
             {t('songs.lastSung')}: {last ? formatDate(last) : t('songs.never')}
             {song.key && ` · ${song.key}`}
@@ -171,7 +174,7 @@ function Overview({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
               <li key={song.id}>
                 <button type="button" onClick={() => onOpen(song.id)} className="flex w-full items-baseline gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-left text-sm text-indigo-900 hover:bg-indigo-100">
                   <span className="w-5 shrink-0 font-semibold text-indigo-500 tabular-nums">{positionOn(song, date) ? `${positionOn(song, date)}.` : '–'}</span>
-                  <span className="min-w-0 font-medium">{song.name}</span>
+                  <span className="min-w-0 font-medium">{song.name} {song.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}</span>
                 </button>
               </li>
             ))}
@@ -325,6 +328,7 @@ function RecordDay({ songs, initialDate }: { songs: SongListItem[]; initialDate:
                 <li key={id} className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm">
                   <span className="w-5 text-indigo-400 tabular-nums">{index + 1}.</span>
                   <Link to={`/songs/${id}`} className="flex-1 font-medium text-indigo-900 hover:underline">{byId.get(id)?.name ?? '…'}</Link>
+                  {byId.get(id)?.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}
                   <button type="button" onClick={() => commit(current.filter((x) => x !== id))} className="rounded p-1 text-indigo-400 hover:bg-white hover:text-rose-600" aria-label={t('common.remove')}>
                     <X size={16} />
                   </button>
@@ -348,7 +352,7 @@ function RecordDay({ songs, initialDate }: { songs: SongListItem[]; initialDate:
                       void commit([...current, song.id])
                     }}
                   >
-                    {song.name}
+                    {song.name} {song.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}
                   </button>
                 </li>
               ))}

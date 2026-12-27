@@ -168,7 +168,7 @@ export function JoinRequestsPage() {
   )
 }
 
-const emptyColumn: ColumnInput = { name: '', hint: null, color: 'sky', kind: 'People', serviceTypeId: null, allowSelfSignup: true, isActive: true }
+const emptyColumn: ColumnInput = { name: '', hint: null, color: 'sky', kind: 'People', serviceTypeId: null, allowSelfSignup: false, isActive: true }
 
 function ColumnDialog({ column, onClose }: { column: ScheduleColumn | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -240,7 +240,6 @@ function ColumnDialog({ column, onClose }: { column: ScheduleColumn | null; onCl
                 ))}
               </Select>
             </Field>
-            <Toggle checked={value.allowSelfSignup} onChange={(v) => set('allowSelfSignup', v)} label={t('columns.selfSignup')} disabled={!value.serviceTypeId} />
           </>
         )}
         <Toggle checked={value.isActive} onChange={(v) => set('isActive', v)} label={t('columns.active')} />
@@ -293,7 +292,6 @@ export function ColumnsPage() {
                   <p className="text-xs text-slate-500">
                     {column.kind === 'People' ? t('columns.kindPeople') : t('columns.kindText')}
                     {column.serviceTypeName && ` · ${column.serviceTypeName}`}
-                    {column.allowSelfSignup && ` · ${t('columns.selfSignupShort')}`}
                     {column.hint && ` · ${column.hint}`}
                   </p>
                 </div>

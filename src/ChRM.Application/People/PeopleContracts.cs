@@ -6,7 +6,11 @@ namespace ChRM.Application.People;
 // Ukázka: DTO jako immutable recordy – API nikdy nevrací entity, jen to, co klient smí vidět.
 public sealed record ServiceTagDto(Guid Id, string Code, string Name, ServiceKind Kind, string Color);
 
-public sealed record PersonRefDto(Guid Id, string FirstName, string LastName);
+/// <param name="ShownAs">Přezdívka, když se jí člověk nechává ukazovat ostatním; jinak null = jméno a příjmení.</param>
+public sealed record PersonRefDto(Guid Id, string FirstName, string LastName, string? ShownAs = null)
+{
+    public string? ShownAs { get; } = Person.FirstNickname(ShownAs);
+}
 
 /// <summary>Řádek seznamu lidí. <see cref="Email"/> je null, pokud uživatel nemá právo na detail.</summary>
 public sealed record PersonListItemDto(
@@ -20,7 +24,8 @@ public sealed record PersonListItemDto(
     bool HasAccess,
     bool HasAccount,
     bool IsArchived,
-    IReadOnlyList<ServiceTagDto> Services);
+    IReadOnlyList<ServiceTagDto> Services,
+    string? Nickname);
 
 public sealed record PersonServiceDto(Guid ServiceTypeId, string Code, string Name, ServiceKind Kind, string Color, DateOnly AssignedOn);
 

@@ -107,6 +107,7 @@ const badgeColors = {
   green: 'bg-emerald-100 text-emerald-800',
   amber: 'bg-amber-100 text-amber-800',
   rose: 'bg-rose-100 text-rose-800',
+  red: 'bg-rose-600 text-white',
 }
 
 export function Badge({ color = 'gray', children }: { color?: keyof typeof badgeColors; children: ReactNode }) {

@@ -20,7 +20,8 @@ public sealed record SongListItemDto(
     bool HasLyrics,
     bool IsArchived,
     IReadOnlyList<DateOnly> PlayedOn,
-    IReadOnlyList<int> PlayPositions);
+    IReadOnlyList<int> PlayPositions,
+    bool IsBanned);
 
 public sealed record SongDetailDto(
     Guid Id,
@@ -31,9 +32,19 @@ public sealed record SongDetailDto(
     string? Note,
     string? Lyrics,
     bool IsArchived,
-    IReadOnlyList<DateOnly> PlayedOn);
+    IReadOnlyList<DateOnly> PlayedOn,
+    bool IsBanned);
 
 public sealed record UpsertSongRequest(string Name, string? Author, string? Key, string? Link, string? Note, string? Lyrics);
+
+public sealed record SetSongBannedRequest(bool Banned);
+
+/// <summary>Štítek „Nehrát“ u písně: vidí ho a mění jen Hudebník, Starší a Správce (ne Člen, Nečlen ani samotný Služebník).</summary>
+internal static class SongBan
+{
+    public static bool CanSeeSongBans(this ICurrentUser user) =>
+        user.Roles.Any(r => r is Domain.Access.Roles.Musician or Domain.Access.Roles.Elder or Domain.Access.Roles.Admin);
+}
 
 /// <summary>Co se v daný den zpívalo – nahradí dosavadní seznam pro ten den. Pořadí SongIds = pořadí písní.</summary>
 public sealed record SetPlaysRequest(DateOnly Date, IReadOnlyList<Guid> SongIds);
@@ -104,6 +115,8 @@ public interface ISongService
 
     Task SetArchivedAsync(Guid id, bool archived, CancellationToken cancellationToken);
 
+    Task SetBannedAsync(Guid id, bool banned, CancellationToken cancellationToken);
+
     Task SetPlaysAsync(SetPlaysRequest request, CancellationToken cancellationToken);
 
     /// <summary>Import zálohy ze songs-names-analyzer (JSON se songs + history). Dá se pustit opakovaně – nic nezdvojí.</summary>
@@ -131,12 +144,14 @@ internal sealed class SongService(
         currentUser.EnsurePermission(Permissions.SongsRead);
         var all = await songs.ListAsync(cancellationToken);
         var plays = (await songs.ListPlaysAsync(cancellationToken)).ToLookup(p => p.SongId);
+        var canSeeBans = currentUser.CanSeeSongBans();
         return [.. all.Select(s =>
         {
             var played = plays[s.Id].OrderBy(p => p.PlayedOn).ToList();
             return new SongListItemDto(
                 s.Id, s.Name, s.Author, s.Key, !string.IsNullOrWhiteSpace(s.Lyrics), s.ArchivedAt is not null,
-                [.. played.Select(p => p.PlayedOn)], [.. played.Select(p => p.Position)]);
+                [.. played.Select(p => p.PlayedOn)], [.. played.Select(p => p.Position)],
+                s.IsBanned && canSeeBans);
         })];
     }
 
@@ -145,7 +160,8 @@ internal sealed class SongService(
         currentUser.EnsurePermission(Permissions.SongsRead);
         var song = await LoadAsync(id, cancellationToken);
         var plays = (await songs.ListPlaysAsync(cancellationToken)).Where(p => p.SongId == id).Select(p => p.PlayedOn).Order().ToList();
-        return new SongDetailDto(song.Id, song.Name, song.Author, song.Key, song.Link, song.Note, song.Lyrics, song.ArchivedAt is not null, plays);
+        return new SongDetailDto(song.Id, song.Name, song.Author, song.Key, song.Link, song.Note, song.Lyrics, song.ArchivedAt is not null, plays,
+            song.IsBanned && currentUser.CanSeeSongBans());
     }
 
     public async Task<Guid> CreateAsync(UpsertSongRequest request, CancellationToken cancellationToken)
@@ -170,6 +186,18 @@ internal sealed class SongService(
 
         song.Rename(request.Name);
         song.SetDetails(request.Author, request.Key, request.Link, request.Note, request.Lyrics);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetBannedAsync(Guid id, bool banned, CancellationToken cancellationToken)
+    {
+        currentUser.EnsurePermission(Permissions.SongsRead);
+        if (!currentUser.CanSeeSongBans())
+        {
+            throw new ForbiddenAccessException();
+        }
+
+        (await LoadAsync(id, cancellationToken)).SetBanned(banned);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

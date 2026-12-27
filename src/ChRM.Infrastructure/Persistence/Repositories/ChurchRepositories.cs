@@ -39,7 +39,7 @@ internal sealed class RoleRequestRepository(ChrmDbContext db) : IRoleRequestRepo
         var types = await db.ServiceTypes.AsNoTracking().ToDictionaryAsync(s => s.Code, cancellationToken);
         return [.. rows.Select(r => types.TryGetValue(r.Code, out var type)
             ? new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, type.Name, type.Color, r.CreatedAt)
-            : new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, L.T("Člen", "Member"), "indigo", r.CreatedAt))];
+            : new Application.RoleRequests.RoleRequestDto(r.Id, r.PersonId, r.FirstName, r.LastName, r.Code, r.Code == Domain.Access.Roles.Admin ? L.T("Správce", "Admin") : L.T("Člen", "Member"), r.Code == Domain.Access.Roles.Admin ? "rose" : "indigo", r.CreatedAt))];
     }
 
     public void Add(Domain.People.RoleRequest request) => db.RoleRequests.Add(request);
@@ -173,7 +173,7 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                     e.Text,
                     People = e.People
                         .OrderBy(p => p.SortOrder)
-                        .Select(p => new SchedulePersonDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.Person.Nickname, p.DeclinedAt != null))
+                        .Select(p => new SchedulePersonDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.Person.Nickname, p.DeclinedAt != null, p.Person.ShowNickname ? p.Person.Nickname : null))
                         .ToList(),
                 }).ToList(),
             })
@@ -260,7 +260,7 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                     With = entry.People
                         .Where(p => p.PersonId != personId)
                         .OrderBy(p => p.SortOrder)
-                        .Select(p => new Application.People.PersonRefDto(p.PersonId, p.Person.FirstName, p.Person.LastName))
+                        .Select(p => new Application.People.PersonRefDto(p.PersonId, p.Person.FirstName, p.Person.LastName, p.Person.ShowNickname ? p.Person.Nickname : null))
                         .ToList(),
                 })
             .ToListAsync(cancellationToken);
@@ -311,7 +311,7 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
         var memberIds = bands.SelectMany(b => b.Members).Select(m => m.PersonId).Distinct().ToList();
         var names = await db.People.AsNoTracking()
             .Where(p => memberIds.Contains(p.Id) && p.ArchivedAt == null)
-            .Select(p => new Application.People.PersonRefDto(p.Id, p.FirstName, p.LastName))
+            .Select(p => new Application.People.PersonRefDto(p.Id, p.FirstName, p.LastName, p.ShowNickname ? p.Nickname : null))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
         var rows = await (
                 from entryPerson in db.ScheduleEntryPeople.AsNoTracking()
@@ -351,7 +351,8 @@ internal sealed class ScheduleRepository(ChrmDbContext db) : IScheduleRepository
                 p.FirstName,
                 p.LastName,
                 p.Services.Where(s => s.ServiceType.IsActive).Select(s => s.ServiceTypeId).ToList(),
-                p.HasAccess))
+                p.HasAccess,
+                p.Nickname))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<UnavailabilityDto>> ListUnavailabilityAsync(DateOnly from, DateOnly to, Guid? personId, CancellationToken cancellationToken) =>

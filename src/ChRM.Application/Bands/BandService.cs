@@ -8,7 +8,10 @@ using FluentValidation;
 
 namespace ChRM.Application.Bands;
 
-public sealed record BandMemberDto(Guid PersonId, string FirstName, string LastName, string? Instrument, bool IsLeader);
+public sealed record BandMemberDto(Guid PersonId, string FirstName, string LastName, string? Instrument, bool IsLeader, string? ShownAs)
+{
+    public string? ShownAs { get; } = Domain.People.Person.FirstNickname(ShownAs);
+}
 
 public sealed record BandDto(Guid Id, string Name, string? Note, IReadOnlyList<BandMemberDto> Members);
 

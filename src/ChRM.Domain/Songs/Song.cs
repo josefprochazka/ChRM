@@ -41,6 +41,9 @@ public sealed class Song : OrganizationScopedEntity
     /// <summary>Vyřazená píseň – nenabízí se, historie zůstává.</summary>
     public DateTimeOffset? ArchivedAt { get; private set; }
 
+    /// <summary>Píseň, která se nemá hrát. Vidí to jen hudebníci, starší a správce.</summary>
+    public bool IsBanned { get; private set; }
+
     public static Song Create(string name, DateTimeOffset now)
     {
         var song = new Song { CreatedAt = now };
@@ -74,6 +77,8 @@ public sealed class Song : OrganizationScopedEntity
             Note ?? (file.Subtitle is null ? null : L.T($"Originál: {file.Subtitle}", $"Original: {file.Subtitle}")),
             Lyrics ?? file.Lyrics);
     }
+
+    public void SetBanned(bool banned) => IsBanned = banned;
 
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 

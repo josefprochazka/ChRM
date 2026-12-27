@@ -17,11 +17,11 @@ technologii nebo princip, jsou v kódu označená komentářem **`Ukázka: …`*
 | Oblast | Funkce |
 |---|---|
 | Rozpis služeb | tabulka jako ve sheetu (barevné sloupce, na mobilu karty), klik do buňky = výběr lidí (nejdřív ti se službou, upozornění „ten den nemůže“ / „už slouží jinde“), text (písně, příběh), nadpis a poznámka dne, mimořádné dny, text pro WhatsApp |
-| Moje služby | nejbližší služby, „nemůžu“ jedním klikem, volná místa k zapsání, „kdy nebudu“, odkaz do kalendáře v telefonu (iCal) |
+| Moje služby | nejbližší služby, „nemůžu“ jedním klikem, „kdy nebudu“, odkaz do kalendáře v telefonu (iCal) |
 | Kostely | založení kostela (výchozí sloupce rozpisu a služby), pozvánkový odkaz, žádosti o vstup se spárováním na člověka z rozpisu, přepínání mezi kostely |
 | Přenos ze sheetu | vložit tabulku z Google Sheets (Ctrl+V) nebo CSV → náhled → import; pozná jména, sloupce i zkratky, nic nepřepíše |
 | Lidé | seznam s hledáním bez diakritiky, člen/nečlen, telefon, služby, noví příchozí, import lidí z CSV |
-| Skupinky | vedoucí, členové s historií, docházka po týdnech |
+| Skupinky | vedoucí, členové s historií (docházka je zatím v appce schovaná) |
 | Péče | poznámky k lidem a „kdo se mu věnuje“ |
 | Účet | registrace e-mailem (s potvrzením) nebo Google, jazyk CZ/EN, vlastní AI klíč (šifrovaně, pro chystané komentáře a čtecí plán) |
 | Správa | role v kostele (Správce, Vedoucí, Člen), číselník služeb, sloupce rozpisu, přehled „co kdo vidí“, audit; správce platformy vidí jen názvy kostelů a počty |

@@ -43,7 +43,7 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
                 g.Name,
                 g.Description,
                 g.MeetingDay,
-                new PersonRefDto(g.Leader.Id, g.Leader.FirstName, g.Leader.LastName),
+                new PersonRefDto(g.Leader.Id, g.Leader.FirstName, g.Leader.LastName, g.Leader.ShowNickname ? g.Leader.Nickname : null),
                 g.Memberships.Count(m => m.LeftOn == null),
                 g.ArchivedAt != null))
             .ToListAsync(cancellationToken);
@@ -57,12 +57,12 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
                 g.Name,
                 g.Description,
                 g.MeetingDay,
-                new PersonRefDto(g.Leader.Id, g.Leader.FirstName, g.Leader.LastName),
+                new PersonRefDto(g.Leader.Id, g.Leader.FirstName, g.Leader.LastName, g.Leader.ShowNickname ? g.Leader.Nickname : null),
                 g.ArchivedAt != null,
                 g.Memberships
                     .Where(m => m.LeftOn == null)
                     .OrderBy(m => m.Person.FirstName).ThenBy(m => m.Person.LastName)
-                    .Select(m => new GroupMemberDto(m.PersonId, m.Person.FirstName, m.Person.LastName, m.Person.MembershipStatus, m.JoinedOn))
+                    .Select(m => new GroupMemberDto(m.PersonId, m.Person.FirstName, m.Person.LastName, m.Person.MembershipStatus, m.JoinedOn, m.Person.ShowNickname ? m.Person.Nickname : null))
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -91,6 +91,6 @@ internal sealed class GroupRepository(ChrmDbContext db) : IGroupRepository
         await db.GroupMemberships.AsNoTracking()
             .Where(m => m.GroupId == groupId && m.LeftOn == null)
             .OrderBy(m => m.Person.FirstName).ThenBy(m => m.Person.LastName)
-            .Select(m => new PersonRefDto(m.PersonId, m.Person.FirstName, m.Person.LastName))
+            .Select(m => new PersonRefDto(m.PersonId, m.Person.FirstName, m.Person.LastName, m.Person.ShowNickname ? m.Person.Nickname : null))
             .ToListAsync(cancellationToken);
 }

@@ -1,9 +1,10 @@
-import { AArrowDown, AArrowUp, Archive, ArrowLeft, ExternalLink, Minus, Pencil, Plus, RotateCcw } from 'lucide-react'
+import { AArrowDown, AArrowUp, Archive, ArrowLeft, Ban, ExternalLink, Minus, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useApiMutation, useSong } from '../api/hooks'
+import { useCanSeeSongBans } from '../auth/abilityHooks'
 import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
 import { SongForm } from '../components/SongForm'
@@ -40,6 +41,7 @@ export function SongPage() {
   const ability = useAppAbility()
   const canRead = ability.can('read', 'Song')
   const canEdit = ability.can('edit', 'Song')
+  const canBan = useCanSeeSongBans()
   const song = useSong(canRead ? id : undefined)
   const data = song.data
   const [editing, setEditing] = useState(false)
@@ -47,6 +49,8 @@ export function SongPage() {
   const [fontSize, setFontSize] = useStoredNumber('chrm.song.font', 16)
   const [chords, setChords] = useStoredNumber('chrm.song.chords', 1)
   const setArchived = useApiMutation((archive: boolean) => api.post(`/api/songs/${id}/${archive ? 'archive' : 'restore'}`), [['songs'], ['song', id]])
+
+  const setBanned = useApiMutation((banned: boolean) => api.put(`/api/songs/${id}/banned`, { banned }), [['songs'], ['song', id], ['schedule-songs']])
 
   const key = songKey(data?.key, data?.lyrics)
   const shift = (by: number) => setSemitones((semitones + by) % 12)
@@ -58,14 +62,14 @@ export function SongPage() {
           <ArrowLeft size={16} /> {t('songs.title')}
         </Link>
         {song.isLoading && <Spinner />}
-        <ErrorMessage error={song.error ?? setArchived.error} />
+        <ErrorMessage error={song.error ?? setArchived.error ?? setBanned.error} />
         {data && (
           <>
             <PageHeader
               title={data.name}
               subtitle={
                 <>
-                  {[data.author, data.note].filter(Boolean).join(' · ')} {data.isArchived && <Badge>{t('songs.archived')}</Badge>}
+                  {[data.author, data.note].filter(Boolean).join(' · ')} {data.isBanned && <Badge color="red">{t('songs.banned')}</Badge>} {data.isArchived && <Badge>{t('songs.archived')}</Badge>}
                 </>
               }
               actions={
@@ -145,14 +149,19 @@ export function SongPage() {
               )}
             </Card>
 
-            {canEdit && (
-              <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              {canBan && (
+                <Button variant="ghost" className={data.isBanned ? undefined : 'text-rose-700 hover:bg-rose-50'} disabled={setBanned.isPending} onClick={() => setBanned.mutate(!data.isBanned)}>
+                  <Ban size={16} /> {t(data.isBanned ? 'songs.unban' : 'songs.ban')}
+                </Button>
+              )}
+              {canEdit && (
                 <Button variant="ghost" disabled={setArchived.isPending} onClick={() => setArchived.mutate(!data.isArchived)}>
                   {data.isArchived ? <RotateCcw size={16} /> : <Archive size={16} />}
                   {data.isArchived ? t('songs.restore') : t('songs.archive')}
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </div>

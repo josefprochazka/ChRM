@@ -57,6 +57,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                 query = query.Where(p =>
                     EF.Functions.Like(EF.Functions.Collate(p.FirstName, ChrmCollations.Search), pattern, SearchPatterns.Escape)
                     || EF.Functions.Like(EF.Functions.Collate(p.LastName, ChrmCollations.Search), pattern, SearchPatterns.Escape)
+                    || (p.Nickname != null && EF.Functions.Like(EF.Functions.Collate(p.Nickname, ChrmCollations.Search), pattern, SearchPatterns.Escape))
                     || (includeContact && p.NormalizedEmail != null && EF.Functions.Like(p.NormalizedEmail, emailPattern, SearchPatterns.Escape)));
             }
         }
@@ -106,7 +107,8 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
                     .Where(s => s.ServiceType.IsActive)
                     .OrderBy(s => s.ServiceType.Name)
                     .Select(s => new ServiceTagDto(s.ServiceTypeId, s.ServiceType.Code, s.ServiceType.Name, s.ServiceType.Kind, s.ServiceType.Color))
-                    .ToList()))
+                    .ToList(),
+                p.Nickname))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<PersonListItemDto>(items, filter.Page, filter.PageSize, total);
@@ -161,7 +163,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
 
         var caregivers = await db.CareAssignments.AsNoTracking()
             .Where(c => c.PersonId == id && c.EndedOn == null)
-            .Select(c => new PersonRefDto(c.Caregiver.Id, c.Caregiver.FirstName, c.Caregiver.LastName))
+            .Select(c => new PersonRefDto(c.Caregiver.Id, c.Caregiver.FirstName, c.Caregiver.LastName, c.Caregiver.ShowNickname ? c.Caregiver.Nickname : null))
             .ToListAsync(cancellationToken);
 
         return new PersonDetailDto(
@@ -188,7 +190,7 @@ internal sealed class PersonRepository(ChrmDbContext db) : IPersonRepository
         await db.People.AsNoTracking()
             .Where(p => p.ArchivedAt == null && p.Services.Any(s => s.ServiceType.Code == serviceCode && s.ServiceType.IsActive))
             .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
-            .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName))
+            .Select(p => new PersonRefDto(p.Id, p.FirstName, p.LastName, p.ShowNickname ? p.Nickname : null))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<string>> GetServiceCodesAsync(Guid personId, CancellationToken cancellationToken) =>

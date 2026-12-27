@@ -137,7 +137,8 @@ export function PermissionsPage() {
               <h3 className="px-2 pb-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{area ? t(`areas.${area}`) : t('admin.otherPermissions')}</h3>
               <ul>
                 {permissions
-                  .filter((p) => p.area === area)
+                  // Docházka skupinek je zatím v appce schovaná, tak se nenabízí ani její právo.
+                  .filter((p) => p.key !== 'groups.lead' && p.area === area)
                   .map((p) => {
                     const on = active.has(p.key)
                     return (

@@ -17,7 +17,7 @@ public enum RoleOptionState
     Owned = 2,
 }
 
-/// <summary>O co si člověk může říct. Code = role Člen, nebo kód štítku.</summary>
+/// <summary>O co si člověk může říct. Code = role uložená u osoby (Člen, Správce), nebo kód štítku.</summary>
 public sealed record RoleOptionDto(string Code, string Name, ServiceKind Kind, string Color, RoleOptionState State);
 
 /// <summary>Čekající žádost, jak ji vidí správce.</summary>
@@ -41,7 +41,10 @@ public interface IRoleRequestService
     Task DecideAsync(DecideRoleRequests request, CancellationToken cancellationToken);
 }
 
-/// <summary>Žádosti o role a štítky: lidé si řeknou sami, správce jen odklikává.</summary>
+/// <summary>
+/// Žádosti o role a štítky: lidé si řeknou sami, správce jen odklikává. Nabízí se všechno, co jde přidělit –
+/// kromě Nečlena a Služebníka, ty vznikají automaticky.
+/// </summary>
 internal sealed class RoleRequestService(
     IRoleRequestRepository requests,
     IPersonRepository people,
@@ -62,7 +65,8 @@ internal sealed class RoleRequestService(
         return
         [
             new RoleOptionDto(Roles.Member, L.T("Člen", "Member"), ServiceKind.Role, "indigo", State(Roles.Member, person.HasRole(Roles.Member))),
-            .. (await ListRequestableAsync(cancellationToken))
+            new RoleOptionDto(Roles.Admin, L.T("Správce", "Admin"), ServiceKind.Role, "rose", State(Roles.Admin, person.HasRole(Roles.Admin))),
+            .. (await serviceTypes.ListAsync(includeInactive: false, cancellationToken))
                 .Select(s => new RoleOptionDto(s.Code, s.Name, s.Kind, s.Color, State(s.Code, person.HasService(s.Id)))),
         ];
     }
@@ -128,12 +132,12 @@ internal sealed class RoleRequestService(
     private async Task GrantAsync(RoleRequest request, CancellationToken cancellationToken)
     {
         var person = await people.GetAsync(request.PersonId, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), request.PersonId);
-        if (request.Code == Roles.Member)
+        if (Roles.Stored.Contains(request.Code, StringComparer.Ordinal))
         {
-            if (!person.HasRole(Roles.Member))
+            if (!person.HasRole(request.Code))
             {
-                person.SetRoles(person.Roles.Append(Roles.Member), clock.Now);
-                auditLog.Add(AuditLogEntry.Create(AuditAction.RoleAdded, currentUser.PersonId, person.Id, Roles.Member, clock.Now));
+                person.SetRoles(person.Roles.Append(request.Code), clock.Now);
+                auditLog.Add(AuditLogEntry.Create(AuditAction.RoleAdded, currentUser.PersonId, person.Id, request.Code, clock.Now));
             }
 
             return;
@@ -146,10 +150,6 @@ internal sealed class RoleRequestService(
             auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceAssigned, currentUser.PersonId, person.Id, service.Code, clock.Now));
         }
     }
-
-    /// <summary>Role, které dávají citlivá práva (Starší, vlastní role, Správce), se nenabízejí – ty určuje správce sám.</summary>
-    private async Task<IEnumerable<ServiceTypeDto>> ListRequestableAsync(CancellationToken cancellationToken) =>
-        (await serviceTypes.ListAsync(includeInactive: false, cancellationToken)).Where(s => s.Kind != ServiceKind.Role && s.Code != WellKnownServices.Elder);
 
     private async Task<Person> LoadMeAsync(CancellationToken cancellationToken) =>
         await people.GetAsync(currentUser.PersonId, cancellationToken) ?? throw new NotFoundException(L.T("Člověk", "Person"), currentUser.PersonId);

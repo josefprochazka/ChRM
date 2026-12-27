@@ -43,6 +43,8 @@ export interface ChurchMe {
   roleGuide: Partial<Record<Role, string[]>>
   /** Moje štítky – služby, vedení i vlastní role kostela. */
   tags: ServiceTag[]
+  nickname: string | null
+  showNickname: boolean
 }
 
 export interface MyChurch {
@@ -72,6 +74,8 @@ export interface PersonRef {
   id: string
   firstName: string
   lastName: string
+  /** Přezdívka, když se jí člověk nechává ukazovat ostatním. */
+  shownAs?: string | null
 }
 
 export interface ServiceTag {
@@ -93,6 +97,7 @@ export interface PersonListItem {
   id: string
   firstName: string
   lastName: string
+  nickname: string | null
   email: string | null
   phone: string | null
   membershipStatus: MembershipStatus
@@ -172,7 +177,7 @@ export interface GroupDetail {
   meetingDay: DayOfWeek | null
   leader: PersonRef
   isArchived: boolean
-  members: { personId: string; firstName: string; lastName: string; membershipStatus: MembershipStatus | null; joinedOn: string | null }[]
+  members: { personId: string; firstName: string; lastName: string; shownAs: string | null; membershipStatus: MembershipStatus | null; joinedOn: string | null }[]
 }
 
 export interface GroupInput {
@@ -180,18 +185,6 @@ export interface GroupInput {
   description: string | null
   meetingDay: DayOfWeek | null
   leaderPersonId: string
-}
-
-export interface WeekAttendance {
-  groupId: string
-  weekStart: string
-  rows: { personId: string; firstName: string; lastName: string; present: boolean | null }[]
-}
-
-export interface AttendanceOverview {
-  groupId: string
-  weeks: string[]
-  people: { personId: string; firstName: string; lastName: string; weeks: (boolean | null)[]; presentCount: number }[]
 }
 
 export interface Note {
@@ -317,22 +310,17 @@ export interface PersonSuggestion {
   displayName: string
 }
 
-export interface ForumTopicListItem {
+export interface ChatMessage {
   id: string
-  title: string
-  author: PersonRef
-  createdAt: string
-  lastActivityAt: string
-  replyCount: number
-}
-
-export interface ForumTopic {
-  id: string
-  title: string
   body: string
   author: PersonRef
   createdAt: string
-  replies: { id: string; body: string; author: PersonRef; createdAt: string }[]
+}
+
+/** Od nejstarší zprávy po nejnovější. */
+export interface ChatPage {
+  messages: ChatMessage[]
+  hasOlder: boolean
 }
 
 export interface ElderNote {
@@ -377,14 +365,16 @@ export interface ScheduleColumn {
 export interface ScheduleSong {
   id: string
   name: string
+  isBanned?: boolean
 }
 
 export interface SchedulePerson {
   id: string
   firstName: string
   lastName: string
-  /** Přezdívky oddělené čárkou, první se ukazuje v rozpisu. */
+  /** Přezdívky oddělené čárkou – podle nich se pozná jméno v textu buňky. */
   nickname: string | null
+  shownAs: string | null
   declined: boolean
 }
 
@@ -427,6 +417,7 @@ export interface ScheduleCandidate {
   id: string
   firstName: string
   lastName: string
+  nickname: string | null
   serviceTypeIds: string[]
   hasAccess: boolean
 }
@@ -439,7 +430,6 @@ export interface MyDuty {
   color: string
   text: string | null
   declined: boolean
-  canWithdraw: boolean
   with: PersonRef[]
   /** Název kapely, když v rozpisu nejsem já, ale její vedoucí. */
   band: string | null
@@ -449,7 +439,6 @@ export interface MySchedule {
   duties: MyDuty[]
   unavailableDates: string[]
   upcomingSundays: string[]
-  openSlots: { date: string; columnId: string; columnName: string; color: string }[]
 }
 
 export interface ColumnInput {
@@ -497,6 +486,8 @@ export interface SongListItem {
   playedOn: string[]
   /** Po položkách k playedOn: kolikátá píseň dne to byla (0 = neznámé). */
   playPositions: number[]
+  /** Nemá se hrát. Komu to nepřísluší vidět, tomu server pošle vždy false. */
+  isBanned: boolean
 }
 
 export interface SongDetail {
@@ -509,6 +500,7 @@ export interface SongDetail {
   lyrics: string | null
   isArchived: boolean
   playedOn: string[]
+  isBanned: boolean
 }
 
 export interface SongInput {
@@ -539,6 +531,7 @@ export interface BandMember {
   personId: string
   firstName: string
   lastName: string
+  shownAs: string | null
   instrument: string | null
   isLeader: boolean
 }

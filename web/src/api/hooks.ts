@@ -5,7 +5,6 @@ import type {
   Band,
   SongDetail,
   SongListItem,
-  AttendanceOverview,
   AuditEntry,
   ChurchSettings,
   JoinRequest,
@@ -29,7 +28,6 @@ import type {
   PersonRef,
   ServiceType,
   Team,
-  WeekAttendance,
 } from './types'
 
 // Ukázka: TanStack Query – cache, stav načítání a invalidace po změně na jednom místě.
@@ -60,20 +58,6 @@ export const useGroups = (filter: { search?: string; leaderPersonId?: string; in
 
 export const useGroup = (id: string | undefined) =>
   useQuery({ queryKey: ['group', id], queryFn: () => api.get<GroupDetail>(`/api/groups/${id}`), enabled: !!id })
-
-export const useWeekAttendance = (groupId: string, week: string, enabled: boolean) =>
-  useQuery({
-    queryKey: ['attendance-week', groupId, week],
-    queryFn: () => api.get<WeekAttendance>(`/api/groups/${groupId}/attendance/week${query({ week })}`),
-    enabled,
-  })
-
-export const useAttendanceOverview = (groupId: string, from: string, to: string, enabled: boolean) =>
-  useQuery({
-    queryKey: ['attendance-overview', groupId, from, to],
-    queryFn: () => api.get<AttendanceOverview>(`/api/groups/${groupId}/attendance${query({ from, to })}`),
-    enabled,
-  })
 
 export const useNotes = (personId: string | undefined, enabled = true) =>
   useQuery({ queryKey: ['notes', personId], queryFn: () => api.get<Note[]>(`/api/people/${personId}/notes`), enabled: !!personId && enabled })

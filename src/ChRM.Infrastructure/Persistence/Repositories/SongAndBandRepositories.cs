@@ -46,7 +46,7 @@ internal sealed class BandRepository(ChrmDbContext db) : IBandRepository
     {
         var bands = await db.Bands.AsNoTracking().OrderBy(b => b.Name).ToListAsync(cancellationToken);
         var members = await db.BandMembers.AsNoTracking()
-            .Join(db.People, m => m.PersonId, p => p.Id, (m, p) => new { m.BandId, Member = new BandMemberDto(p.Id, p.FirstName, p.LastName, m.Instrument, m.IsLeader) })
+            .Join(db.People, m => m.PersonId, p => p.Id, (m, p) => new { m.BandId, Member = new BandMemberDto(p.Id, p.FirstName, p.LastName, m.Instrument, m.IsLeader, p.ShowNickname ? p.Nickname : null) })
             .ToListAsync(cancellationToken);
         var byBand = members.ToLookup(m => m.BandId, m => m.Member);
         return [.. bands.Select(b => new BandDto(

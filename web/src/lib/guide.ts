@@ -21,7 +21,6 @@ const shown: { key: string; hides?: string }[] = [
   { key: 'people.directory' },
   { key: 'teams.read' },
   { key: 'groups.read' },
-  { key: 'groups.lead' },
 ]
 
 export function guideItems(permissions: string[]): string[] {

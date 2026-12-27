@@ -88,7 +88,7 @@ export function GuidePage() {
           )}
           {church ? (
             <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-amber-900 shadow-sm hover:shadow">
-              <Hand size={18} /> {t('ask.title')}
+              <Hand size={18} /> {t('ask.cta')}
             </Link>
           ) : (
             <p className="mt-2">{t('guide.askText')}</p>

@@ -34,6 +34,13 @@ public sealed class Person : OrganizationScopedEntity
     /// </summary>
     public string? Nickname { get; private set; }
 
+    /// <summary>Ostatní vidí místo jména přezdívku (když ji člověk má). Vypne si to každý sám v nastavení.</summary>
+    public bool ShowNickname { get; private set; } = true;
+
+    /// <summary>První z přezdívek oddělených čárkou.</summary>
+    public static string? FirstNickname(string? nicknames) =>
+        nicknames?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+
     public IReadOnlyList<string> Nicknames =>
         Nickname?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
@@ -122,6 +129,12 @@ public sealed class Person : OrganizationScopedEntity
     public void SetNickname(string? nickname, DateTimeOffset now)
     {
         Nickname = Guard.Optional(nickname, NicknameMaxLength, L.T("Přezdívka", "Nickname"));
+        UpdatedAt = now;
+    }
+
+    public void SetShowNickname(bool show, DateTimeOffset now)
+    {
+        ShowNickname = show;
         UpdatedAt = now;
     }
 

@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { usePlatform, useApiMutation } from '../api/hooks'
+import type { ChurchMe } from '../api/types'
 import { useAuth } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
-import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordInput, Spinner, cx } from '../components/ui'
+import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordInput, Spinner, Toggle, cx } from '../components/ui'
 import { setLanguage, type Language } from '../i18n'
-import { formatDate } from '../lib/labels'
+import { formatDate, fullName } from '../lib/labels'
 
 function Saved({ show }: { show: boolean }) {
   const { t } = useTranslation()
@@ -16,6 +17,42 @@ function Saved({ show }: { show: boolean }) {
       <Check size={16} /> {t('common.saved')}
     </span>
   ) : null
+}
+
+/** Přezdívka platí v otevřeném kostele – jméno tam vede správce, přezdívku si řídí každý sám. */
+function NicknameCard({ church }: { church: ChurchMe }) {
+  const { t } = useTranslation()
+  const { reload } = useAuth()
+  const [nickname, setNickname] = useState(church.nickname ?? '')
+  const [show, setShow] = useState(church.showNickname)
+  const save = useApiMutation(
+    () => api.put('/api/me/nickname', { nickname: nickname.trim() || null, showNickname: show }),
+    [['forum'], ['schedule'], ['my-schedule'], ['people'], ['person'], ['teams'], ['groups'], ['group'], ['bands']],
+  )
+  const first = nickname.split(',').map((n) => n.trim()).find(Boolean)
+
+  return (
+    <Card title={t('settings.nickname')}>
+      <div className="space-y-3">
+        <Input aria-label={t('settings.nickname')} value={nickname} maxLength={200} placeholder={t('settings.nicknameHint')} onChange={(e) => setNickname(e.target.value)} />
+        <Toggle checked={show} onChange={setShow} label={t('settings.showNickname')} />
+        <p className="text-sm text-slate-600">{t('settings.shownAs', { name: fullName({ ...church, shownAs: show ? first : null }) })}</p>
+        <ErrorMessage error={save.error} />
+        <div className="flex items-center justify-end gap-3">
+          <Saved show={save.isSuccess} />
+          <Button
+            disabled={save.isPending}
+            onClick={async () => {
+              await save.mutateAsync(undefined)
+              await reload()
+            }}
+          >
+            {t('common.save')}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  )
 }
 
 export function SettingsPage() {
@@ -66,6 +103,8 @@ export function SettingsPage() {
           </Button>
         </div>
       </Card>
+
+      {me.church && <NicknameCard key={me.church.churchId} church={me.church} />}
 
       <Card title={t('settings.language')}>
         <div className="flex gap-2">

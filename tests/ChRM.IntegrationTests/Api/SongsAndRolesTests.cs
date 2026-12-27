@@ -36,6 +36,24 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Banned_song_is_marked_only_for_musicians_elders_and_admin()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var song = await admin.PostJsonAsync<IdResponse>("/api/songs", new { name = "Píseň, co se nehraje" });
+        var url = $"/api/songs/{song.Id}";
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"{url}/banned", new { banned = true })).StatusCode);
+
+        foreach (var (role, sees) in new[] { (Roles.Musician, true), (Roles.Elder, true), (Roles.Member, false) })
+        {
+            var (_, email) = await factory.CreateUserAsync("Zakaz" + role, role);
+            using var person = await factory.LoginAsAsync(email);
+            Assert.Equal(sees, (await person.GetJsonAsync<SongDetailDto>(url)).IsBanned);
+            Assert.Equal(sees, (await person.GetJsonAsync<List<SongListItemDto>>("/api/songs")).Single(s => s.Id == song.Id).IsBanned);
+            Assert.Equal(sees ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, (await person.PutAsync($"{url}/banned", new { banned = true })).StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Plain_member_reads_songs_but_cannot_edit_them()
     {
         var (_, email) = await factory.CreateUserAsync("Petr", Roles.Member);
@@ -344,20 +362,23 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         var (personId, email) = await factory.CreateUserAsync("Zadatel", Roles.NonMember);
         using var person = await factory.LoginAsAsync(email);
 
-        // Starší ani správce se nenabízí a nejde si o ně říct.
+        // Nabízí se všechno, co jde přidělit – i Starší a Správce. Automatické role (Nečlen, Služebník) ne.
         var options = await person.GetJsonAsync<List<RoleOptionDto>>("/api/role-requests/my");
-        Assert.DoesNotContain(options, o => o.Code is "starsi" or "Admin");
-        Assert.Equal(HttpStatusCode.NotFound, (await person.PostAsync("/api/role-requests/my", new { codes = List("starsi") })).StatusCode);
+        Assert.Contains(options, o => o.Code == "starsi");
+        Assert.Contains(options, o => o.Code == "Admin");
+        Assert.DoesNotContain(options, o => o.Code is "Neclen" or "Sluzba");
+        Assert.Equal(HttpStatusCode.NotFound, (await person.PostAsync("/api/role-requests/my", new { codes = List("neexistuje") })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/role-requests")).StatusCode);
 
         // Žádost sama nic nedává, dvojí odeslání nevadí a jde vzít zpět.
-        string[] codes = ["Clen", "hudebnik", "technika", "vitac"];
+        string[] codes = ["Clen", "hudebnik", "technika", "vitac", "starsi", "Admin"];
         Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await person.DeleteAsync("/api/role-requests/my/vitac")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/songs")).StatusCode);
         var pending = (await admin.GetJsonAsync<List<RoleRequestDto>>("/api/role-requests")).Where(r => r.PersonId == personId).ToList();
-        Assert.Equal(3, pending.Count);
+        Assert.Equal(5, pending.Count);
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
 
         Guid[] sound = [pending.Single(r => r.Code == "technika").Id];
         Assert.Equal(HttpStatusCode.Forbidden, (await person.PostAsync("/api/role-requests/decide", new { ids = sound, approve = true })).StatusCode);
@@ -368,6 +389,8 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/songs")).StatusCode);
         var after = (await person.GetJsonAsync<List<RoleOptionDto>>("/api/role-requests/my")).ToDictionary(o => o.Code, o => o.State);
         Assert.Equal((RoleOptionState.Owned, RoleOptionState.Owned, RoleOptionState.Free), (after["Clen"], after["hudebnik"], after["technika"]));
+
+        Assert.Equal((RoleOptionState.Owned, RoleOptionState.Owned), (after["starsi"], after["Admin"]));
 
         // V „Kdo je kdo“ je mezi členy i služebníky.
         Assert.Contains(await TeamAsync(admin, "Clen"), p => p.Id == personId);

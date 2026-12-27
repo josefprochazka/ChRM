@@ -1,5 +1,5 @@
 import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, StickyNote, Table2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSchedule, useSongs } from '../../api/hooks'
@@ -216,14 +216,60 @@ const isMyBand = (personId: string, cell: ScheduleCell, data: Schedule) =>
 const servesIn = (cell: ScheduleCell, data: Schedule, myId?: string) =>
   cell.people.some((p) => p.id === myId || (!p.declined && isMyBand(p.id, cell, data)))
 
+/** Kam ještě jde tabulku posunout do stran a kde končí přilepený sloupec s datem. */
+function useSideScroll() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [side, setSide] = useState({ left: false, right: false, dateWidth: 0 })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => {
+      const next = {
+        left: el.scrollLeft > 1,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+        dateWidth: el.querySelector('th')?.offsetWidth ?? 0,
+      }
+      setSide((now) => (now.left === next.left && now.right === next.right && now.dateWidth === next.dateWidth ? now : next))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    if (el.firstElementChild) observer.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [])
+  const move = (direction: 1 | -1) => {
+    const el = ref.current
+    el?.scrollBy({ left: direction * (el.clientWidth - side.dateWidth) * 0.8, behavior: 'smooth' })
+  }
+  return { ref, side, move }
+}
+
+const sideButton = 'absolute top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-indigo-700 shadow-md transition hover:bg-indigo-50'
+
 function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
   const nextDay = days.find((d) => d.date >= today)?.date
+  const { ref, side, move } = useSideScroll()
 
   return (
-    <div className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 13rem)' }}>
+    <div className="relative">
+    {side.left && (
+      <button type="button" onClick={() => move(-1)} className={sideButton} style={{ left: side.dateWidth + 8 }} aria-label={t('schedule.columnsLeft')} title={t('schedule.columnsLeft')}>
+        <ChevronLeft size={20} />
+      </button>
+    )}
+    {side.right && (
+      <button type="button" onClick={() => move(1)} className={cx(sideButton, 'right-6')} aria-label={t('schedule.columnsRight')} title={t('schedule.columnsRight')}>
+        <ChevronRight size={20} />
+      </button>
+    )}
+    <div ref={ref} className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 13rem)' }}>
       <table className="border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -296,6 +342,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay }: ViewProps) {
           })}
         </tbody>
       </table>
+    </div>
     </div>
   )
 }

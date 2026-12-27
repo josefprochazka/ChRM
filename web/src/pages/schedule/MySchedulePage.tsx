@@ -1,12 +1,11 @@
-import { CalendarPlus, CalendarX2, Check, Hand, RefreshCw, Undo2, UserMinus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CalendarPlus, CalendarX2, RefreshCw, Undo2 } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { useApiMutation, useMySchedule } from '../../api/hooks'
 import type { MyDuty } from '../../api/types'
 import { Button, Card, CopyButton, Empty, ErrorMessage, PageHeader, Spinner, cx } from '../../components/ui'
-import { formatDayMonth, formatLongDate, formatWeekday, fullName, relativeDay, todayIso } from '../../lib/labels'
+import { formatDayMonth, formatWeekday, fullName, relativeDay, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 
 const invalidate = [['my-schedule'], ['schedule']]
@@ -14,7 +13,6 @@ const invalidate = [['my-schedule'], ['schedule']]
 function DutyRow({ duty }: { duty: MyDuty }) {
   const { t } = useTranslation()
   const decline = useApiMutation((declined: boolean) => api.post('/api/schedule/my/decline', { date: duty.date, columnId: duty.columnId, declined }), invalidate)
-  const withdraw = useApiMutation(() => api.post('/api/schedule/my/withdraw', { date: duty.date, columnId: duty.columnId }), invalidate)
 
   return (
     <li className={cx('flex flex-wrap items-center gap-3 py-3', duty.declined && 'opacity-70')}>
@@ -39,20 +37,13 @@ function DutyRow({ duty }: { duty: MyDuty }) {
             <Undo2 size={16} /> {t('my.canAfterAll')}
           </Button>
         ) : (
-          <>
-            {duty.canWithdraw && (
-              <Button variant="ghost" onClick={() => confirm(t('my.withdrawConfirm')) && withdraw.mutate(undefined)} disabled={withdraw.isPending}>
-                <UserMinus size={16} /> {t('my.withdraw')}
-              </Button>
-            )}
-            <Button variant="secondary" onClick={() => decline.mutate(true)} disabled={decline.isPending}>
-              <CalendarX2 size={16} /> {t('my.cannot')}
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => decline.mutate(true)} disabled={decline.isPending}>
+            <CalendarX2 size={16} /> {t('my.cannot')}
+          </Button>
         )}
       </div>
       <div className="w-full">
-        <ErrorMessage error={decline.error ?? withdraw.error} />
+        <ErrorMessage error={decline.error} />
       </div>
     </li>
   )
@@ -103,17 +94,10 @@ function CalendarLink() {
 export function MySchedulePage() {
   const { t } = useTranslation()
   const mine = useMySchedule()
-  const { hash } = useLocation()
   const unavailable = useApiMutation(
     ({ date, value }: { date: string; value: boolean }) => api.put('/api/schedule/my/unavailable', { date, unavailable: value, note: null }),
     invalidate,
   )
-  const signUp = useApiMutation((slot: { date: string; columnId: string }) => api.post('/api/schedule/my/signup', slot), invalidate)
-
-  useEffect(() => {
-    if (hash === '#open' && mine.data) document.getElementById('open')?.scrollIntoView({ behavior: 'smooth' })
-  }, [hash, mine.data])
-
   if (mine.isLoading) return <Spinner />
   if (!mine.data) return <ErrorMessage error={mine.error} />
 
@@ -128,33 +112,6 @@ export function MySchedulePage() {
       <Card title={t('my.upcoming')}>
         {upcoming.length === 0 ? <Empty>{t('my.noDuties')}</Empty> : <ul className="divide-y divide-slate-100">{upcoming.map((d) => <DutyRow key={`${d.date}-${d.columnId}`} duty={d} />)}</ul>}
       </Card>
-
-      <div id="open">
-        <Card title={<span className="flex items-center gap-2"><Hand size={18} className="text-amber-600" /> {t('my.openTitle')}</span>}>
-          {mine.data.openSlots.length === 0 ? (
-            <Empty>{t('my.noOpen')}</Empty>
-          ) : (
-            <>
-              <p className="mb-2 text-sm text-slate-600">{t('my.openText')}</p>
-              <ul className="divide-y divide-slate-100">
-                {mine.data.openSlots.map((slot) => (
-                  <li key={`${slot.date}-${slot.columnId}`} className="flex items-center gap-3 py-2.5">
-                    <span className={cx('h-2.5 w-2.5 rounded-full', paletteFor(slot.color).dot)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="font-medium">{slot.columnName}</span>
-                      <span className="block text-sm text-slate-500 first-letter:uppercase">{formatLongDate(slot.date)}</span>
-                    </span>
-                    <Button onClick={() => signUp.mutate({ date: slot.date, columnId: slot.columnId })} disabled={signUp.isPending}>
-                      <Check size={16} /> {t('my.signUp')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <ErrorMessage error={signUp.error} />
-        </Card>
-      </div>
 
       <Card title={t('my.awayTitle')}>
         <p className="mb-3 text-sm text-slate-600">{t('my.awayText')}</p>

@@ -23,6 +23,15 @@ public sealed class MeController(IMeService me, INoteService notes) : Controller
         return NoContent();
     }
 
+    /// <summary>Moje přezdívka v tomto kostele a jestli ji ukazovat ostatním.</summary>
+    [HttpPut("nickname")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SetNickname(SetMyNicknameRequest request, CancellationToken cancellationToken)
+    {
+        await me.SetNicknameAsync(request, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Lidé, kterým se věnuji.</summary>
     [HttpGet("people")]
     public Task<IReadOnlyList<PersonRefDto>> MyPeople(CancellationToken cancellationToken) => notes.ListMyPeopleAsync(cancellationToken);

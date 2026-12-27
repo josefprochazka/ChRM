@@ -5,8 +5,8 @@ import { api } from '../../api/client'
 import { useApiMutation, useScheduleCandidates, useScheduleSongs } from '../../api/hooks'
 import type { Schedule, ScheduleColumn, ScheduleDay, ScheduleSong } from '../../api/types'
 import { useAppAbility } from '../../auth/authContext'
-import { Avatar, Button, ErrorMessage, Field, Input, Modal, Spinner, Textarea, cx } from '../../components/ui'
-import { formatLongDate, fullName } from '../../lib/labels'
+import { Avatar, Badge, Button, ErrorMessage, Field, Input, Modal, Spinner, Textarea, cx } from '../../components/ui'
+import { formatLongDate, fullName, nameWithNickname } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 import { linkSongs } from '../../lib/songLinks'
 
@@ -51,7 +51,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
 
   const filtered = useMemo(() => {
     const term = normalize(search.trim())
-    const list = (candidates.data ?? []).filter((c) => !term || normalize(fullName(c)).includes(term))
+    const list = (candidates.data ?? []).filter((c) => !term || normalize(nameWithNickname(c)).includes(term))
     const withService = column.serviceTypeId ? list.filter((c) => c.serviceTypeIds.includes(column.serviceTypeId!)) : []
     const others = list.filter((c) => !withService.includes(c))
     return { withService, others }
@@ -64,7 +64,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
     onClose()
   }
 
-  const renderCandidate = (c: { id: string; firstName: string; lastName: string }) => {
+  const renderCandidate = (c: { id: string; firstName: string; lastName: string; nickname: string | null }) => {
     const chosen = people.includes(c.id)
     const away = unavailable.has(c.id)
     const elsewhere = busyElsewhere.get(c.id)
@@ -77,7 +77,7 @@ export function CellEditor({ schedule, day, column, onClose }: { schedule: Sched
         >
           <Avatar firstName={c.firstName} lastName={c.lastName} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{fullName(c)}</span>
+            <span className="block truncate text-sm font-medium">{nameWithNickname(c)}</span>
             {away && (
               <span className="flex items-center gap-1 text-xs text-amber-700">
                 <AlertTriangle size={12} /> {t('editor.unavailable')}
@@ -222,6 +222,7 @@ export function SongCellEditor({ data, day, column, onClose }: { data: Schedule;
   )
   const create = useApiMutation((name: string) => api.post<{ id: string }>('/api/songs', { name }), [['schedule-songs'], ['songs']])
 
+  const banned = new Set((songs.data ?? []).filter((s) => s.isBanned).map((s) => s.id))
   const term = normalize(search.trim())
   const matches = (songs.data ?? []).filter((s) => normalize(s.name).includes(term))
   const exact = matches.some((s) => normalize(s.name) === term)
@@ -280,7 +281,7 @@ export function SongCellEditor({ data, day, column, onClose }: { data: Schedule;
             {selected.map((song, index) => (
               <li key={song.id} className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm">
                 <span className="w-5 text-indigo-400 tabular-nums">{firstSong + index}.</span>
-                <span className="flex-1 font-medium text-indigo-900">{song.name}</span>
+                <span className="flex-1 font-medium text-indigo-900">{song.name} {banned.has(song.id) && <Badge color="red">{t('songs.banned')}</Badge>}</span>
                 <button type="button" onClick={() => pick(song)} className="rounded p-1 text-indigo-400 hover:bg-white hover:text-rose-600" aria-label={t('common.remove')}>
                   <X size={16} />
                 </button>
@@ -319,7 +320,7 @@ export function SongCellEditor({ data, day, column, onClose }: { data: Schedule;
                   className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm', chosen ? 'bg-indigo-50' : 'hover:bg-slate-50', other && 'opacity-50')}
                 >
                   <span className="min-w-0 flex-1">
-                    {song.name}
+                    {song.name} {song.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}
                     {other && <span className="block text-xs text-slate-500">{t('editor.alsoServes', { column: other })}</span>}
                   </span>
                   {chosen && <Check size={18} className="text-indigo-600" />}

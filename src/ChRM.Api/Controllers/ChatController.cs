@@ -1,0 +1,31 @@
+using ChRM.Application.Chat;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ChRM.Api.Controllers;
+
+/// <summary>Společný chat „Šalomounovo sloupoví“. Číst a psát smí každý v kostele (i nečlen), mazat autor a správce.</summary>
+[ApiController]
+[Route("api/chat")]
+[Produces("application/json")]
+public sealed class ChatController(IChatService chat) : ControllerBase
+{
+    /// <summary>Posledních 100 zpráv, s <paramref name="before"/> stovka před daným časem.</summary>
+    [HttpGet]
+    public Task<ChatPageDto> List([FromQuery] DateTimeOffset? before, CancellationToken cancellationToken) => chat.ListAsync(before, cancellationToken);
+
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Send(SendChatMessageRequest request, CancellationToken cancellationToken)
+    {
+        var id = await chat.SendAsync(request, cancellationToken);
+        return Created("/api/chat", new { id });
+    }
+
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        await chat.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+}

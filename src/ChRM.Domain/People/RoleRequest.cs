@@ -12,7 +12,7 @@ public enum RoleRequestStatus
 
 /// <summary>
 /// Člověk si sám řekne o roli nebo štítek („jsem hudebník“, „dělám zvukaře“). Dokud to správce neschválí, nic tím nezíská.
-/// <see cref="Code"/> je role Člen, nebo kód štítku (<see cref="ServiceType.Code"/>).
+/// <see cref="Code"/> je role uložená u osoby (Člen, Správce), nebo kód štítku (<see cref="ServiceType.Code"/>).
 /// </summary>
 public sealed class RoleRequest : OrganizationScopedEntity
 {

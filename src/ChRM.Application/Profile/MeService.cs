@@ -27,7 +27,12 @@ public sealed record ChurchMeDto(
     int PendingJoinRequests,
     int PendingRoleRequests,
     IReadOnlyDictionary<string, IReadOnlyList<string>> RoleGuide,
-    IReadOnlyList<ServiceTagDto> Tags);
+    IReadOnlyList<ServiceTagDto> Tags,
+    string? Nickname,
+    bool ShowNickname);
+
+/// <summary>Moje přezdívka a jestli mě pod ní mají vidět ostatní.</summary>
+public sealed record SetMyNicknameRequest(string? Nickname, bool ShowNickname);
 
 public sealed record AiKeyDto(string Provider, string Hint);
 
@@ -54,6 +59,8 @@ public interface IMeService
 
     /// <summary>Člověk odklikl informaci o tom, jaké údaje o něm kostel vede.</summary>
     Task AcknowledgePrivacyNoticeAsync(CancellationToken cancellationToken);
+
+    Task SetNicknameAsync(SetMyNicknameRequest request, CancellationToken cancellationToken);
 }
 
 internal sealed class MeService(
@@ -98,7 +105,9 @@ internal sealed class MeService(
             GuideRoles.ToDictionary(
                 role => role,
                 IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], church.CustomRolePermissions).Order(StringComparer.Ordinal)]),
-            await people.ListTagsAsync(person.Id, cancellationToken));
+            await people.ListTagsAsync(person.Id, cancellationToken),
+            person.Nickname,
+            person.ShowNickname);
     }
 
     public async Task<bool> HasServiceAsync(string serviceCode, CancellationToken cancellationToken) =>
@@ -110,6 +119,16 @@ internal sealed class MeService(
         var person = await people.GetAsync(currentUser.PersonId, cancellationToken)
             ?? throw new NotFoundException(L.T("Člověk", "Person"), currentUser.PersonId);
         person.MarkPrivacyNoticeSeen(clock.Now);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetNicknameAsync(SetMyNicknameRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var person = await people.GetAsync(currentUser.PersonId, cancellationToken)
+            ?? throw new NotFoundException(L.T("Člověk", "Person"), currentUser.PersonId);
+        person.SetNickname(request.Nickname, clock.Now);
+        person.SetShowNickname(request.ShowNickname, clock.Now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

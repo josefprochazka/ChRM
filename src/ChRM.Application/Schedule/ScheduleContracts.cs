@@ -19,9 +19,13 @@ public sealed record ScheduleColumnDto(
     ScheduleSongSlot? SongSlot);
 
 /// <summary>Píseň v buňce nebo ve výběru do buňky.</summary>
-public sealed record ScheduleSongDto(Guid Id, string Name);
+/// <param name="IsBanned">Nemá se hrát – vyplněné jen v nabídce písní a jen tomu, kdo to smí vidět.</param>
+public sealed record ScheduleSongDto(Guid Id, string Name, bool IsBanned = false);
 
-public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, string? Nickname, bool Declined);
+public sealed record SchedulePersonDto(Guid Id, string FirstName, string LastName, string? Nickname, bool Declined, string? ShownAs)
+{
+    public string? ShownAs { get; } = Domain.People.Person.FirstNickname(ShownAs);
+}
 
 public sealed record ScheduleCellDto(Guid ColumnId, string? Text, IReadOnlyList<SchedulePersonDto> People)
 {
@@ -53,7 +57,7 @@ public sealed record ScheduleDto(
 public sealed record MyBandsDto(IReadOnlyList<Guid> ColumnIds, IReadOnlyList<Guid> LeaderIds);
 
 /// <summary>Člověk do výběru v buňce – služby určují, koho nabídnout jako prvního.</summary>
-public sealed record ScheduleCandidateDto(Guid Id, string FirstName, string LastName, IReadOnlyList<Guid> ServiceTypeIds, bool HasAccess);
+public sealed record ScheduleCandidateDto(Guid Id, string FirstName, string LastName, IReadOnlyList<Guid> ServiceTypeIds, bool HasAccess, string? Nickname);
 
 /// <summary>Moje služba. <paramref name="Band"/> = sloužím s kapelou, v rozpisu je zapsaný její vedoucí.</summary>
 public sealed record MyDutyDto(
