@@ -6,21 +6,24 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Beta.Messages;
 using ChRM.Application.Bible;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace ChRM.Infrastructure.Bible;
 
 /// <summary>Napíše komentář přes Claude, nebo Google Gemini – podle toho, čí je klíč. Klíč ani text dotazu se nelogují.</summary>
-internal sealed partial class AiCommentator(HttpClient http, ILogger<AiCommentator> logger) : IAiCommentator
+internal sealed partial class AiCommentator(HttpClient http, IMemoryCache cache, ILogger<AiCommentator> logger) : IAiCommentator
 {
     /// <summary>Webový server čeká na odpověď 60 s, proto musí být hotovo dřív.</summary>
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(52);
 
     /// <summary>Když se jeden model Gemini zasekne, zkusí se jiný – musí na něj zbýt čas.</summary>
-    internal TimeSpan GeminiAttemptLimit { get; init; } = TimeSpan.FromSeconds(28);
+    internal TimeSpan GeminiAttemptLimit { get; init; } = TimeSpan.FromSeconds(22);
 
     private const string ClaudeModel = "claude-sonnet-5-6";
     private const string GeminiModel = "gemini-flash-latest";
+    private const string GeminiFastModel = "gemini-flash-lite-latest";
+    private const string GeminiBrokenKey = "gemini-main-model-broken";
 
     public async Task<string> WriteAsync(AiKeyChoice key, string system, string prompt, CancellationToken cancellationToken)
     {
@@ -76,10 +79,26 @@ internal sealed partial class AiCommentator(HttpClient http, ILogger<AiCommentat
         }
     }
 
-    // Google nemá stálý název modelu: zkusí se zkratka „nejnovější flash“, a když nejde, vybere se z nabídky klíče.
+    // Hlavní model bývá přetížený nebo má vyčerpaný limit (každý model má svůj) → rychlejší „lite“, a když nejde ani ten,
+    // vybere se z nabídky klíče. Kdo přijde do čtvrt hodiny po výpadku, na hlavní model už nečeká.
     private async Task<string> GeminiAsync(string key, string system, string prompt, CancellationToken cancellationToken)
     {
-        var (status, text) = await GeminiOnceAsync(key, GeminiModel, system, prompt, cancellationToken);
+        var (status, text) = (HttpStatusCode.ServiceUnavailable, string.Empty);
+        if (!cache.TryGetValue(GeminiBrokenKey, out _))
+        {
+            (status, text) = await GeminiOnceAsync(key, GeminiModel, system, prompt, cancellationToken);
+            if (TryAnother(status))
+            {
+                LogFailure(logger, GeminiModel, (int)status);
+                cache.Set(GeminiBrokenKey, true, TimeSpan.FromMinutes(15));
+            }
+        }
+
+        if (TryAnother(status))
+        {
+            (status, text) = await GeminiOnceAsync(key, GeminiFastModel, system, prompt, cancellationToken);
+        }
+
         if (status == HttpStatusCode.NotFound || (int)status >= 500)
         {
             foreach (var model in await GeminiModelsAsync(key, cancellationToken))
@@ -100,6 +119,9 @@ internal sealed partial class AiCommentator(HttpClient http, ILogger<AiCommentat
 
         return text;
     }
+
+    private static bool TryAnother(HttpStatusCode status) =>
+        status is HttpStatusCode.NotFound or HttpStatusCode.TooManyRequests || (int)status >= 500;
 
     private async Task<(HttpStatusCode Status, string Text)> GeminiOnceAsync(string key, string model, string system, string prompt, CancellationToken cancellationToken)
     {

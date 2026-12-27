@@ -2,6 +2,7 @@ using System.Net;
 using ChRM.Application.Bible;
 using ChRM.Domain.Common;
 using ChRM.Infrastructure.Bible;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ChRM.UnitTests;
@@ -13,14 +14,20 @@ public sealed class AiCommentatorTests
     [Theory]
     [InlineData("hang")]
     [InlineData("503")]
+    [InlineData("429")]
     public async Task Broken_Gemini_model_is_replaced_by_another_one(string failure)
     {
         using var google = new FakeGoogle(failure);
         using var http = new HttpClient(google) { BaseAddress = new Uri("https://google.test/v1beta/") };
-        var ai = new AiCommentator(http, NullLogger<AiCommentator>.Instance) { GeminiAttemptLimit = TimeSpan.FromMilliseconds(100) };
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var ai = new AiCommentator(http, cache, NullLogger<AiCommentator>.Instance) { GeminiAttemptLimit = TimeSpan.FromMilliseconds(100) };
 
         Assert.Equal("Komentář", await ai.WriteAsync(Key, "system", "prompt", CancellationToken.None));
-        Assert.Equal(["gemini-flash-latest", "gemini-3-flash"], google.Asked);
+        Assert.Equal(["gemini-flash-latest", "gemini-flash-lite-latest"], google.Asked);
+
+        // Další člověk už na rozbitý model nečeká.
+        await ai.WriteAsync(Key, "system", "prompt", CancellationToken.None);
+        Assert.Equal("gemini-flash-lite-latest", google.Asked[2]);
     }
 
     [Fact]
@@ -29,8 +36,9 @@ public sealed class AiCommentatorTests
         using var google = new FakeGoogle("403");
         using var http = new HttpClient(google) { BaseAddress = new Uri("https://google.test/v1beta/") };
 
+        using var cache = new MemoryCache(new MemoryCacheOptions());
         await Assert.ThrowsAsync<DomainException>(() =>
-            new AiCommentator(http, NullLogger<AiCommentator>.Instance).WriteAsync(Key, "system", "prompt", CancellationToken.None));
+            new AiCommentator(http, cache, NullLogger<AiCommentator>.Instance).WriteAsync(Key, "system", "prompt", CancellationToken.None));
         Assert.Single(google.Asked);
     }
 
