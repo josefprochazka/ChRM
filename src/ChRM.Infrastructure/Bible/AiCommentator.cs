@@ -16,6 +16,9 @@ internal sealed partial class AiCommentator(HttpClient http, ILogger<AiCommentat
     /// <summary>Webový server čeká na odpověď 60 s, proto musí být hotovo dřív.</summary>
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(52);
 
+    /// <summary>Když se jeden model Gemini zasekne, zkusí se jiný – musí na něj zbýt čas.</summary>
+    internal TimeSpan GeminiAttemptLimit { get; init; } = TimeSpan.FromSeconds(28);
+
     private const string ClaudeModel = "claude-sonnet-5-6";
     private const string GeminiModel = "gemini-flash-latest";
 
@@ -109,13 +112,25 @@ internal sealed partial class AiCommentator(HttpClient http, ILogger<AiCommentat
             }),
         };
         request.Headers.Add("x-goog-api-key", key);
-        using var response = await http.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        attempt.CancelAfter(GeminiAttemptLimit);
+        string body;
+        try
         {
-            return (response.StatusCode, string.Empty);
+            using var response = await http.SendAsync(request, attempt.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                return (response.StatusCode, string.Empty);
+            }
+
+            body = await response.Content.ReadAsStringAsync(attempt.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (HttpStatusCode.GatewayTimeout, string.Empty);
         }
 
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        using var json = JsonDocument.Parse(body);
         if (!json.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
         {
             throw Refused();

@@ -10,6 +10,7 @@ Write-Host ''
 $secure = Read-Host '  Klic' -AsSecureString
 $key = (New-Object System.Net.NetworkCredential('', $secure)).Password
 Write-Host ''
+Write-Host '  Cekej, muze to trvat az minutu...'
 $key | ssh -o BatchMode=yes $server 'bash /opt/chrm/current/deploy/chrm-ai-key.sh'
 $key = $null
 Write-Host ''
