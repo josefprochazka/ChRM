@@ -9,6 +9,8 @@ import { RequireAbility } from '../auth/guards'
 import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordInput, Spinner, Toggle, cx } from '../components/ui'
 import { setLanguage, type Language } from '../i18n'
 import { formatDate, fullName } from '../lib/labels'
+import { viewAs } from '../lib/viewAs'
+import { KeyHelp } from './reading/KeyHelp'
 
 function Saved({ show }: { show: boolean }) {
   const { t } = useTranslation()
@@ -66,8 +68,9 @@ export function SettingsPage() {
   const [aiKey, setAiKey] = useState('')
   const profile = useApiMutation(() => api.put('/api/account/profile', { firstName, lastName: lastName || null }), [])
   const password = useApiMutation(() => api.put('/api/account/password', { currentPassword: current || null, newPassword: next }), [])
-  const saveKey = useApiMutation(() => api.put('/api/account/ai-key', { key: aiKey.trim() }), [])
-  const removeKey = useApiMutation(() => api.delete('/api/account/ai-key'), [])
+  const saveKey = useApiMutation(() => api.put('/api/account/ai-key', { key: aiKey.trim() }), [['bible', 'key']])
+  const shareKey = useApiMutation((shared: boolean) => api.put('/api/account/ai-key/shared', { shared }), [['bible', 'key']])
+  const removeKey = useApiMutation(() => api.delete('/api/account/ai-key'), [['bible', 'key']])
   if (!me) return null
 
   const changeLanguage = async (language: Language) => {
@@ -125,6 +128,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      {!viewAs && <>
       <Card title={<span className="flex items-center gap-2"><Sparkles size={18} className="text-indigo-600" />{t('settings.aiTitle')}</span>}>
         <p className="mb-3 text-sm text-slate-600">{t('settings.aiText')}</p>
         {me.aiKey ? (
@@ -147,8 +151,9 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="space-y-3">
+            <KeyHelp inSettings />
             <Field label={t('settings.aiKey')}>
-              <PasswordInput autoComplete="off" value={aiKey} onChange={(e) => setAiKey(e.target.value)} placeholder="sk-ant-… / AIza…" />
+              <PasswordInput autoComplete="off" value={aiKey} onChange={(e) => setAiKey(e.target.value)} placeholder="AIza… / AQ.… / sk-ant-…" />
             </Field>
             <ErrorMessage error={saveKey.error} />
             <div className="flex justify-end">
@@ -163,6 +168,21 @@ export function SettingsPage() {
                 {t('settings.aiSave')}
               </Button>
             </div>
+          </div>
+        )}
+        {me.isPlatformAdmin && me.aiKey?.provider === 'gemini' && (
+          <div className="mt-3 rounded-xl border border-slate-200 p-3">
+            <Toggle
+              checked={me.aiKey.shared}
+              disabled={shareKey.isPending}
+              label={t('settings.aiShare')}
+              onChange={async (shared) => {
+                await shareKey.mutateAsync(shared)
+                await reload()
+              }}
+            />
+            <p className="text-xs text-slate-500">{t('settings.aiShareText')}</p>
+            <ErrorMessage error={shareKey.error} />
           </div>
         )}
         <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
@@ -197,6 +217,7 @@ export function SettingsPage() {
         </div>
         {me.hasGoogleLogin && <p className="mt-3 text-xs text-slate-500">{t('settings.googleLinked')}</p>}
       </Card>
+      </>}
     </div>
   )
 }

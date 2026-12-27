@@ -28,6 +28,9 @@ public interface ICurrentUser
     IReadOnlySet<string> Permissions { get; }
 
     bool IsPlatformAdmin { get; }
+
+    /// <summary>Správce se jen dívá očima tohoto člověka – soukromé věci (klíč, přihlášení, jiné kostely) se neukazují.</summary>
+    bool IsViewAs { get; }
 }
 
 public static class CurrentUserExtensions

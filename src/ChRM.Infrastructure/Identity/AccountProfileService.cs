@@ -1,4 +1,5 @@
 using ChRM.Application.Abstractions;
+using ChRM.Application.Bible;
 using ChRM.Application.Churches;
 using ChRM.Application.Common;
 using ChRM.Application.Profile;
@@ -8,12 +9,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChRM.Infrastructure.Identity;
-
-/// <summary>Přístup k vlastnímu AI klíči přihlášeného (pro budoucí komentáře / čtecí plán). Jen na serveru.</summary>
-public interface IAiKeyStore
-{
-    Task<(string Provider, string Key)?> GetAsync(Guid userId, CancellationToken cancellationToken);
-}
 
 internal sealed class AccountProfileService(
     UserManager<AppUser> userManager,
@@ -26,10 +21,21 @@ internal sealed class AccountProfileService(
 {
     // Ukázka: ASP.NET Core Data Protection – citlivý údaj (API klíč) se v databázi ukládá šifrovaně.
     private const string AiKeyPurpose = "ChRM.AiKey.v1";
+    private const string Claude = "claude";
+    private const string Gemini = "gemini";
 
     public async Task<MeDto> GetMeAsync(CancellationToken cancellationToken)
     {
         var user = await GetUserAsync();
+        var mine = await churches.ListMineAsync(cancellationToken);
+        if (currentUser.IsViewAs)
+        {
+            // Správce vidí, co člověk vidí v kostele – ne jak se přihlašuje, jeho klíč ani v jakých je jiných kostelech.
+            return new MeDto(
+                user.Id, user.Email!, user.FirstName, user.LastName, user.Language, false, false, false, null,
+                [.. mine.Where(c => c.IsCurrent)], await me.GetChurchAsync(cancellationToken));
+        }
+
         var hasGoogle = await db.UserLogins.AnyAsync(l => l.UserId == user.Id && l.LoginProvider == AccountService.GoogleProvider, cancellationToken);
 
         return new MeDto(
@@ -41,8 +47,8 @@ internal sealed class AccountProfileService(
             currentUser.IsPlatformAdmin,
             user.PasswordHash is not null,
             hasGoogle,
-            user.AiKeyProvider is null ? null : new AiKeyDto(user.AiKeyProvider, user.AiKeyHint ?? string.Empty),
-            await churches.ListMineAsync(cancellationToken),
+            user.AiKeyProvider is null ? null : new AiKeyDto(user.AiKeyProvider, user.AiKeyHint ?? string.Empty, user.AiKeyShared),
+            mine,
             currentUser.IsAuthenticated ? await me.GetChurchAsync(cancellationToken) : null);
     }
 
@@ -67,9 +73,13 @@ internal sealed class AccountProfileService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var key = request.Key.Trim();
+        var provider = DetectProvider(key) ?? throw new DomainException(L.T(
+            "Tenhle klíč neznám. Funguje klíč Google Gemini (začíná AIza nebo AQ.) nebo Claude (začíná sk-ant-).",
+            "I do not know this key. Use a Google Gemini key (starts with AIza or AQ.) or a Claude key (starts with sk-ant-)."));
         var user = await GetUserAsync();
         user.AiKeyProtected = dataProtection.CreateProtector(AiKeyPurpose).Protect(key);
-        user.AiKeyProvider = DetectProvider(key);
+        user.AiKeyProvider = provider;
+        user.AiKeyShared = false;
         user.AiKeyHint = "…" + key[^4..];
         EnsureSucceeded(await userManager.UpdateAsync(user));
         return new AiKeyDto(user.AiKeyProvider, user.AiKeyHint);
@@ -81,6 +91,19 @@ internal sealed class AccountProfileService(
         user.AiKeyProtected = null;
         user.AiKeyProvider = null;
         user.AiKeyHint = null;
+        user.AiKeyShared = false;
+        EnsureSucceeded(await userManager.UpdateAsync(user));
+    }
+
+    public async Task ShareAiKeyAsync(bool shared, CancellationToken cancellationToken)
+    {
+        var user = await GetUserAsync();
+        if (shared && (!currentUser.IsPlatformAdmin || user.AiKeyProvider != Gemini))
+        {
+            throw new DomainException(L.T("Nabídnout ostatním jde jen klíč Google Gemini.", "Only a Google Gemini key can be offered to others."));
+        }
+
+        user.AiKeyShared = shared;
         EnsureSucceeded(await userManager.UpdateAsync(user));
     }
 
@@ -99,32 +122,31 @@ internal sealed class AccountProfileService(
         await signInManager.RefreshSignInAsync(user);
     }
 
-    public async Task<(string Provider, string Key)?> GetAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<AiKeyChoice?> FindAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var user = await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId && u.AiKeyProtected != null)
-            .Select(u => new { u.AiKeyProtected, u.AiKeyProvider })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (user is null)
+        var rows = await db.Users.AsNoTracking()
+            .Where(u => u.AiKeyProtected != null && (u.Id == userId || u.AiKeyShared) && (u.AiKeyProvider == Claude || u.AiKeyProvider == Gemini))
+            .Select(u => new { u.Id, u.AiKeyProtected, u.AiKeyProvider })
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows.OrderByDescending(r => r.Id == userId))
         {
-            return null;
+            try
+            {
+                return new AiKeyChoice(row.AiKeyProvider!, dataProtection.CreateProtector(AiKeyPurpose).Unprotect(row.AiKeyProtected!), row.Id != userId);
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                // Klíče Data Protection se změnily – tenhle je třeba zadat znovu.
+            }
         }
 
-        try
-        {
-            return (user.AiKeyProvider!, dataProtection.CreateProtector(AiKeyPurpose).Unprotect(user.AiKeyProtected!));
-        }
-        catch (System.Security.Cryptography.CryptographicException)
-        {
-            return null; // Klíče Data Protection se změnily – klíč je třeba zadat znovu.
-        }
+        return null;
     }
 
-    internal static string DetectProvider(string key) =>
-        key.StartsWith("sk-ant-", StringComparison.Ordinal) ? "claude"
-        : key.StartsWith("AIza", StringComparison.Ordinal) ? "gemini"
-        : key.StartsWith("sk-", StringComparison.Ordinal) ? "openai"
-        : "other";
+    internal static string? DetectProvider(string key) =>
+        key.StartsWith("sk-ant-", StringComparison.Ordinal) ? Claude
+        : key.StartsWith("AIza", StringComparison.Ordinal) || key.StartsWith("AQ.", StringComparison.Ordinal) ? Gemini
+        : null;
 
     private async Task<AppUser> GetUserAsync()
     {

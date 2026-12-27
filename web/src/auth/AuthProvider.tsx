@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { ApiError, api, refreshCsrfToken } from '../api/client'
 import type { Me } from '../api/types'
 import { currentLanguage, setLanguage } from '../i18n'
+import { viewAs } from '../lib/viewAs'
 import { defineAbilityFor } from './ability'
 import { AuthContext, type AuthState } from './authContext'
 
@@ -25,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Jazyk účtu má přednost (přihlášení z jiného zařízení).
   useEffect(() => {
-    if (me && me.language !== currentLanguage()) void setLanguage(me.language)
+    if (me && !viewAs && me.language !== currentLanguage()) void setLanguage(me.language)
   }, [me])
 
   /** Po přihlášení, přepnutí kostela apod. – všechno načíst znovu (data jiného kostela nesmí zůstat v cache). */

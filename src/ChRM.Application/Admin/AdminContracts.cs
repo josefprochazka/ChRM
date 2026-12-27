@@ -17,7 +17,8 @@ public sealed record AdminPersonRow(
     IReadOnlyList<string> Roles,
     bool IsArchived,
     IReadOnlyList<ServiceTagDto> Services,
-    string? Nickname);
+    string? Nickname,
+    DateTimeOffset? LastSeenAt);
 
 /// <summary>Řádek admin obrazovky: člověk, přístup, role, služby a co z toho plyne, že vidí.</summary>
 public sealed record AdminUserDto(
@@ -34,7 +35,8 @@ public sealed record AdminUserDto(
     AccountStatusDto? Account,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<string> Sections,
-    string? Nickname);
+    string? Nickname,
+    DateTimeOffset? LastSeenAt);
 
 public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, bool EmailConfirmed, bool IsLockedOut);
 

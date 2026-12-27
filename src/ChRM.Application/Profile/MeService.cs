@@ -34,7 +34,7 @@ public sealed record ChurchMeDto(
 /// <summary>Moje přezdívka a jestli mě pod ní mají vidět ostatní.</summary>
 public sealed record SetMyNicknameRequest(string? Nickname, bool ShowNickname);
 
-public sealed record AiKeyDto(string Provider, string Hint);
+public sealed record AiKeyDto(string Provider, string Hint, bool Shared = false);
 
 /// <summary>Já jako účet (platí pro celou platformu) + kostely, do kterých patřím, + aktuální kostel.</summary>
 public sealed record MeDto(

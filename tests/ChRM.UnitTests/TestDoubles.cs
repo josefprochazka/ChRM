@@ -14,6 +14,8 @@ internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : IC
 
     public bool IsPlatformAdmin => false;
 
+    public bool IsViewAs => false;
+
     public Guid PersonId { get; } = personId;
 
     public Guid OrganizationId { get; } = Guid.CreateVersion7();

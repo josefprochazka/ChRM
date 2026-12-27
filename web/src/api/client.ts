@@ -1,4 +1,5 @@
-import { currentLanguage } from '../i18n'
+import { currentLanguage, t } from '../i18n'
+import { stopViewAs, viewAs } from '../lib/viewAs'
 
 // Tenký fetch wrapper: cookie autentizace (credentials: 'same-origin'), antiforgery hlavička
 // pro změnové požadavky, jazyk v Accept-Language a chyby jako ProblemDetails (RFC 9457).
@@ -38,6 +39,8 @@ export async function refreshCsrfToken(): Promise<void> {
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 async function request<T>(method: Method, url: string, body?: unknown): Promise<T> {
+  // Pohled jako jiný člověk je jen pro čtení (server to hlídá taky).
+  if (viewAs && method !== 'GET') throw new ApiError(403, { detail: t('viewAs.blocked') })
   if (method !== 'GET' && csrfToken === null) {
     await refreshCsrfToken()
   }
@@ -45,6 +48,7 @@ async function request<T>(method: Method, url: string, body?: unknown): Promise<
   const isForm = body instanceof FormData
   const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': currentLanguage() }
   if (method !== 'GET' && csrfToken) headers['X-XSRF-TOKEN'] = csrfToken
+  if (viewAs) headers['X-View-As'] = viewAs.ticket
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const response = await fetch(url, {
@@ -61,6 +65,7 @@ async function request<T>(method: Method, url: string, body?: unknown): Promise<
     } catch {
       // tělo není JSON (např. 401 bez obsahu)
     }
+    if (viewAs && (problem.type === 'view-as-ended' || response.status === 401)) stopViewAs()
     throw new ApiError(response.status, problem)
   }
 

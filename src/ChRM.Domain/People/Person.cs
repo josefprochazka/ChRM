@@ -72,6 +72,9 @@ public sealed class Person : OrganizationScopedEntity
 
     public DateTimeOffset? ArchivedAt { get; private set; }
 
+    /// <summary>Kdy tu člověk naposledy byl (s přesností na pár minut).</summary>
+    public DateTimeOffset? LastSeenAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset? UpdatedAt { get; private set; }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
+using ChRM.Application.Bible;
 using ChRM.Domain.People;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
@@ -29,6 +30,8 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         .Build();
 
     public FakeEmailSender Emails { get; } = new();
+
+    public FakeAi Ai { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -69,6 +72,10 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<IBibleTextSource>();
+            services.AddSingleton<IBibleTextSource, FakeBibleText>();
+            services.RemoveAll<IAiCommentator>();
+            services.AddSingleton<IAiCommentator>(Ai);
         });
     }
 

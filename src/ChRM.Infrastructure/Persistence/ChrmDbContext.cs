@@ -1,6 +1,7 @@
 using System.Reflection;
 using ChRM.Domain.Audit;
 using ChRM.Domain.Bands;
+using ChRM.Domain.Bible;
 using ChRM.Domain.Songs;
 using ChRM.Domain.Elders;
 using ChRM.Domain.Chat;
@@ -64,6 +65,10 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
     public DbSet<BandRotation> BandRotations => Set<BandRotation>();
 
     public DbSet<BandRotationChange> BandRotationChanges => Set<BandRotationChange>();
+
+    public DbSet<BibleReading> BibleReadings => Set<BibleReading>();
+
+    public DbSet<BibleComment> BibleComments => Set<BibleComment>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 

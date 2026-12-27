@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Inbox, type LucideIcon, MessageSquareQuote, MessagesSquare, Music, NotebookPen, Settings2, Smile, Users, UsersRound } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, Eye, EyeOff, Gamepad2, Guitar, Hand, Inbox, type LucideIcon, MessagesSquare, Music, NotebookPen, Settings2, Smile, Users, UsersRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
@@ -120,13 +120,7 @@ function NextDuty() {
   )
 }
 
-/** Samostatné aplikace, na které rozcestník odkazuje (zatím běží zvlášť, časem budou přímo tady). */
-const externalApps = {
-  commentary: 'https://josefprochazka.github.io/bible-ai-commentary/',
-  reading: 'https://josefprochazka.github.io/bible-ai-commentary/#plan',
-} as const
-
-type AppKey = 'church' | 'reading' | 'commentary' | 'devodash'
+type AppKey = 'church' | 'reading' | 'devodash'
 const hiddenKey = 'chrm.apps.hidden'
 
 function useHiddenApps() {
@@ -139,7 +133,7 @@ function useHiddenApps() {
   return { hidden, toggle }
 }
 
-function AppTile({ app, icon: Icon, title, text, to, href, soon, gradient }: { app: AppKey; icon: LucideIcon; title: string; text: string; to?: string; href?: string; soon?: boolean; gradient: string }) {
+function AppTile({ app, icon: Icon, title, text, to, soon, gradient }: { app: AppKey; icon: LucideIcon; title: string; text: string; to?: string; soon?: boolean; gradient: string }) {
   const { t } = useTranslation()
   const body = (
     <>
@@ -152,11 +146,6 @@ function AppTile({ app, icon: Icon, title, text, to, href, soon, gradient }: { a
           {soon && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{t('common.soon')}</span>}
         </span>
         <span className="block text-sm text-slate-500">{text}</span>
-        {href && (
-          <span className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-            <ExternalLink size={12} /> {t('apps.external')}
-          </span>
-        )}
       </span>
       <ArrowRight size={20} className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
     </>
@@ -165,11 +154,7 @@ function AppTile({ app, icon: Icon, title, text, to, href, soon, gradient }: { a
     'group flex items-center gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]',
     soon && 'pointer-events-none opacity-60',
   )
-  return href ? (
-    <a key={app} href={href} target="_blank" rel="noreferrer noopener" className={className}>
-      {body}
-    </a>
-  ) : (
+  return (
     <Link key={app} to={to ?? '/'} className={className}>
       {body}
     </Link>
@@ -177,7 +162,7 @@ function AppTile({ app, icon: Icon, title, text, to, href, soon, gradient }: { a
 }
 
 /**
- * Rozcestník – první obrazovka (hlavně na mobilu): Můj kostel, Čtecí plán, Komentáře, DevoDash.
+ * Rozcestník – první obrazovka (hlavně na mobilu): Můj kostel, Čtení Bible, DevoDash.
  * Kdo chce jen kostel (např. hudebník), ostatní si skryje – pak se rovnou otevře kostel.
  */
 export function HomePage() {
@@ -197,12 +182,7 @@ export function HomePage() {
     {
       key: 'reading',
       label: t('apps.reading'),
-      tile: <AppTile app="reading" icon={BookOpen} title={t('apps.reading')} text={t('apps.readingText')} href={externalApps.reading} gradient="from-amber-400 to-orange-500" />,
-    },
-    {
-      key: 'commentary',
-      label: t('apps.commentary'),
-      tile: <AppTile app="commentary" icon={MessageSquareQuote} title={t('apps.commentary')} text={t('apps.commentaryText')} href={externalApps.commentary} gradient="from-sky-500 to-indigo-600" />,
+      tile: <AppTile app="reading" icon={BookOpen} title={t('apps.reading')} text={t('apps.readingText')} to="/reading" gradient="from-amber-400 to-orange-500" />,
     },
     {
       key: 'devodash',
@@ -317,25 +297,6 @@ export function ChurchHomePage() {
           </div>
         </section>
       )}
-    </div>
-  )
-}
-
-/** Čtecí plán a komentáře zatím běží jako samostatná appka – odsud se do ní přejde. */
-export function ExternalAppPage({ kind }: { kind: 'reading' | 'commentary' }) {
-  const { t } = useTranslation()
-  const Icon = kind === 'reading' ? BookOpen : MessageSquareQuote
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-        <Icon size={32} />
-      </span>
-      <h1 className="text-2xl font-bold">{t(`apps.${kind}`)}</h1>
-      <p className="text-slate-600">{t(`apps.${kind}Text`)}</p>
-      <a href={externalApps[kind]} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700">
-        <ExternalLink size={17} /> {t('apps.open')}
-      </a>
-      <p className="text-sm text-slate-500">{t('soon.aiKey')}</p>
     </div>
   )
 }

@@ -36,8 +36,10 @@ import { useAppAbility, useAuth } from '../auth/authContext'
 import { currentLanguage, setLanguage } from '../i18n'
 import { api } from '../api/client'
 import { fullName, myNickname } from '../lib/labels'
+import { stopViewAs, viewAs } from '../lib/viewAs'
 import { PrivacyNotice } from './PrivacyNotice'
 import { Avatar, cx } from './ui'
+import { ViewAsBanner } from './ViewAsBanner'
 
 interface NavItem {
   to: string
@@ -105,7 +107,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     label: t('nav.personal'),
     icon: BookOpen,
     items: [
-      // Čtecí plán a Komentáře jsou jen jako dlaždice na úvodní stránce (Josef 2026-12-21: v menu zbytečně dvakrát).
+      // Čtení Bible je jen jako dlaždice na úvodní stránce (Josef 2026-12-21: v menu zbytečně dvakrát).
       { to: '/navod', label: t('nav.guide'), icon: Compass },
       { to: '/settings', label: t('nav.settings'), icon: Settings },
       ...(me?.isPlatformAdmin ? [{ to: '/platform', label: t('nav.platform'), icon: Shield }] : []),
@@ -268,7 +270,7 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
   const next = currentLanguage() === 'cs' ? 'en' : 'cs'
   const change = async () => {
     await setLanguage(next)
-    if (me) await api.put('/api/account/language', { language: next }).catch(() => undefined)
+    if (me && !viewAs) await api.put('/api/account/language', { language: next }).catch(() => undefined)
   }
   return (
     <button
@@ -315,12 +317,13 @@ function UserMenu() {
           <button
             type="button"
             onClick={async () => {
+              if (viewAs) return stopViewAs()
               await logout()
               navigate('/login')
             }}
             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-rose-700 hover:bg-rose-50"
           >
-            <LogOut size={16} /> {t('nav.logout')}
+            <LogOut size={16} /> {viewAs ? t('viewAs.stop') : t('nav.logout')}
           </button>
         </div>
       )}
@@ -399,7 +402,8 @@ export function Layout() {
         </div>
       )}
 
-      {church?.privacyNoticePending && <PrivacyNotice />}
+      {church?.privacyNoticePending && !viewAs && <PrivacyNotice />}
+      <ViewAsBanner />
     </div>
   )
 }

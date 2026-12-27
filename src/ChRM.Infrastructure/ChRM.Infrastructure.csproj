@@ -15,6 +15,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Anthropic" />
     <PackageReference Include="CsvHelper" />
     <PackageReference Include="Azure.Communication.Email" />
     <PackageReference Include="MailKit" />

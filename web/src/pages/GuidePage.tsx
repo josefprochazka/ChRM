@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, Hand, HandHeart, MessageSquareQuote, Music, Sparkles, User, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, BookOpen, Check, Church, Gamepad2, Hand, HandHeart, Music, Sparkles, User, UserPlus, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -34,7 +34,7 @@ export function GuidePage() {
     { key: 'Hudebnik', icon: Music, title: t('roles.Hudebnik'), items: guideItems(guide.Hudebnik), color: 'bg-emerald-100 text-emerald-800' },
     { key: 'Sluzba', icon: HandHeart, title: t('roles.Sluzba'), items: guideItems(guide.Sluzba), note: t('guide.serving'), color: 'bg-rose-100 text-rose-800' },
   ]
-  const otherApps = [BookOpen, MessageSquareQuote, Gamepad2]
+  const otherApps = [BookOpen, Gamepad2]
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50 via-white to-sky-50">

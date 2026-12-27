@@ -39,6 +39,7 @@ app.UseStaticFiles();
 
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<ViewAsMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

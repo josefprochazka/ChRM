@@ -1,0 +1,89 @@
+using ChRM.Application.Bible;
+using ChRM.Domain.Bible;
+using ChRM.Infrastructure.Identity;
+using ChRM.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ChRM.Infrastructure.Bible;
+
+internal sealed class BibleRepository(ChrmDbContext db) : IBibleRepository
+{
+    public async Task<IReadOnlyList<ChapterRef>> ListReadAsync(Guid userId, int year, CancellationToken cancellationToken) =>
+        [.. (await db.BibleReadings.AsNoTracking()
+            .Where(r => r.UserId == userId && r.Year == year)
+            .Select(r => new { r.Book, r.Chapter })
+            .ToListAsync(cancellationToken)).Select(r => new ChapterRef(r.Book, r.Chapter))];
+
+    public async Task MarkReadAsync(Guid userId, int year, IReadOnlyList<ChapterRef> chapters, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var already = (await ListReadAsync(userId, year, cancellationToken)).ToHashSet();
+        db.BibleReadings.AddRange(chapters.Where(c => !already.Contains(c)).Select(c => BibleReading.Create(userId, year, c, now)));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MarkUnreadAsync(Guid userId, int year, IReadOnlyList<ChapterRef> chapters, CancellationToken cancellationToken)
+    {
+        var remove = chapters.ToHashSet();
+        var rows = await db.BibleReadings.Where(r => r.UserId == userId && r.Year == year).ToListAsync(cancellationToken);
+        db.BibleReadings.RemoveRange(rows.Where(r => remove.Contains(new ChapterRef(r.Book, r.Chapter))));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BibleComment>> ListCommentsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.BibleComments.AsNoTracking().Where(c => c.UserId == userId && !c.IsDeleted).OrderByDescending(c => c.CreatedAt).Take(500).ToListAsync(cancellationToken);
+
+    public Task<BibleComment?> FindSameCommentAsync(
+        Guid userId, string passages, string translation, string length, string language, string? focus, CancellationToken cancellationToken) =>
+        db.BibleComments.AsNoTracking()
+            .Where(c => c.UserId == userId && !c.IsDeleted && c.Passages == passages && c.Translation == translation && c.Length == length && c.Language == language && c.Focus == focus)
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<int> CountSharedKeyCommentsAsync(Guid userId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        db.BibleComments.CountAsync(c => c.UserId == userId && c.WithSharedKey && c.CreatedAt >= since, cancellationToken);
+
+    public async Task AddCommentAsync(BibleComment comment, CancellationToken cancellationToken)
+    {
+        db.BibleComments.Add(comment);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteCommentAsync(Guid userId, Guid id, DateTimeOffset limitSince, CancellationToken cancellationToken)
+    {
+        var mine = db.BibleComments.Where(c => c.UserId == userId);
+        await mine.Where(c => c.Id == id && c.WithSharedKey && c.CreatedAt >= limitSince).ExecuteUpdateAsync(
+            s => s.SetProperty(c => c.IsDeleted, true).SetProperty(c => c.Text, string.Empty).SetProperty(c => c.Focus, (string?)null).SetProperty(c => c.Passages, string.Empty),
+            cancellationToken);
+        await mine.Where(c => (c.Id == id && !c.IsDeleted) || (c.IsDeleted && c.CreatedAt < limitSince)).ExecuteDeleteAsync(cancellationToken);
+    }
+}
+
+internal sealed class BibleReadingConfiguration : IEntityTypeConfiguration<BibleReading>
+{
+    public void Configure(EntityTypeBuilder<BibleReading> builder)
+    {
+        builder.ToTable("BibleReadings");
+        builder.HasKey(r => new { r.UserId, r.Year, r.Book, r.Chapter });
+        builder.Property(r => r.Book).HasMaxLength(3);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BibleCommentConfiguration : IEntityTypeConfiguration<BibleComment>
+{
+    public void Configure(EntityTypeBuilder<BibleComment> builder)
+    {
+        builder.ToTable("BibleComments");
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Passages).HasMaxLength(BibleComment.PassagesMaxLength);
+        builder.Property(c => c.Translation).HasMaxLength(20);
+        builder.Property(c => c.Length).HasMaxLength(10);
+        builder.Property(c => c.Language).HasMaxLength(5);
+        builder.Property(c => c.Focus).HasMaxLength(BibleComment.FocusMaxLength);
+        builder.Property(c => c.Text).HasColumnType("longtext");
+        builder.Property(c => c.Provider).HasMaxLength(20);
+        builder.HasIndex(c => new { c.UserId, c.CreatedAt });
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

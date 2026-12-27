@@ -65,7 +65,7 @@ export interface Me {
   isPlatformAdmin: boolean
   hasPassword: boolean
   hasGoogleLogin: boolean
-  aiKey: { provider: string; hint: string } | null
+  aiKey: { provider: string; hint: string; shared: boolean } | null
   churches: MyChurch[]
   church: ChurchMe | null
 }
@@ -215,6 +215,8 @@ export interface AdminUser {
   hasAccess: boolean
   hasAccount: boolean
   isArchived: boolean
+  /** Kdy tu naposledy byl (s přesností na pár minut). */
+  lastSeenAt: string | null
   services: ServiceTag[]
   roles: Role[]
   account: { hasPassword: boolean; hasGoogleLogin: boolean; emailConfirmed: boolean; isLockedOut: boolean } | null

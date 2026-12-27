@@ -7,6 +7,7 @@ import { AuditPage } from './AuditPage'
 import { ImportPage } from './ImportPage'
 import { PermissionsPage } from './PermissionsPage'
 import { ServiceTypesPage } from './ServiceTypesPage'
+import { SignedInPage } from './SignedInPage'
 import { UsersPage } from './UsersPage'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -20,6 +21,7 @@ export function AdminPage() {
   const access = ability.can('manage', 'Access')
   const tabs = [
     { path: '', label: t('admin.tabUsers'), allowed: access, page: <UsersPage /> },
+    { path: 'signed-in', label: t('viewAs.tab'), allowed: access, page: <SignedInPage /> },
     { path: 'services', label: t('admin.tabServices'), allowed: ability.can('manage', 'ServiceType'), page: <ServiceTypesPage /> },
     { path: 'import', label: t('admin.tabImport'), allowed: ability.can('import', 'Person'), page: <ImportPage /> },
     { path: 'permissions', label: t('admin.tabPermissions'), allowed: access, page: <PermissionsPage /> },

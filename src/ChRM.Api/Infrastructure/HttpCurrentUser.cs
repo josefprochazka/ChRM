@@ -29,6 +29,8 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor httpContextAccessor) 
 
     public bool IsPlatformAdmin => Principal?.IsInRole(PlatformRoles.Admin) == true;
 
+    public bool IsViewAs => Principal?.HasClaim(c => c.Type == ChrmClaimTypes.ViewAs) == true;
+
     private Guid GetGuid(string claimType) =>
         TryGetGuid(claimType, out var value) ? value : throw new UnauthorizedAccessException();
 

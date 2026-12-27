@@ -76,7 +76,8 @@ internal sealed class AccessService(
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)],
-                row.Nickname);
+                row.Nickname,
+                row.LastSeenAt);
         })];
     }
 

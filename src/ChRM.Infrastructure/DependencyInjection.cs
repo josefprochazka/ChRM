@@ -1,9 +1,11 @@
 using ChRM.Application.Abstractions;
+using ChRM.Application.Bible;
 using ChRM.Application.Churches;
 using ChRM.Application.Elders;
 using ChRM.Application.Chat;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
+using ChRM.Infrastructure.Bible;
 using ChRM.Infrastructure.Email;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Import;
@@ -59,6 +61,18 @@ public static class DependencyInjection
         services.AddScoped<ICalendarFeed, CalendarFeed>();
         services.AddSingleton<IPeopleCsvReader, CsvPeopleReader>();
         services.AddSingleton<ITableReader, TableReader>();
+
+        services.AddMemoryCache();
+        services.AddScoped<IBibleRepository, BibleRepository>();
+        services.AddHttpClient<IBibleTextSource, HelloAoBibleText>(client =>
+        {
+            client.BaseAddress = new Uri("https://bible.helloao.org/api/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddHttpClient<IAiCommentator, AiCommentator>(client =>
+        {
+            client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+        });
 
         services.AddChrmIdentity();
         services.AddEmail(configuration);
@@ -125,6 +139,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountProfileService>(sp => sp.GetRequiredService<AccountProfileService>());
         services.AddScoped<IAiKeyStore>(sp => sp.GetRequiredService<AccountProfileService>());
         services.AddScoped<IPlatformAdminService, PlatformAdminService>();
+        services.AddScoped<IViewAsService, ViewAsService>();
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

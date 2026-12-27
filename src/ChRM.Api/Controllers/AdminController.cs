@@ -5,17 +5,25 @@ using ChRM.Application.Common;
 using ChRM.Application.Import;
 using ChRM.Application.People;
 using ChRM.Application.ServiceTypes;
+using ChRM.Infrastructure.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ChRM.Api.Controllers;
+
+public sealed record ViewAsTicketResponse(string Ticket);
 
 /// <summary>Admin obrazovka – přístupy, role a přehled oprávnění.</summary>
 [ApiController]
 [Route("api/admin")]
 [Produces("application/json")]
 [HasPermission(Permissions.AccessManage)]
-public sealed class AdminController(IAccessService access) : ControllerBase
+public sealed class AdminController(IAccessService access, IViewAsService viewAs) : ControllerBase
 {
+    /// <summary>Lístek na pohled očima jiného člověka (jen čtení, dvě hodiny). Zapíše se do auditu.</summary>
+    [HttpPost("users/{personId:guid}/view-as")]
+    public async Task<ViewAsTicketResponse> ViewAs(Guid personId, CancellationToken cancellationToken) =>
+        new(await viewAs.StartAsync(personId, cancellationToken));
+
     [HttpGet("users")]
     public Task<IReadOnlyList<AdminUserDto>> Users(CancellationToken cancellationToken) => access.ListUsersAsync(cancellationToken);
 

@@ -23,7 +23,7 @@ technologii nebo princip, jsou v kódu označená komentářem **`Ukázka: …`*
 | Lidé | seznam s hledáním bez diakritiky, člen/nečlen, telefon, služby, noví příchozí, import lidí z CSV |
 | Skupinky | vedoucí, členové s historií (docházka je zatím v appce schovaná) |
 | Péče | poznámky k lidem a „kdo se mu věnuje“ |
-| Účet | registrace e-mailem (s potvrzením) nebo Google, jazyk CZ/EN, vlastní AI klíč (šifrovaně, pro chystané komentáře a čtecí plán) |
+| Účet | registrace e-mailem (s potvrzením) nebo Google, jazyk CZ/EN, vlastní AI klíč (šifrovaně, píše komentáře k Bibli) |
 | Správa | role v kostele (Správce, Vedoucí, Člen), číselník služeb, sloupce rozpisu, přehled „co kdo vidí“, audit; správce platformy vidí jen názvy kostelů a počty |
 
 ## Spuštění
@@ -199,5 +199,6 @@ Podrobněji v [docs/DESIGN.md](docs/DESIGN.md).
 ## Známá omezení
 
 - Stránky Lidé, Skupinky a Správa jsou zatím jen česky (rozpis, účet a kostely jsou i anglicky).
-- Čtecí plán a komentáře k Bibli jsou zatím jen ohlášené („brzy“).
+- Čtení Bible (plán na 52/53 týdnů, čtečka, komentáře přes Gemini nebo Claude) patří k účtu, ne ke kostelu; nevidí ho ani správce.
+- Správce se může podívat do appky očima jiného člověka – jen pro čtení, se záznamem v auditu (`ViewAsMiddleware`).
 - Klíče Data Protection se ukládají do volume – při nasazení musí být na trvalém úložišti.

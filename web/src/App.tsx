@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { RequireChurch, RequireSignedIn } from './auth/guards'
 import { Layout } from './components/Layout'
 import { AdminPage } from './pages/admin/AdminPage'
@@ -12,7 +12,7 @@ import { EldersPage } from './pages/EldersPage'
 import { ChatPage } from './pages/ChatPage'
 import { GuidePage } from './pages/GuidePage'
 import { GroupsPage } from './pages/GroupsPage'
-import { ChurchHomePage, ExternalAppPage, HomePage } from './pages/HomePage'
+import { ChurchHomePage, HomePage } from './pages/HomePage'
 import { SongPage } from './pages/SongPage'
 import { TeamsPage } from './pages/TeamsPage'
 import { SongsPage } from './pages/SongsPage'
@@ -28,6 +28,8 @@ import { Spinner } from './components/ui'
 
 // Editor dokumentů je velký, stáhne se až při otevření zápisu.
 const ElderNotePage = lazy(() => import('./pages/ElderNotePage').then((m) => ({ default: m.ElderNotePage })))
+
+const ReadingPage = lazy(() => import('./pages/reading/ReadingPage').then((m) => ({ default: m.ReadingPage })))
 
 export function App() {
   return (
@@ -48,8 +50,15 @@ export function App() {
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="platform" element={<PlatformPage />} />
-          <Route path="reading" element={<ExternalAppPage kind="reading" />} />
-          <Route path="commentary" element={<ExternalAppPage kind="commentary" />} />
+          <Route
+            path="reading/*"
+            element={
+              <Suspense fallback={<Spinner />}>
+                <ReadingPage />
+              </Suspense>
+            }
+          />
+          <Route path="commentary" element={<Navigate to="/reading/comments" replace />} />
 
           <Route element={<RequireChurch />}>
             <Route path="schedule" element={<SchedulePage />} />

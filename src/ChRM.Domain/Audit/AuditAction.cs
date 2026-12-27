@@ -26,4 +26,5 @@ public enum AuditAction
     ModulesChanged = 22,
     SongsImported = 23,
     RolePermissionsChanged = 24,
+    ViewedAs = 25,
 }
