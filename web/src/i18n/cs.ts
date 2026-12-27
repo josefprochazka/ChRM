@@ -640,6 +640,7 @@ export const cs = {
     elders: 'Staršovstvo',
   },
   invite: {
+    addEmail: 'Doplnit mail',
     button: 'Poslat pozvánku',
     title: 'Pozvat: {{name}}',
     chooseRole: 'Jakou má mít roli?',
@@ -800,7 +801,7 @@ export const cs = {
     invitationSent: 'pozvánka odeslána',
     revokeConfirm: 'Odebrat přístup {{name}}? Okamžitě bude odhlášen(a).',
     revoke: 'odebrat přístup',
-    fillEmailFirst: 'Nejdřív doplňte e-mail',
+    fillEmailFirst: 'Nejdřív doplň e-mail',
     permissionsCount: '{{count}} oprávnění',
     nothing: 'nic',
     impliedByAdmin: 'Správce má všechno, co tato role.',

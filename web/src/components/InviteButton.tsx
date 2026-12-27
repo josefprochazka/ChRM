@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useApiMutation, usePermissionOverview } from '../api/hooks'
-import type { Role } from '../api/types'
+import type { PersonDetail, Role } from '../api/types'
+import { useAppAbility } from '../auth/authContext'
 import { fullName, roleLabel } from '../lib/labels'
-import { Button, ErrorMessage, Modal, Success } from './ui'
+import { Button, ErrorMessage, Input, Modal, Success } from './ui'
 
 interface Invitee {
   id: string
@@ -22,6 +23,7 @@ const roleOfService: Partial<Record<string, Role>> = { hudebnik: 'Hudebnik', sta
 /** Pozvánka na jeden zátah: tlačítko → vybrat role → odeslat. Server dá přístup, nastaví role a pošle e-mail. */
 export function InviteButton({ person }: { person: Invitee }) {
   const { t } = useTranslation()
+  const canEdit = useAppAbility().can('manage', 'Person')
   const ownRoles = (usePermissionOverview().data?.roles ?? []).filter((r) => r.name)
   const [roles, setRoles] = useState<Role[] | null>(null)
   const invite = useApiMutation(
@@ -53,10 +55,14 @@ export function InviteButton({ person }: { person: Invitee }) {
     <>
       {!person.hasAccess && (
         <div>
-          <Button disabled={!person.email} onClick={open}>
-            <Mail size={16} /> {t('invite.button')}
-          </Button>
-          {!person.email && <p className="mt-1 text-xs text-slate-500">{t('admin.fillEmailFirst')}</p>}
+          {!person.email && canEdit ? (
+            <AddEmail personId={person.id} onSaved={open} />
+          ) : (
+            <Button disabled={!person.email} onClick={open}>
+              <Mail size={16} /> {t('invite.button')}
+            </Button>
+          )}
+          {!person.email && !canEdit && <p className="mt-1 text-xs text-slate-500">{t('admin.fillEmailFirst')}</p>}
         </div>
       )}
       {roles && (
@@ -107,5 +113,65 @@ export function InviteButton({ person }: { person: Invitee }) {
         </Modal>
       )}
     </>
+  )
+}
+
+/** Kdo nemá e-mail: tlačítko → vložit e-mail → uložit, a hned se otevře pozvánka. */
+function AddEmail({ personId, onSaved }: { personId: string; onSaved: () => void }) {
+  const { t } = useTranslation()
+  const [email, setEmail] = useState<string | null>(null)
+  const save = useApiMutation(
+    async (value: string) => {
+      // Čerstvá data i verze, ať se uložením e-mailu nepřepíše nic jiného.
+      const p = await api.get<PersonDetail>(`/api/people/${personId}`)
+      await api.put(`/api/people/${personId}`, {
+        firstName: p.firstName,
+        lastName: p.lastName,
+        email: value,
+        phone: p.phone,
+        membershipStatus: p.membershipStatus,
+        firstVisitOn: p.firstVisitOn,
+        nickname: p.nickname,
+        version: p.version,
+      })
+      // Dřív než tohle políčko zmizí (člověk už e-mail má).
+      onSaved()
+    },
+    [['person', personId], ['people'], ['admin-users']],
+  )
+
+  if (email === null) {
+    return (
+      <Button variant="secondary" onClick={() => setEmail('')}>
+        <Mail size={16} /> {t('invite.addEmail')}
+      </Button>
+    )
+  }
+  return (
+    <form
+      className="space-y-1"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate(email.trim())
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          type="email"
+          required
+          autoFocus
+          className="min-w-48"
+          placeholder={t('people.email')}
+          aria-label={t('people.email')}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setEmail(null)}
+        />
+        <Button type="submit" disabled={save.isPending || !email.trim()}>
+          {t('common.save')}
+        </Button>
+      </div>
+      <ErrorMessage error={save.error} />
+    </form>
   )
 }

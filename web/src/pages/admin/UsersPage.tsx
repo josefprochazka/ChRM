@@ -4,8 +4,9 @@ import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { useAdminUsers, useApiMutation, usePermissionOverview } from '../../api/hooks'
 import type { AdminUser, Role } from '../../api/types'
-import { useAuth } from '../../auth/authContext'
+import { useAppAbility, useAuth } from '../../auth/authContext'
 import { InviteButton } from '../../components/InviteButton'
+import { PersonEditModal } from '../../components/PersonEditForm'
 import { Tag } from '../../components/Tag'
 import { Badge, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
 import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
@@ -70,6 +71,8 @@ export function UsersPage() {
 function UserRow({ user }: { user: AdminUser }) {
   const { t } = useTranslation()
   const { church: me } = useAuth()
+  const canEdit = useAppAbility().can('manage', 'Person') && !user.isArchived
+  const [editing, setEditing] = useState(false)
   const ownRoles = (usePermissionOverview().data?.roles ?? []).filter((r) => r.name)
   const ownName = (role: Role) => ownRoles.find((r) => r.role === role)?.name
   const invalidate = [['admin-users'], ['admin-permissions'], ['teams'], ['people'], ['me']]
@@ -89,9 +92,17 @@ function UserRow({ user }: { user: AdminUser }) {
     <tr className={user.isArchived ? 'opacity-50' : undefined}>
       <td className="py-2 align-top">
         <div className="font-medium">
-          {fullName(user)} {user.personId === me?.personId && <span className="text-xs text-slate-400">{t('admin.you')}</span>}
+          {canEdit ? (
+            <button type="button" className="text-left text-indigo-700 hover:underline" onClick={() => setEditing(true)}>
+              {fullName(user)}
+            </button>
+          ) : (
+            fullName(user)
+          )}{' '}
+          {user.personId === me?.personId && <span className="text-xs text-slate-400">{t('admin.you')}</span>}
         </div>
         <div className="text-xs text-slate-500">{user.email ?? t('admin.noEmail')}</div>
+        {editing && <PersonEditModal personId={user.personId} onClose={() => setEditing(false)} />}
         {error && (
           <div className="mt-1">
             <ErrorMessage error={error} />

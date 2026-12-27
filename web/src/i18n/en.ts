@@ -641,6 +641,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     elders: 'Elders',
   },
   invite: {
+    addEmail: 'Add e-mail',
     button: 'Send invitation',
     title: 'Invite: {{name}}',
     chooseRole: 'What role should they have?',

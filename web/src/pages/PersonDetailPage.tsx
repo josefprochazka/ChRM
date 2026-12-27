@@ -1,6 +1,4 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
@@ -8,12 +6,11 @@ import { useApiMutation, useCaregivers, useMyPeople, useNotes, usePerson, useSer
 import type { PersonDetail } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { InviteButton } from '../components/InviteButton'
+import { PersonEditForm } from '../components/PersonEditForm'
 import { PersonPicker } from '../components/PersonPicker'
 import { Tag } from '../components/Tag'
-import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner, Textarea } from '../components/ui'
+import { Badge, Button, Card, Empty, ErrorMessage, PageHeader, Select, Spinner, Textarea } from '../components/ui'
 import { formatDate, formatDateTime, fullName, membershipLabel } from '../lib/labels'
-import { personSchema, toPersonInput, type PersonFormValues } from '../lib/personForm'
-import { PersonFields } from './PeoplePage'
 
 export function PersonDetailPage() {
   const { t } = useTranslation()
@@ -87,51 +84,14 @@ function InfoCard({ person }: { person: PersonDetail }) {
   const ability = useAppAbility()
   const canManage = ability.can('manage', 'Person')
   const [editing, setEditing] = useState(false)
-  const form = useForm<PersonFormValues>({
-    resolver: zodResolver(personSchema),
-    values: {
-      firstName: person.firstName,
-      lastName: person.lastName ?? '',
-      phone: person.phone ?? '',
-      email: person.email ?? '',
-      membershipStatus: person.membershipStatus,
-      firstVisitOn: person.firstVisitOn ?? '',
-      nickname: person.nickname ?? '',
-    },
-  })
   const invalidate = [['person', person.id], ['people']]
-  const save = useApiMutation(
-    (values: PersonFormValues) => api.put(`/api/people/${person.id}`, { ...toPersonInput(values), nickname: values.nickname || null, version: person.version }),
-    [...invalidate, ['schedule']],
-  )
   const archive = useApiMutation(() => api.delete(`/api/people/${person.id}`), invalidate)
   const restore = useApiMutation(() => api.post(`/api/people/${person.id}/restore`), invalidate)
 
   if (editing) {
     return (
       <Card title={t('people.editTitle')}>
-        <form
-          className="space-y-3"
-          noValidate
-          onSubmit={form.handleSubmit(async (values) => {
-            await save.mutateAsync(values)
-            setEditing(false)
-          })}
-        >
-          <PersonFields form={form} />
-          <Field label={t('people.nickname')}>
-            <Input {...form.register('nickname')} placeholder={t('people.nicknameHint')} />
-          </Field>
-          <ErrorMessage error={save.error} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending}>
-              {t('common.save')}
-            </Button>
-            <Button variant="secondary" onClick={() => setEditing(false)}>
-              {t('common.cancel')}
-            </Button>
-          </div>
-        </form>
+        <PersonEditForm person={person} onDone={() => setEditing(false)} />
       </Card>
     )
   }
