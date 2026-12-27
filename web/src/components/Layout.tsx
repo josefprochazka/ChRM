@@ -14,6 +14,7 @@ import {
   Inbox,
   LogOut,
   Menu,
+  MessagesSquare,
   Music,
   NotebookPen,
   Plus,
@@ -68,13 +69,15 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church, end: true }]
     if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
     if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
+    if (ability.can('read', 'Group')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
     if (ability.can('read', 'Schedule')) {
       items.push({ to: '/schedule', label: t('nav.schedule'), icon: CalendarDays })
       items.push({ to: '/my', label: t('nav.myDuties'), icon: CalendarHeart })
     }
     if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
+    // Fórum je pro všechny v kostele, i pro nečleny bez role.
+    items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare })
     if (has('people') && ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
-    if (has('groups') && ability.can('read', 'Person')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
     if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
     groups.push({ key: 'church', label: church.churchName, icon: Church, items })

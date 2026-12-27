@@ -1,6 +1,7 @@
 using System.Net;
 using ChRM.Application.Churches;
 using ChRM.Application.Elders;
+using ChRM.Application.Forum;
 using ChRM.Application.People;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
@@ -91,6 +92,34 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/elders/notes")).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await elder.PostAsync("/api/elders/notes", new { meetingOn = "2026-12-01", title = "Schůze", body = "Zápis" })).StatusCode);
         Assert.Contains(await elder.GetJsonAsync<List<ElderNoteDto>>("/api/elders/notes"), n => n.Title == "Schůze");
+    }
+
+    [Fact]
+    public async Task Everyone_in_church_writes_to_the_forum_but_deletes_only_own_posts()
+    {
+        var (_, authorEmail) = await factory.CreateUserAsync("Autor");
+        var (_, otherEmail) = await factory.CreateUserAsync("Jiny");
+        using var author = await factory.LoginAsAsync(authorEmail);
+        using var other = await factory.LoginAsAsync(otherEmail);
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+
+        Assert.Equal(HttpStatusCode.Created, (await author.PostAsync("/api/forum/topics", new { title = "Nápad", body = "Text 😊" })).StatusCode);
+        var topic = (await other.GetJsonAsync<List<ForumTopicListItemDto>>("/api/forum/topics")).Single(t => t.Title == "Nápad");
+        var url = $"/api/forum/topics/{topic.Id}";
+        Assert.Equal(HttpStatusCode.Created, (await other.PostAsync($"{url}/replies", new { body = "Souhlas" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsync($"{url}/replies", new { body = " " })).StatusCode);
+
+        var detail = await author.GetJsonAsync<ForumTopicDto>(url);
+        Assert.Equal("Text 😊", detail.Body);
+        var reply = Assert.Single(detail.Replies);
+        Assert.Equal(1, (await author.GetJsonAsync<List<ForumTopicListItemDto>>("/api/forum/topics")).Single(t => t.Id == topic.Id).ReplyCount);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await author.DeleteAsync($"{url}/replies/{reply.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await other.DeleteAsync($"{url}/replies/{reply.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await other.PostAsync($"{url}/replies", new { body = "Ještě něco" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await author.GetAsync(url)).StatusCode);
     }
 
     [Fact]

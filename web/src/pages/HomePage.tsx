@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Inbox, type LucideIcon, MessageSquareQuote, Music, NotebookPen, Settings2, Smile, Users, UsersRound } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, CalendarHeart, Church, ExternalLink, Eye, EyeOff, Gamepad2, Guitar, Hand, Inbox, type LucideIcon, MessageSquareQuote, MessagesSquare, Music, NotebookPen, Settings2, Smile, Users, UsersRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
@@ -315,6 +315,8 @@ export function ChurchHomePage() {
         </Card>
       )}
 
+      {waiting && <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />}
+
       {/* Na počítači jsou žádosti schované v menu pod Správou – připomenout, jen když někdo opravdu čeká. */}
       {canSchedule && church.pendingJoinRequests + church.pendingRoleRequests > 0 && requestsTile && <div className="hidden lg:block">{requestsTile}</div>}
 
@@ -327,11 +329,12 @@ export function ChurchHomePage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ability.can('read', 'Song') && <Tile to="/songs" icon={Music} title={t('nav.songs')} text={t('home.songsText')} tone="violet" />}
             {ability.can('read', 'Band') && <Tile to="/bands" icon={Guitar} title={t('nav.bands')} text={t('home.bandsText')} tone="amber" />}
+            {ability.can('read', 'Group') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}
             {ability.can('read', 'Schedule') && <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />}
             {!ability.can('manage', 'Access') && <Tile to="/ask" icon={Hand} title={t('nav.ask')} text={t('home.askText')} tone="emerald" />}
             {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
+            <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />
             {has('people') && ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
-            {has('groups') && ability.can('read', 'Person') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}
             {ability.can('read', 'Elders') && <Tile to="/elders" icon={NotebookPen} title={t('nav.elders')} text={t('home.eldersText')} tone="emerald" />}
             {requestsTile}
           </div>

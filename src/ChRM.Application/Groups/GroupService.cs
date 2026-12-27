@@ -36,10 +36,10 @@ internal sealed class GroupService(
     IValidator<UpsertGroupRequest> upsertValidator,
     IValidator<AddGroupMemberRequest> addMemberValidator) : IGroupService
 {
-    /// <summary>Přehled skupinek a jejich vedoucích vidí každý člen (bez seznamu členů).</summary>
+    /// <summary>Přehled skupinek a jejich vedoucích.</summary>
     public Task<IReadOnlyList<GroupListItemDto>> ListAsync(GroupFilter filter, CancellationToken cancellationToken)
     {
-        currentUser.EnsurePermission(Permissions.PeopleDirectory);
+        currentUser.EnsurePermission(Permissions.GroupsRead);
         if (filter.IncludeArchived && !currentUser.HasPermission(Permissions.GroupsManage))
         {
             filter = filter with { IncludeArchived = false };
@@ -48,17 +48,21 @@ internal sealed class GroupService(
         return groups.ListAsync(filter, cancellationToken);
     }
 
-    /// <summary>Detail se členy vidí vedoucí skupinky, admin a členové této skupinky.</summary>
+    /// <summary>Celý detail vidí vedoucí skupinky, admin a její členové. Kdo smí skupinky jen vidět, dostane jména bez dalších údajů.</summary>
     public async Task<GroupDetailDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var access = await GetAccessInfoAsync(id, cancellationToken);
-        if (!GroupAccess.CanLead(currentUser, access)
-            && !await groups.IsActiveMemberAsync(id, currentUser.PersonId, cancellationToken))
+        var full = GroupAccess.CanLead(currentUser, access)
+            || await groups.IsActiveMemberAsync(id, currentUser.PersonId, cancellationToken);
+        if (!full && (access.IsArchived || !currentUser.HasPermission(Permissions.GroupsRead)))
         {
             throw new ForbiddenAccessException(L.T("Tuto skupinku vidí jen její vedoucí a členové.", "Only the leader and members can see this group."));
         }
 
-        return await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
+        var detail = await groups.GetDetailAsync(id, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), id);
+        return full
+            ? detail
+            : detail with { Members = [.. detail.Members.Select(m => m with { MembershipStatus = null, JoinedOn = null })] };
     }
 
     public async Task<GroupDetailDto> CreateAsync(UpsertGroupRequest request, CancellationToken cancellationToken)

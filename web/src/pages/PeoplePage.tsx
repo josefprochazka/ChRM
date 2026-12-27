@@ -21,7 +21,8 @@ export function PeoplePage() {
   const [showCreate, setShowCreate] = useState(false)
   const people = usePeople(filter)
   const serviceTypes = useServiceTypes()
-  const groups = useGroups()
+  const canSeeGroups = ability.can('read', 'Group')
+  const groups = useGroups({}, canSeeGroups)
 
   const update = (patch: Partial<PersonFilter>) => setFilter((f) => ({ ...f, ...patch, page: 1 }))
 
@@ -52,7 +53,7 @@ export function PeoplePage() {
             ))}
           </Select>
           {/* Pokročilé filtry jen pro vedoucí a adminy – server je ostatním stejně odmítne. */}
-          {canSeeDetails && (
+          {canSeeDetails && canSeeGroups && (
             <Select value={filter.groupId ?? ''} onChange={(e) => update({ groupId: e.target.value || undefined })}>
               <option value="">{t('people.anyGroup')}</option>
               {groups.data?.map((g) => (

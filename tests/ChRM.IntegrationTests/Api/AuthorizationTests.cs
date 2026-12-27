@@ -90,6 +90,25 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Member_sees_who_is_in_a_group_but_a_non_member_does_not()
+    {
+        var groupId = await GetDemoGroupIdAsync();
+        var (_, memberEmail) = await factory.CreateUserAsync("Zvedavy");
+        var (_, nonMemberEmail) = await factory.CreateUserAsync("Neclen", ChRM.Domain.Access.Roles.NonMember);
+        using var member = await factory.LoginAsAsync(memberEmail);
+        using var nonMember = await factory.LoginAsAsync(nonMemberEmail);
+
+        var group = await member.GetJsonAsync<GroupDetailDto>($"/api/groups/{groupId}");
+        Assert.NotEmpty(group.Members);
+        Assert.All(group.Members, m => Assert.True(m.MembershipStatus is null && m.JoinedOn is null));
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync($"/api/groups/{groupId}/members", new { personId = group.Leader.Id })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonMember.GetAsync("/api/groups")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonMember.GetAsync($"/api/groups/{groupId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await nonMember.GetAsync("/api/forum/topics")).StatusCode);
+    }
+
+    [Fact]
     public async Task Leader_of_another_group_cannot_record_attendance()
     {
         var groupId = await GetDemoGroupIdAsync();

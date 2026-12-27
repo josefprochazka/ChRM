@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ChRM.Api.Controllers;
 
 /// <summary>
-/// Skupinky. Seznam vidí každý; detail, členy a docházku jen vedoucí dané skupinky a admin –
+/// Skupinky. Seznam a jména členů vidí, kdo má právo vidět skupinky; docházku jen vedoucí dané skupinky a admin –
 /// to nejde vyjádřit rolí, proto vztah „je vedoucí této skupinky“ ověřuje služba.
 /// </summary>
 [ApiController]
@@ -15,7 +15,7 @@ namespace ChRM.Api.Controllers;
 public sealed class GroupsController(IGroupService groups, IAttendanceService attendance) : ControllerBase
 {
     [HttpGet]
-    [HasPermission(Permissions.PeopleDirectory)]
+    [HasPermission(Permissions.GroupsRead)]
     public Task<IReadOnlyList<GroupListItemDto>> List([FromQuery] GroupFilter filter, CancellationToken cancellationToken) =>
         groups.ListAsync(filter, cancellationToken);
 

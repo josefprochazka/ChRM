@@ -26,7 +26,7 @@ export function defineAbilityFor(me: ChurchMe | null): AppAbility {
   if (has('people.manage')) can('manage', 'Person')
   if (has('people.import')) can('import', 'Person')
 
-  can('read', 'Group')
+  if (has('groups.read')) can('read', 'Group')
   if (has('groups.manage')) {
     can('manage', 'Group')
     can('lead', 'Group')

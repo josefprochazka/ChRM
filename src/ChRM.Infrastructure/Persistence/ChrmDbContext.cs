@@ -3,6 +3,7 @@ using ChRM.Domain.Audit;
 using ChRM.Domain.Bands;
 using ChRM.Domain.Songs;
 using ChRM.Domain.Elders;
+using ChRM.Domain.Forum;
 using ChRM.Domain.Groups;
 using ChRM.Domain.Notes;
 using ChRM.Domain.Organizations;
@@ -49,6 +50,10 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
     public DbSet<CareAssignment> CareAssignments => Set<CareAssignment>();
 
     public DbSet<ElderNote> ElderNotes => Set<ElderNote>();
+
+    public DbSet<ForumTopic> ForumTopics => Set<ForumTopic>();
+
+    public DbSet<ForumReply> ForumReplies => Set<ForumReply>();
 
     public DbSet<Song> Songs => Set<Song>();
 

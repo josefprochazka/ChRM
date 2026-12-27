@@ -18,6 +18,9 @@ public static class Permissions
     /// <summary>Opakovaný import lidí z CSV.</summary>
     public const string PeopleImport = "people.import";
 
+    /// <summary>Skupinky: kdo je ve které a kdo ji vede (jen jména, bez docházky).</summary>
+    public const string GroupsRead = "groups.read";
+
     /// <summary>Zakládání a úpravy všech skupinek, docházka všude.</summary>
     public const string GroupsManage = "groups.manage";
 
@@ -75,7 +78,7 @@ public static class Permissions
         SongsRead, SongsEdit,
         BandsRead, BandsManage,
         PeopleDirectory, PeopleDetails, NotesReadAll, CareManage,
-        GroupsLead, GroupsManage,
+        GroupsRead, GroupsLead, GroupsManage,
         EldersNotes,
         TeamsRead, PeopleManage, ChurchManage, PeopleImport, ServiceTypesManage, AccessManage, AuditRead,
     ];
@@ -89,6 +92,7 @@ public static class Permissions
         PeopleDetails => L.T("Vidí kontakty a detail lidí", "See contacts and details"),
         PeopleManage => L.T("Upravuje lidi, služby a vedoucí", "Edit people, services and leaders"),
         PeopleImport => L.T("Importuje lidi z CSV", "Import people from CSV"),
+        GroupsRead => L.T("Vidí skupinky, kdo v nich je a kdo je vedoucí", "See groups, their members and leaders"),
         GroupsManage => L.T("Spravuje všechny skupinky", "Manage all groups"),
         GroupsLead => L.T("Zapisuje do skupinky, kterou vede", "Record the group they lead"),
         NotesReadAll => L.T("Vidí poznámky ke všem lidem", "See notes on everyone"),

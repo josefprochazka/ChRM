@@ -55,8 +55,8 @@ export const useServiceTypes = (includeInactive = false) =>
 /** Starší, vedoucí a služby i s lidmi. */
 export const useTeams = () => useQuery({ queryKey: ['teams'], queryFn: () => api.get<Team[]>('/api/service-types/teams') })
 
-export const useGroups = (filter: { search?: string; leaderPersonId?: string; includeArchived?: boolean } = {}) =>
-  useQuery({ queryKey: ['groups', filter], queryFn: () => api.get<GroupListItem[]>(`/api/groups${query(filter)}`) })
+export const useGroups = (filter: { search?: string; leaderPersonId?: string; includeArchived?: boolean } = {}, enabled = true) =>
+  useQuery({ queryKey: ['groups', filter], queryFn: () => api.get<GroupListItem[]>(`/api/groups${query(filter)}`), enabled })
 
 export const useGroup = (id: string | undefined) =>
   useQuery({ queryKey: ['group', id], queryFn: () => api.get<GroupDetail>(`/api/groups/${id}`), enabled: !!id })

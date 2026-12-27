@@ -13,14 +13,14 @@ public static class RolePermissions
     // Ukázka: výchozí stav „vše zakázáno“ – role dostane jen výslovně vyjmenovaná oprávnění.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
-        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead),
+        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead, Permissions.GroupsRead),
 
         // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a rozpis.
         [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.TeamsRead),
 
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
-        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.TeamsRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.TeamsRead, Permissions.GroupsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -67,7 +67,7 @@ public static class PermissionRules
         [Permissions.PeopleManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
         [Permissions.NotesReadAll] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
         [Permissions.CareManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
-        [Permissions.GroupsLead] = [Permissions.PeopleDirectory],
+        [Permissions.GroupsLead] = [Permissions.PeopleDirectory, Permissions.GroupsRead],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     public static bool CanGrant(string permission) =>
@@ -99,6 +99,7 @@ public static class ModulePermissions
         [Permissions.PeopleDetails] = ChurchModules.People,
         [Permissions.NotesReadAll] = ChurchModules.People,
         [Permissions.CareManage] = ChurchModules.People,
+        [Permissions.GroupsRead] = ChurchModules.Groups,
         [Permissions.GroupsManage] = ChurchModules.Groups,
         [Permissions.GroupsLead] = ChurchModules.Groups,
         [Permissions.EldersNotes] = ChurchModules.Elders,

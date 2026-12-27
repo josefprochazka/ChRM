@@ -174,7 +174,7 @@ export interface GroupDetail {
   meetingDay: DayOfWeek | null
   leader: PersonRef
   isArchived: boolean
-  members: { personId: string; firstName: string; lastName: string; membershipStatus: MembershipStatus; joinedOn: string }[]
+  members: { personId: string; firstName: string; lastName: string; membershipStatus: MembershipStatus | null; joinedOn: string | null }[]
 }
 
 export interface GroupInput {
@@ -321,6 +321,24 @@ export interface JoinRequest {
 export interface PersonSuggestion {
   personId: string
   displayName: string
+}
+
+export interface ForumTopicListItem {
+  id: string
+  title: string
+  author: PersonRef
+  createdAt: string
+  lastActivityAt: string
+  replyCount: number
+}
+
+export interface ForumTopic {
+  id: string
+  title: string
+  body: string
+  author: PersonRef
+  createdAt: string
+  replies: { id: string; body: string; author: PersonRef; createdAt: string }[]
 }
 
 export interface ElderNote {

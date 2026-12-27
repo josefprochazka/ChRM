@@ -8,6 +8,7 @@ import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/churc
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { EldersPage } from './pages/EldersPage'
+import { ForumPage, ForumTopicPage } from './pages/ForumPage'
 import { GuidePage } from './pages/GuidePage'
 import { GroupsPage } from './pages/GroupsPage'
 import { ChurchHomePage, ExternalAppPage, HomePage } from './pages/HomePage'
@@ -50,6 +51,8 @@ export function App() {
             <Route path="my" element={<MySchedulePage />} />
             <Route path="ask" element={<AskRolePage />} />
             <Route path="who" element={<TeamsPage />} />
+            <Route path="forum" element={<ForumPage />} />
+            <Route path="forum/:id" element={<ForumTopicPage />} />
             <Route path="people" element={<PeoplePage />} />
             <Route path="people/:id" element={<PersonDetailPage />} />
             <Route path="groups" element={<GroupsPage />} />

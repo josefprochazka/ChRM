@@ -65,18 +65,12 @@ export function GroupsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {groups.data!.map((group) => {
-                const isMine = me?.ledGroupIds.includes(group.id) || me?.memberGroupIds.includes(group.id)
                 return (
                   <tr key={group.id}>
                     <td className="py-2 font-medium">
-                      {/* Detail vidí jen vedoucí, admin a členové skupinky. */}
-                      {isMine || canManage ? (
-                        <Link to={`/groups/${group.id}`} className="text-indigo-700 hover:underline">
-                          {group.name}
-                        </Link>
-                      ) : (
-                        group.name
-                      )}{' '}
+                      <Link to={`/groups/${group.id}`} className="text-indigo-700 hover:underline">
+                        {group.name}
+                      </Link>{' '}
                       {me?.ledGroupIds.includes(group.id) && <Badge color="indigo">{t('groups.iLead')}</Badge>}
                     </td>
                     <td>{fullName(group.leader)}</td>

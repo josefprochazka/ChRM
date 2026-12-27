@@ -22,7 +22,8 @@ public sealed record GroupListItemDto(
     int MemberCount,
     bool IsArchived);
 
-public sealed record GroupMemberDto(Guid PersonId, string FirstName, string LastName, MembershipStatus MembershipStatus, DateOnly JoinedOn);
+/// <param name="MembershipStatus">Štítek a datum vidí jen vedoucí, admin a členové skupinky; ostatní jen jména (null).</param>
+public sealed record GroupMemberDto(Guid PersonId, string FirstName, string LastName, MembershipStatus? MembershipStatus, DateOnly? JoinedOn);
 
 public sealed record GroupDetailDto(
     Guid Id,

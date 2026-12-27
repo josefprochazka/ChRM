@@ -90,7 +90,7 @@ function MembersCard({ group, canLead }: { group: GroupDetail; canLead: boolean 
                 ) : (
                   fullName(m)
                 )}{' '}
-                <Badge color={m.membershipStatus === 'Member' ? 'green' : 'gray'}>{membershipLabel[m.membershipStatus]}</Badge>
+                {m.membershipStatus && <Badge color={m.membershipStatus === 'Member' ? 'green' : 'gray'}>{membershipLabel[m.membershipStatus]}</Badge>}
               </span>
               {canLead && (
                 <button

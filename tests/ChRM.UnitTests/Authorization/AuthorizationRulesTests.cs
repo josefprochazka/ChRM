@@ -8,11 +8,11 @@ namespace ChRM.UnitTests.Authorization;
 public sealed class RolePermissionsTests
 {
     [Fact]
-    public void Member_gets_only_the_directory_the_rota_and_songs_to_read()
+    public void Member_gets_only_things_to_read()
     {
         var permissions = RolePermissions.ForRole(Roles.Member);
 
-        Assert.Equal([Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead], permissions.Order());
+        Assert.Equal([Permissions.GroupsRead, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead], permissions.Order());
     }
 
     [Fact]
