@@ -418,6 +418,12 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         string[] codes = ["Clen", "hudebnik", "technika", "vitac", "starsi", "Admin"];
         Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await person.PostAsync("/api/role-requests/my", new { codes })).StatusCode);
+        // Správce dostane jeden e-mail s odkazem na žádosti (druhé odeslání už nic nového nepřineslo), žadatel ani běžný člen ne.
+        var mail = Assert.Single(factory.Emails.Sent, m => m.To == "admin@chrm.local" && m.Subject.Contains("Zadatel", StringComparison.Ordinal));
+        Assert.Contains("/church/requests", mail.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Starší", mail.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(factory.Emails.Sent, m => m.To == email || (m.To == "clen@chrm.local" && m.Subject.Contains("Zadatel", StringComparison.Ordinal)));
+
         Assert.Equal(HttpStatusCode.OK, (await person.DeleteAsync("/api/role-requests/my/vitac")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/songs")).StatusCode);
         var pending = (await admin.GetJsonAsync<List<RoleRequestDto>>("/api/role-requests")).Where(r => r.PersonId == personId).ToList();

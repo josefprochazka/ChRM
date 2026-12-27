@@ -1,5 +1,6 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Common;
+using ChRM.Domain.Access;
 using ChRM.Domain.People;
 using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Tenancy;
@@ -18,6 +19,9 @@ internal sealed partial class AccountService(
     ILogger<AccountService> logger) : IAccountService
 {
     public const string GoogleProvider = "Google";
+
+    /// <summary>Stránka Žádosti ve webu (App.tsx) – vedou na ni oznámení správcům.</summary>
+    public const string RequestsPath = "/church/requests";
 
     public async Task<bool> TryLinkExistingAccountAsync(Person person, CancellationToken cancellationToken)
     {
@@ -86,6 +90,36 @@ internal sealed partial class AccountService(
 #pragma warning restore CA1031
         {
             LogNotificationFailed(logger, ex);
+        }
+    }
+
+    public async Task NotifyRolesRequestedAsync(Person requester, IReadOnlyList<string> roleNames, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(requester);
+        var admins = await (
+                from person in db.People
+                join user in db.Users on person.UserId equals user.Id
+                where person.HasAccess && person.ArchivedAt == null && person.Id != requester.Id
+                select new { user.Email, user.Language, person.Roles })
+            .ToListAsync(cancellationToken);
+        admins.RemoveAll(a => a.Email is null || !a.Roles.Contains(Roles.Admin)); // role jsou v DB jako JSON text → filtr v paměti
+
+        var churchName = await CurrentChurchNameAsync(cancellationToken);
+        foreach (var admin in admins)
+        {
+            try
+            {
+                await emailSender.SendAsync(
+                    EmailTemplates.RolesRequested(
+                        admin.Email!, churchName, $"{requester.FirstName} {requester.LastName}", roleNames, $"{BaseUrl}{RequestsPath}", admin.Language == "en"),
+                    cancellationToken);
+            }
+#pragma warning disable CA1031 // Žádost už je uložená; nedoručené oznámení ji nesmí shodit.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogNotificationFailed(logger, ex);
+            }
         }
     }
 

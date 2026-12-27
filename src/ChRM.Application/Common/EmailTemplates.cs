@@ -65,6 +65,20 @@ public static class EmailTemplates
             link,
             null);
 
+    public static EmailMessage RolesRequested(
+        string to, string churchName, string requesterName, IReadOnlyList<string> roleNames, string link, bool english) =>
+        Build(
+            to,
+            english ? $"{requesterName} asks for a role in {churchName}" : $"{requesterName} žádá o roli v {churchName}",
+            null,
+            english,
+            english
+                ? $"{requesterName} asks for: {string.Join(", ", roleNames)}. Approve or reject the request in ChRM:"
+                : $"{requesterName} žádá o: {string.Join(", ", roleNames)}. Žádost schválíš nebo zamítneš v ChRM:",
+            english ? "Show requests" : "Zobrazit žádosti",
+            link,
+            null);
+
     public static EmailMessage PasswordReset(string to, string firstName, string link, bool english) =>
         Build(
             to,

@@ -49,6 +49,7 @@ internal sealed class RoleRequestService(
     IRoleRequestRepository requests,
     IPersonRepository people,
     IServiceTypeRepository serviceTypes,
+    IAccountService accounts,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
@@ -75,6 +76,7 @@ internal sealed class RoleRequestService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var options = (await ListMyOptionsAsync(cancellationToken)).ToDictionary(o => o.Code, StringComparer.Ordinal);
+        List<string> requested = [];
         foreach (var code in (request.Codes ?? []).Distinct(StringComparer.Ordinal))
         {
             if (!options.TryGetValue(code, out var option))
@@ -86,10 +88,17 @@ internal sealed class RoleRequestService(
             if (option.State == RoleOptionState.Free)
             {
                 requests.Add(RoleRequest.Create(currentUser.PersonId, code, clock.Now));
+                requested.Add(option.Name);
             }
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (requested.Count > 0)
+        {
+            // Jeden e-mail za celé odeslání, ne za každou roli zvlášť.
+            await accounts.NotifyRolesRequestedAsync(await LoadMeAsync(cancellationToken), requested, cancellationToken);
+        }
+
         return await ListMyOptionsAsync(cancellationToken);
     }
 

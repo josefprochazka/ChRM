@@ -237,7 +237,7 @@ internal sealed partial class ChurchDirectory(
             .ToListAsync(cancellationToken);
         admins.RemoveAll(a => !a.Roles.Contains(Roles.Admin)); // role jsou v DB jako JSON text → filtr v paměti
 
-        var link = $"{appOptions.Value.PublicBaseUrl.TrimEnd('/')}/admin/requests";
+        var link = $"{appOptions.Value.PublicBaseUrl.TrimEnd('/')}{AccountService.RequestsPath}";
         foreach (var admin in admins.Where(a => a.Email is not null))
         {
             try

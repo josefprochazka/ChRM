@@ -20,6 +20,9 @@ public interface IAccountService
     /// <summary>Dá člověku vědět e-mailem, že ho admin přijal do kostela (když e-mail nejde odeslat, nic se neděje).</summary>
     Task NotifyJoinApprovedAsync(Guid userId, string churchName, CancellationToken cancellationToken);
 
+    /// <summary>Dá správcům kostela vědět e-mailem, že někdo žádá o role nebo štítky (když e-mail nejde odeslat, žádost platí dál).</summary>
+    Task NotifyRolesRequestedAsync(Person requester, IReadOnlyList<string> roleNames, CancellationToken cancellationToken);
+
     /// <summary>Stav účtů propojených s lidmi aktuálního kostela (klíč = Id osoby).</summary>
     Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken);
 
