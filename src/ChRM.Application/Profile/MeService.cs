@@ -19,7 +19,6 @@ public sealed record ChurchMeDto(
     string? Email,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
-    IReadOnlyList<string> Modules,
     IReadOnlyList<string> ServiceCodes,
     IReadOnlyList<string> Sections,
     IReadOnlyList<Guid> LedGroupIds,
@@ -87,7 +86,6 @@ internal sealed class MeService(
             person.Email,
             [.. currentUser.Roles],
             [.. currentUser.Permissions.Order(StringComparer.Ordinal)],
-            [.. Domain.Organizations.ChurchModules.Normalize(currentUser.Modules)],
             serviceCodes,
             [.. ServiceSections.RequiredServiceCodes
                 .Where(s => isAdmin || serviceCodes.Contains(s.Value, StringComparer.Ordinal))
@@ -99,7 +97,7 @@ internal sealed class MeService(
             currentUser.HasPermission(Permissions.AccessManage) ? await roleRequests.CountPendingAsync(cancellationToken) : 0,
             GuideRoles.ToDictionary(
                 role => role,
-                IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], currentUser.Modules, church.CustomRolePermissions).Order(StringComparer.Ordinal)]),
+                IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], church.CustomRolePermissions).Order(StringComparer.Ordinal)]),
             await people.ListTagsAsync(person.Id, cancellationToken));
     }
 

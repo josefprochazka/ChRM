@@ -30,7 +30,7 @@ internal static class StringListConversion
     private static string ToJson(Dictionary<string, List<string>>? map) => JsonSerializer.Serialize(map, (JsonSerializerOptions?)null);
 
     /// <summary>
-    /// Krátký seznam textů (role, moduly) jako JSON pole v jednom sloupci – žádná další tabulka.
+    /// Krátký seznam textů (role) jako JSON pole v jednom sloupci – žádná další tabulka.
     /// Provider MySQL neumí primitivní kolekce EF Core, proto ruční převod. V dotazech se podle obsahu
     /// nefiltruje (seznamy jsou malé, filtruje se až v paměti).
     /// </summary>

@@ -33,9 +33,6 @@ public sealed class Organization : Entity
 
     public bool IsBlocked => BlockedAt is not null;
 
-    /// <summary>Zapnuté moduly (<see cref="ChurchModules"/>).</summary>
-    public List<string> Modules { get; private set; } = [];
-
     /// <summary>Role, kterým kostel změnil práva: role → oprávnění. Role, která tu není, má výchozí práva.</summary>
     public Dictionary<string, List<string>>? CustomRolePermissions { get; private set; }
 
@@ -46,7 +43,6 @@ public sealed class Organization : Entity
             CreatedAt = now,
             CreatedByUserId = createdByUserId,
             InviteCode = SecureCode.Create(InviteCodeLength),
-            Modules = [.. ChurchModules.Default],
         };
         organization.Rename(name, city);
         return organization;
@@ -60,17 +56,6 @@ public sealed class Organization : Entity
 
     /// <summary>Nový pozvánkový odkaz – starý přestane platit (např. když unikl ven).</summary>
     public void RegenerateInviteCode() => InviteCode = SecureCode.Create(InviteCodeLength);
-
-    public void SetModules(IEnumerable<string> modules)
-    {
-        var desired = modules.ToList();
-        if (desired.FirstOrDefault(m => !ChurchModules.IsKnown(m)) is { } unknown)
-        {
-            throw new DomainException(L.T($"Neznámý modul: {unknown}", $"Unknown module: {unknown}"));
-        }
-
-        Modules = ChurchModules.Normalize(desired);
-    }
 
     /// <summary>Nastaví, co role v kostele smí; null = vrátit výchozí práva.</summary>
     public void SetRolePermissions(string role, IReadOnlyList<string>? permissions, bool isChurchRole = false)

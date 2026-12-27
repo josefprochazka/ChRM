@@ -13,7 +13,7 @@ zálohovaná. Provider `MySql.EntityFrameworkCore` (Oracle; Pomelo pro EF Core 1
 - Hledání: `LIKE` v kolaci `utf8mb4_0900_ai_ci` (česká kolace bere Š/Č/Ř/Ž jako samostatná písmena).
 - Souběžnost osob: `Version` zvyšuje `ChrmDbContext` při každé změně (concurrency token).
 - Filtrované unikátní indexy (MySQL je nemá) → uložený počítaný sloupec `…Flag` (1 / NULL) v indexu.
-- Role osoby a moduly kostela jako JSON text; `DateOnly`/`DateTimeOffset` přes převodníky (UTC, mikrosekundy).
+- Role osoby a vlastní práva rolí jako JSON text; `DateOnly`/`DateTimeOffset` přes převodníky (UTC, mikrosekundy).
 - Lokálně Docker `mysql:8.0` na portu 3307. Nasazení bez Dockeru: [deploy/NASAZENI.md](../deploy/NASAZENI.md).
 
 **Účty a kostely (model „skupina na Facebooku“)**

@@ -24,10 +24,7 @@ public interface ICurrentUser
     /// <summary>Role v aktuálním kostele.</summary>
     IReadOnlyCollection<string> Roles { get; }
 
-    /// <summary>Zapnuté moduly aktuálního kostela – vypnutý modul = jeho oprávnění nemá nikdo.</summary>
-    IReadOnlyCollection<string> Modules { get; }
-
-    /// <summary>Co smí v aktuálním kostele (role, vlastní nastavení kostela i zapnuté moduly už započítané).</summary>
+    /// <summary>Co smí v aktuálním kostele (role i vlastní nastavení kostela už započítané).</summary>
     IReadOnlySet<string> Permissions { get; }
 
     bool IsPlatformAdmin { get; }

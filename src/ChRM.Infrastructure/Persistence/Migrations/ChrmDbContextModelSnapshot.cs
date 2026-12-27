@@ -527,11 +527,6 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(10)")
                         .UseCollation("utf8mb4_0900_bin");
 
-                    b.Property<string>("Modules")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

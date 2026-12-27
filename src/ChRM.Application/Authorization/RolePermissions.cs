@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using ChRM.Domain.Access;
-using ChRM.Domain.Organizations;
 
 namespace ChRM.Application.Authorization;
 
@@ -33,29 +32,14 @@ public static class RolePermissions
             ? permissions.Where(PermissionRules.CanGrant).ToHashSet(StringComparer.Ordinal)
             : ForRole(role);
 
-    /// <summary>Oprávnění po zohlednění vlastních práv rolí a zapnutých modulů kostela – počítá se při každém požadavku.</summary>
-    public static IReadOnlySet<string> Effective(
-        IEnumerable<string> roles, IEnumerable<string> modules, IReadOnlyDictionary<string, List<string>>? custom = null)
-    {
-        var roleList = roles.ToList();
-        var isAdmin = roleList.Contains(Roles.Admin, StringComparer.Ordinal);
-        var enabled = modules.ToHashSet(StringComparer.Ordinal);
-        return roleList.SelectMany(role => ForRole(role, custom))
-            .Where(permission => ModulePermissions.IsAvailable(permission, enabled, isAdmin))
-            .ToHashSet(StringComparer.Ordinal);
-    }
+    /// <summary>Oprávnění po zohlednění vlastních práv rolí – počítá se při každém požadavku.</summary>
+    public static IReadOnlySet<string> Effective(IEnumerable<string> roles, IReadOnlyDictionary<string, List<string>>? custom = null) =>
+        roles.SelectMany(role => ForRole(role, custom)).ToHashSet(StringComparer.Ordinal);
 }
 
 /// <summary>Pravidla pro nastavování práv rolím.</summary>
 public static class PermissionRules
 {
-    /// <summary>
-    /// Jen pro správce: kdo spravuje přístupy, mohl by si roli správce přidělit sám, a obrazovky ostatních
-    /// jsou součástí správy přístupů.
-    /// </summary>
-    private static readonly FrozenSet<string> AdminOnly = FrozenSet.Create(
-        Permissions.AccessManage, Permissions.PeopleImport, Permissions.ServiceTypesManage, Permissions.AuditRead, Permissions.GroupsManage);
-
     /// <summary>Co musí mít člověk navíc, aby mu oprávnění k něčemu bylo (upravovat písně nejde bez jejich čtení).</summary>
     private static readonly FrozenDictionary<string, string[]> Required = new Dictionary<string, string[]>
     {
@@ -67,11 +51,17 @@ public static class PermissionRules
         [Permissions.PeopleManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
         [Permissions.NotesReadAll] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
         [Permissions.CareManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
+        [Permissions.GroupsManage] = [Permissions.GroupsRead, Permissions.PeopleDirectory, Permissions.PeopleDetails],
+        [Permissions.ServiceTypesManage] = [Permissions.PeopleDirectory],
         [Permissions.GroupsLead] = [Permissions.PeopleDirectory, Permissions.GroupsRead],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Správce smí roli povolit cokoli kromě správy přístupů – kdo ji má, mohl by si roli správce přidělit sám.
+    /// Na obrazovce „Co kdo smí“ se proto ani nenabízí.
+    /// </summary>
     public static bool CanGrant(string permission) =>
-        !AdminOnly.Contains(permission) && Permissions.All.Contains(permission, StringComparer.Ordinal);
+        permission != Permissions.AccessManage && Permissions.All.Contains(permission, StringComparer.Ordinal);
 
     public static IReadOnlyList<string> RequiredFor(string permission) => Required.GetValueOrDefault(permission) ?? [];
 
@@ -83,35 +73,17 @@ public static class PermissionRules
     }
 }
 
-/// <summary>Které oprávnění patří kterému modulu. Oprávnění mimo moduly (správa přístupů, nastavení) platí vždy.</summary>
-public static class ModulePermissions
+/// <summary>Do které části aplikace oprávnění patří – jen pro nadpisy na obrazovce „Co kdo smí“.</summary>
+public static class PermissionAreas
 {
-    private static readonly FrozenDictionary<string, string> ModuleOf = new Dictionary<string, string>
+    public static string? For(string permission) => permission switch
     {
-        [Permissions.ScheduleRead] = ChurchModules.Schedule,
-        [Permissions.ScheduleEdit] = ChurchModules.Schedule,
-        [Permissions.ScheduleSetup] = ChurchModules.Schedule,
-        [Permissions.SongsRead] = ChurchModules.Songs,
-        [Permissions.SongsEdit] = ChurchModules.Songs,
-        [Permissions.BandsRead] = ChurchModules.Bands,
-        [Permissions.BandsManage] = ChurchModules.Bands,
-        [Permissions.PeopleDirectory] = ChurchModules.People,
-        [Permissions.PeopleDetails] = ChurchModules.People,
-        [Permissions.NotesReadAll] = ChurchModules.People,
-        [Permissions.CareManage] = ChurchModules.People,
-        [Permissions.GroupsRead] = ChurchModules.Groups,
-        [Permissions.GroupsManage] = ChurchModules.Groups,
-        [Permissions.GroupsLead] = ChurchModules.Groups,
-        [Permissions.EldersNotes] = ChurchModules.Elders,
-    }.ToFrozenDictionary(StringComparer.Ordinal);
-
-    /// <summary>Admin vidí seznam lidí vždy – potřebuje ho na správu přístupů a rolí (matrika).</summary>
-    private static readonly FrozenSet<string> AdminAlways = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.PeopleDetails);
-
-    public static string? ModuleFor(string permission) => ModuleOf.GetValueOrDefault(permission);
-
-    public static bool IsAvailable(string permission, IReadOnlySet<string> enabledModules, bool isAdmin) =>
-        (isAdmin && AdminAlways.Contains(permission))
-        || ModuleFor(permission) is not { } module
-        || enabledModules.Contains(module);
+        Permissions.ScheduleRead or Permissions.ScheduleEdit or Permissions.ScheduleSetup => "schedule",
+        Permissions.SongsRead or Permissions.SongsEdit => "songs",
+        Permissions.BandsRead or Permissions.BandsManage => "bands",
+        Permissions.PeopleDirectory or Permissions.PeopleDetails or Permissions.NotesReadAll or Permissions.CareManage => "people",
+        Permissions.GroupsRead or Permissions.GroupsLead or Permissions.GroupsManage => "groups",
+        Permissions.EldersNotes => "elders",
+        _ => null,
+    };
 }

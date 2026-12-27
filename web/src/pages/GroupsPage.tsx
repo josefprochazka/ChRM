@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { api } from '../api/client'
-import { useAdminUsers, useApiMutation, useGroups } from '../api/hooks'
+import { useApiMutation, useGroups, usePeople } from '../api/hooks'
 import type { DayOfWeek, GroupDetail, GroupInput } from '../api/types'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner, Textarea } from '../components/ui'
@@ -103,12 +103,11 @@ const toGroupInput = (v: GroupFormValues): GroupInput => ({
   leaderPersonId: v.leaderPersonId,
 })
 
-/** Formulář pro založení i úpravu skupinky (jen admin). Vést ji může kdokoli s přístupem. */
+/** Formulář pro založení i úpravu skupinky (kdo spravuje skupinky). Vést ji může kdokoli s přístupem. */
 export function GroupForm({ group, onDone }: { group?: GroupDetail; onDone: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const users = useAdminUsers()
-  const candidates = (users.data ?? []).filter((u) => u.hasAccess && !u.isArchived)
+  const candidates = usePeople({ hasAccess: true, pageSize: 200 }).data?.items ?? []
   const form = useForm<GroupFormValues>({
     resolver: zodResolver(groupSchema),
     defaultValues: {
@@ -143,7 +142,7 @@ export function GroupForm({ group, onDone }: { group?: GroupDetail; onDone: () =
           <Select {...form.register('leaderPersonId')}>
             <option value="">{t('groups.choose')}</option>
             {candidates.map((u) => (
-              <option key={u.personId} value={u.personId}>
+              <option key={u.id} value={u.id}>
                 {fullName(u)}
               </option>
             ))}

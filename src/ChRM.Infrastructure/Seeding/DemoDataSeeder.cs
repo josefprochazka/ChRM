@@ -42,9 +42,6 @@ internal static class DemoDataSeeder
         CancellationToken cancellationToken)
     {
         var (church, founder) = ChurchSetup.Create(db, tenant, admin, "Kostel Ukázka", "Praha", now);
-
-        // Ukázkový kostel má zapnuté všechny moduly (nový kostel začíná jen rozpisem, písněmi a kapelami).
-        church.SetModules(ChurchModules.All);
         await db.SaveChangesAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);

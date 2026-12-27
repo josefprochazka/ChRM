@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { useApiMutation, useCaregivers, useMyPeople, useNotes, usePerson, useServiceTypes } from '../api/hooks'
 import type { PersonDetail } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
+import { InviteButton } from '../components/InviteButton'
 import { PersonPicker } from '../components/PersonPicker'
 import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner, Textarea } from '../components/ui'
@@ -164,6 +165,11 @@ function InfoCard({ person }: { person: PersonDetail }) {
           <dd>{formatDate(person.createdAt)}</dd>
         </div>
       </dl>
+      {ability.can('manage', 'Access') && !person.isArchived && (
+        <div className="mt-4">
+          <InviteButton person={person} />
+        </div>
+      )}
       {canManage && (
         <div className="mt-4 border-t border-slate-100 pt-3">
           <ErrorMessage error={archive.error ?? restore.error} />

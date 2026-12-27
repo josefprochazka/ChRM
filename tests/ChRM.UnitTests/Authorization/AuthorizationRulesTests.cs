@@ -36,7 +36,7 @@ public sealed class RolePermissionsTests
     public void Being_a_leader_is_only_a_label_and_gives_no_role(string code)
     {
         Assert.Equal([Roles.Member], Roles.Of([Roles.Member], [(code, ServiceKind.Leadership)]));
-        Assert.Empty(RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Leadership)]), ChRM.Domain.Organizations.ChurchModules.All));
+        Assert.Empty(RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Leadership)])));
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class RolePermissionsTests
     [Fact]
     public void Nobody_without_role_or_service_sees_anything()
     {
-        Assert.Empty(RolePermissions.Effective([Roles.NonMember], ChRM.Domain.Organizations.ChurchModules.All));
+        Assert.Empty(RolePermissions.Effective([Roles.NonMember]));
     }
 
     [Fact]
@@ -82,13 +82,19 @@ public sealed class RolePermissionsTests
         var church = ChRM.Domain.Organizations.Organization.Create("Test", null, null, DateTimeOffset.UtcNow);
         church.SetRolePermissions(Roles.Member, PermissionRules.Complete([Permissions.SongsEdit]));
 
-        var member = RolePermissions.Effective([Roles.Member], church.Modules, church.CustomRolePermissions);
+        var member = RolePermissions.Effective([Roles.Member], church.CustomRolePermissions);
         Assert.Equal([Permissions.SongsEdit, Permissions.SongsRead], member.Order());
-        Assert.Contains(Permissions.ScheduleRead, RolePermissions.Effective([Roles.Musician], church.Modules, church.CustomRolePermissions));
+        Assert.Contains(Permissions.ScheduleRead, RolePermissions.Effective([Roles.Musician], church.CustomRolePermissions));
         Assert.Throws<ChRM.Domain.Common.DomainException>(() => church.SetRolePermissions(Roles.Admin, []));
 
         church.SetRolePermissions(Roles.Member, null);
         Assert.Null(church.CustomRolePermissions);
+    }
+
+    [Fact]
+    public void Admin_can_grant_everything_except_managing_access()
+    {
+        Assert.Equal([Permissions.AccessManage], Permissions.All.Where(p => !PermissionRules.CanGrant(p)));
     }
 
     [Fact]

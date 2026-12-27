@@ -20,12 +20,10 @@ internal sealed class FakeCurrentUser(Guid personId, params string[] roles) : IC
 
     public IReadOnlyCollection<string> Roles { get; } = roles;
 
-    public IReadOnlyCollection<string> Modules { get; init; } = ChRM.Domain.Organizations.ChurchModules.All;
-
     /// <summary>Co kostel rolím nastavil navíc oproti výchozímu stavu.</summary>
     public IReadOnlyDictionary<string, List<string>>? CustomPermissions { get; init; }
 
-    public IReadOnlySet<string> Permissions => ChRM.Application.Authorization.RolePermissions.Effective(Roles, Modules, CustomPermissions);
+    public IReadOnlySet<string> Permissions => ChRM.Application.Authorization.RolePermissions.Effective(Roles, CustomPermissions);
 
     public static FakeCurrentUser Admin() => new(Guid.CreateVersion7(), RoleNames.Member, RoleNames.Admin);
 

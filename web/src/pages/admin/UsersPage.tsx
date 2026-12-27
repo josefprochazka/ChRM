@@ -5,8 +5,9 @@ import { api } from '../../api/client'
 import { useAdminUsers, useApiMutation, usePermissionOverview } from '../../api/hooks'
 import type { AdminUser, Role } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
+import { InviteButton } from '../../components/InviteButton'
 import { Tag } from '../../components/Tag'
-import { Badge, Button, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
+import { Badge, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
 import { fullName, roleLabel, sectionLabel } from '../../lib/labels'
 
 const shownRoles: Role[] = ['Neclen', 'Clen', 'Hudebnik', 'Sluzba', 'Starsi', 'Admin']
@@ -72,11 +73,10 @@ function UserRow({ user }: { user: AdminUser }) {
   const ownRoles = (usePermissionOverview().data?.roles ?? []).filter((r) => r.name)
   const ownName = (role: Role) => ownRoles.find((r) => r.role === role)?.name
   const invalidate = [['admin-users'], ['admin-permissions'], ['teams'], ['people'], ['me']]
-  const grant = useApiMutation((sendInvitation: boolean) => api.post(`/api/admin/users/${user.personId}/access`, { sendInvitation }), invalidate)
   const revoke = useApiMutation(() => api.delete(`/api/admin/users/${user.personId}/access`), invalidate)
   const invite = useApiMutation(() => api.post(`/api/admin/users/${user.personId}/invitation`), invalidate)
   const setRoles = useApiMutation((roles: Role[]) => api.put(`/api/admin/users/${user.personId}/roles`, { roles }), invalidate)
-  const error = grant.error ?? revoke.error ?? invite.error ?? setRoles.error
+  const error = revoke.error ?? invite.error ?? setRoles.error
 
   const toggleRole = (role: Role, enabled: boolean) => {
     const own = user.roles.filter((r) => !derivedRoles.includes(r))
@@ -103,19 +103,20 @@ function UserRow({ user }: { user: AdminUser }) {
           <Badge>{t('admin.archived')}</Badge>
         ) : user.hasAccess ? (
           <div className="space-y-1">
-            <Badge color="green">{t('admin.hasAccess')}</Badge>
+            {user.account ? <Badge color="green">{t('admin.hasAccess')}</Badge> : <Badge color="amber">{t('admin.invited')}</Badge>}
             {user.account && (
               <div className="text-xs text-slate-500">
                 {user.account.hasGoogleLogin && 'Google '}
                 {user.account.hasPassword && `${t('admin.password')} `}
-                {!user.account.hasGoogleLogin && !user.account.hasPassword && `${t('admin.waitingFirstLogin')} `}
                 {user.account.isLockedOut && <Badge color="rose">{t('admin.locked')}</Badge>}
               </div>
             )}
             <div className="flex gap-2 text-xs">
-              <button type="button" className="text-indigo-700 hover:underline" onClick={() => invite.mutate(undefined)}>
-                {invite.isSuccess ? t('admin.invitationSent') : t('admin.sendInvitation')}
-              </button>
+              {!user.account && user.email && (
+                <button type="button" className="text-indigo-700 hover:underline disabled:opacity-60" disabled={invite.isPending || invite.isSuccess} onClick={() => invite.mutate(undefined)}>
+                  {invite.isSuccess ? t('admin.invitationSent') : t('admin.resendInvitation')}
+                </button>
+              )}
               <button
                 type="button"
                 className="text-rose-600 hover:underline"
@@ -125,16 +126,8 @@ function UserRow({ user }: { user: AdminUser }) {
               </button>
             </div>
           </div>
-        ) : (
-          <Button
-            variant="secondary"
-            disabled={!user.email || grant.isPending}
-            title={user.email ? undefined : t('admin.fillEmailFirst')}
-            onClick={() => grant.mutate(true)}
-          >
-            {t('admin.grantAndInvite')}
-          </Button>
-        )}
+        ) : null}
+        {!user.isArchived && <InviteButton person={{ ...user, id: user.personId }} />}
       </td>
       <td className="align-top">
         {user.hasAccess && (

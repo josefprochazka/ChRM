@@ -286,7 +286,6 @@ export function ChurchHomePage() {
 
   // Uvnitř kostela, ale bez role i služby – admin ještě nerozhodl, co uvidí.
   const waiting = church.permissions.length === 0 && church.sections.length === 0
-  const has = (module: string) => church.modules.includes(module as never)
   const canSchedule = ability.can('read', 'Schedule')
   const requestsTile = ability.can('manage', 'Access') && (
     <Tile to="/church/requests" icon={Inbox} title={t('nav.joinRequests')} text={t('home.requestsText')} badge={church.pendingJoinRequests + church.pendingRoleRequests} tone="rose" />
@@ -334,7 +333,7 @@ export function ChurchHomePage() {
             {!ability.can('manage', 'Access') && <Tile to="/ask" icon={Hand} title={t('nav.ask')} text={t('home.askText')} tone="emerald" />}
             {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
             <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />
-            {has('people') && ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
+            {ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
             {ability.can('read', 'Elders') && <Tile to="/elders" icon={NotebookPen} title={t('nav.elders')} text={t('home.eldersText')} tone="emerald" />}
             {requestsTile}
           </div>

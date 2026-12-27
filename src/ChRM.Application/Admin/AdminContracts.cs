@@ -36,15 +36,11 @@ public sealed record AdminUserDto(
 
 public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, bool EmailConfirmed, bool IsLockedOut);
 
-/// <summary>
-/// Oprávnění pro obrazovku „Co kdo smí“. AdminOnly = nejde přidělit jiné roli, Requires = co se zapne spolu s ním,
-/// MissingModules = moduly, které je potřeba zapnout, aby fungovalo.
-/// </summary>
-public sealed record PermissionDto(
-    string Key, string Description, string? Module, bool AdminOnly, IReadOnlyList<string> Requires, IReadOnlyList<string> MissingModules);
+/// <summary>Oprávnění pro obrazovku „Co kdo smí“. Area = nadpis, pod který patří, Requires = co se zapne spolu s ním.</summary>
+public sealed record PermissionDto(string Key, string Description, string? Area, IReadOnlyList<string> Requires);
 
 /// <summary>Práva role. Name = název vlastní role (vestavěné si překládá web). IsCustom = kostel si je změnil oproti výchozím.</summary>
-public sealed record RolePermissionsDto(string Role, string? Name, bool IsEditable, bool IsCustom, IReadOnlyList<string> Permissions);
+public sealed record RolePermissionsDto(string Role, string? Name, bool IsCustom, IReadOnlyList<string> Permissions);
 
 /// <summary>Nová práva role; null = vrátit výchozí.</summary>
 public sealed record SetRolePermissionsRequest(IReadOnlyList<string>? Permissions);
@@ -62,7 +58,8 @@ public sealed record AuditEntryDto(
     PersonRefDto? Target,
     string? Details);
 
-public sealed record GrantAccessRequest(bool SendInvitation = true);
+/// <param name="Roles">Role, které člověk rovnou dostane; null = role se nemění.</param>
+public sealed record GrantAccessRequest(bool SendInvitation = true, IReadOnlyList<string>? Roles = null);
 
 public sealed record SetRolesRequest(IReadOnlyList<string> Roles);
 

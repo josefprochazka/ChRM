@@ -24,9 +24,6 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor httpContextAccessor) 
     public IReadOnlyCollection<string> Roles =>
         Principal?.FindAll(ChrmClaimTypes.ChurchRole).Select(c => c.Value).ToArray() ?? [];
 
-    public IReadOnlyCollection<string> Modules =>
-        Principal?.FindAll(ChrmClaimTypes.ChurchModule).Select(c => c.Value).ToArray() ?? [];
-
     public IReadOnlySet<string> Permissions =>
         Principal?.FindAll(ChrmClaimTypes.ChurchPermission).Select(c => c.Value).ToHashSet(StringComparer.Ordinal) ?? [];
 

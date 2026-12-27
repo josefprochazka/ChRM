@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ChRM.Api.Controllers;
 
-/// <summary>Admin obrazovka – přístupy, role, přehled oprávnění a audit.</summary>
+/// <summary>Admin obrazovka – přístupy, role a přehled oprávnění.</summary>
 [ApiController]
 [Route("api/admin")]
 [Produces("application/json")]
@@ -56,9 +56,17 @@ public sealed class AdminController(IAccessService access) : ControllerBase
         await access.SetRolesAsync(personId, request, cancellationToken);
         return NoContent();
     }
+}
 
-    [HttpGet("audit")]
-    public Task<PagedResult<AuditEntryDto>> Audit([FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default) =>
+/// <summary>Auditní záznam má vlastní právo – správce ho může povolit i roli, která přístupy nespravuje.</summary>
+[ApiController]
+[Route("api/admin/audit")]
+[Produces("application/json")]
+[HasPermission(Permissions.AuditRead)]
+public sealed class AuditController(IAccessService access) : ControllerBase
+{
+    [HttpGet]
+    public Task<PagedResult<AuditEntryDto>> List([FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default) =>
         access.ListAuditAsync(page, pageSize, cancellationToken);
 }
 

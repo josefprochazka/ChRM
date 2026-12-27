@@ -72,7 +72,7 @@ internal sealed class AccessService(
                 row.Services,
                 roles,
                 account is null ? null : new AccountStatusDto(account.HasPassword, account.HasGoogleLogin, account.EmailConfirmed, account.IsLockedOut),
-                [.. RolePermissions.Effective(roles, currentUser.Modules, customPermissions).Order(StringComparer.Ordinal)],
+                [.. RolePermissions.Effective(roles, customPermissions).Order(StringComparer.Ordinal)],
                 [.. ServiceSections.RequiredServiceCodes
                     .Where(section => row.HasAccess && (isAdmin || serviceCodes.Contains(section.Value)))
                     .Select(section => section.Key)]);
@@ -85,25 +85,15 @@ internal sealed class AccessService(
 
         var custom = (await organizations.GetCurrentAsync(cancellationToken)).CustomRolePermissions;
         var permissions = Permissions.All
-            .Select(p =>
-            {
-                var requires = PermissionRules.RequiredFor(p);
-                return new PermissionDto(
-                    p,
-                    Permissions.Describe(p),
-                    ModulePermissions.ModuleFor(p),
-                    !PermissionRules.CanGrant(p),
-                    requires,
-                    [.. requires.Append(p).Select(ModulePermissions.ModuleFor).OfType<string>().Distinct().Except(currentUser.Modules)]);
-            })
+            .Where(PermissionRules.CanGrant)
+            .Select(p => new PermissionDto(p, Permissions.Describe(p), PermissionAreas.For(p), PermissionRules.RequiredFor(p)))
             .ToList();
-        var roles = Roles.Configurable.Append(Roles.Admin)
+        var roles = Roles.Configurable
             .Select(role => (Code: role, Name: (string?)null))
             .Concat((await ListChurchRolesAsync(cancellationToken)).Select(r => (r.Code, Name: (string?)r.Name)))
             .Select(role => new RolePermissionsDto(
                 role.Code,
                 role.Name,
-                role.Code != Roles.Admin,
                 custom?.ContainsKey(role.Code) == true,
                 [.. Permissions.All.Where(RolePermissions.ForRole(role.Code, custom).Contains)]))
             .ToList();
@@ -151,6 +141,10 @@ internal sealed class AccessService(
             person.GrantAccess(clock.Now);
             auditLog.Add(AuditLogEntry.Create(AuditAction.AccessGranted, currentUser.PersonId, personId, null, clock.Now));
             await unitOfWork.SaveChangesAsync(ct);
+            if (request.Roles is { } roles)
+            {
+                await SetRolesAsync(personId, new SetRolesRequest(roles), ct);
+            }
 
             // Má už člověk účet s ověřeným e-mailem? Pak kostel uvidí hned, bez čekání na pozvánku.
             linked = await accounts.TryLinkExistingAccountAsync(person, ct);

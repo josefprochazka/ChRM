@@ -54,7 +54,7 @@ public static class Permissions
     /// <summary>Zápisky ze staršovstva (čtení i psaní).</summary>
     public const string EldersNotes = "elders.notes";
 
-    /// <summary>Nastavení kostela – název, pozvánkový odkaz, moduly.</summary>
+    /// <summary>Nastavení kostela – název, pozvánkový odkaz.</summary>
     public const string ChurchManage = "church.manage";
 
     /// <summary>Písně – seznam, co se kdy zpívalo, statistiky (jen čtení).</summary>

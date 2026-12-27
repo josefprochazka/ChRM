@@ -6,7 +6,7 @@ Appka nespoléhá na to, že každý má silné heslo. Spoléhá na tři věci:
 
 1. **Kód je na GitHubu.** Server jde kdykoli smazat a appku postavit znovu jinde (`deploy\deploy.ps1`).
 2. **Pravidelné zálohy databáze leží jinde než server.** Po napadení nebo pádu stačí nový server + nahrát poslední zálohu.
-3. **Uvnitř appky každý vidí jen to, co mu správce povolí** (role a moduly), takže ukradený účet hudebníka neprozradí víc než písně, kapely a rozpis.
+3. **Uvnitř appky každý vidí jen to, co mu správce povolí** (role), takže ukradený účet hudebníka neprozradí víc než písně, kapely a rozpis.
 
 Co už appka dělá proti slabým heslům: po 5 špatných pokusech zamkne účet na 15 minut, heslo musí mít aspoň 10 znaků, jde se přihlásit přes Google (bez hesla).
 

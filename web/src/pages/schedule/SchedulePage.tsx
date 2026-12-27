@@ -131,7 +131,7 @@ export function SchedulePage() {
 
       {selected &&
         data &&
-        (selected.column.songSlot && church?.modules.includes('songs') ? (
+        (selected.column.songSlot ? (
           <SongCellEditor data={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />
         ) : (
           <CellEditor schedule={data} day={selected.day} column={selected.column} onClose={() => setSelected(null)} />

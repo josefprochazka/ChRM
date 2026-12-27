@@ -37,14 +37,9 @@ public sealed class ChrmClaimsPrincipalFactory(
                 identity.AddClaim(new Claim(ChrmClaimTypes.ChurchRole, role));
             }
 
-            foreach (var permission in RolePermissions.Effective(roles, membership.Modules, membership.CustomRolePermissions))
+            foreach (var permission in RolePermissions.Effective(roles, membership.CustomRolePermissions))
             {
                 identity.AddClaim(new Claim(ChrmClaimTypes.ChurchPermission, permission));
-            }
-
-            foreach (var module in membership.Modules)
-            {
-                identity.AddClaim(new Claim(ChrmClaimTypes.ChurchModule, module));
             }
         }
 
@@ -60,7 +55,7 @@ public sealed class ChrmClaimsPrincipalFactory(
         var memberships = await db.People
             .IgnoreQueryFilters([ChrmDbContext.TenantFilter])
             .Where(p => p.UserId == user.Id && p.HasAccess && p.ArchivedAt == null)
-            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name, o.Modules, o.CustomRolePermissions })
+            .Join(db.Organizations.Where(o => o.BlockedAt == null), p => p.OrganizationId, o => o.Id, (p, o) => new { p.Id, p.OrganizationId, p.Roles, o.Name, o.CustomRolePermissions })
             .OrderBy(m => m.Name)
             .ToListAsync();
 
@@ -76,10 +71,10 @@ public sealed class ChrmClaimsPrincipalFactory(
             .Select(s => new { s.ServiceType.Code, s.ServiceType.Kind })
             .ToListAsync();
         return new ChurchMembership(
-            chosen.Id, chosen.OrganizationId, chosen.Roles, [.. services.Select(s => (s.Code, s.Kind))], chosen.Modules, chosen.CustomRolePermissions);
+            chosen.Id, chosen.OrganizationId, chosen.Roles, [.. services.Select(s => (s.Code, s.Kind))], chosen.CustomRolePermissions);
     }
 
     internal sealed record ChurchMembership(
-        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, IReadOnlyList<(string Code, ServiceKind Kind)> Services, IReadOnlyList<string> Modules,
+        Guid PersonId, Guid OrganizationId, IReadOnlyList<string> Roles, IReadOnlyList<(string Code, ServiceKind Kind)> Services,
         IReadOnlyDictionary<string, List<string>>? CustomRolePermissions);
 }

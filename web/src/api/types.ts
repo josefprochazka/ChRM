@@ -11,9 +11,8 @@ export type ServiceKind = 'Service' | 'Leadership' | 'Role'
 /** Vestavěná role, nebo kód vlastní role kostela („role-…“). */
 export type Role = BuiltInRole | `role-${string}`
 
-/** Moduly kostela – admin zapíná jen to, co sbor používá. */
-export type ChurchModule = 'schedule' | 'songs' | 'bands' | 'people' | 'groups' | 'elders'
-export const allModules: ChurchModule[] = ['schedule', 'songs', 'bands', 'people', 'groups', 'elders']
+/** Část aplikace – nadpisy v „Co kdo smí“. */
+export type PermissionArea = 'schedule' | 'songs' | 'bands' | 'people' | 'groups' | 'elders'
 
 export interface PagedResult<T> {
   items: T[]
@@ -33,7 +32,6 @@ export interface ChurchMe {
   email: string | null
   roles: Role[]
   permissions: string[]
-  modules: ChurchModule[]
   serviceCodes: string[]
   sections: string[]
   ledGroupIds: string[]
@@ -233,18 +231,14 @@ export interface AdminUser {
 export interface PermissionInfo {
   key: string
   description: string
-  module: ChurchModule | null
-  /** Smí ho mít jen správce. */
-  adminOnly: boolean
+  area: PermissionArea | null
   /** Zapne se spolu s ním. */
   requires: string[]
-  /** Vypnuté moduly, bez kterých nefunguje. */
-  missingModules: ChurchModule[]
 }
 
 export interface PermissionOverview {
   permissions: PermissionInfo[]
-  roles: { role: Role; name: string | null; isEditable: boolean; isCustom: boolean; permissions: string[] }[]
+  roles: { role: Role; name: string | null; isCustom: boolean; permissions: string[] }[]
   activeAdminCount: number
 }
 
@@ -358,7 +352,6 @@ export interface ChurchSettings {
   inviteCode: string
   pendingRequests: number
   createdAt: string
-  modules: ChurchModule[]
 }
 
 // --- Rozpis ---

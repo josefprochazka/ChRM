@@ -1,4 +1,4 @@
-import { Lock, Minus, Plus, RotateCcw } from 'lucide-react'
+import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
@@ -44,7 +44,7 @@ export function PermissionsPage() {
   const removed = permissions.filter((p) => !active.has(p.key) && saved.has(p.key))
   const own = services.data?.find((s) => s.code === role.role)
   const changes = added.length + removed.length
-  const groups = [...new Set(permissions.map((p) => p.module))]
+  const groups = [...new Set(permissions.map((p) => p.area))]
 
   const toggle = (permission: PermissionInfo, on: boolean) => {
     const next = new Set(active)
@@ -130,30 +130,21 @@ export function PermissionsPage() {
             </button>
           )}
         </div>
+        <p className="mb-3 px-2 text-xs text-slate-500">{t('admin.permissionsNote')}</p>
         <div className="gap-x-6 md:columns-2">
-          {groups.map((module) => (
-            <section key={module ?? 'other'} className="mb-3 break-inside-avoid">
-              <h3 className="px-2 pb-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{module ? t(`modules.${module}`) : t('admin.otherPermissions')}</h3>
+          {groups.map((area) => (
+            <section key={area ?? 'other'} className="mb-3 break-inside-avoid">
+              <h3 className="px-2 pb-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{area ? t(`areas.${area}`) : t('admin.otherPermissions')}</h3>
               <ul>
                 {permissions
-                  .filter((p) => p.module === module)
+                  .filter((p) => p.area === area)
                   .map((p) => {
                     const on = active.has(p.key)
-                    const locked = !role.isEditable || p.adminOnly || (p.missingModules.length > 0 && !on)
-                    const why = !role.isEditable
-                      ? undefined
-                      : p.adminOnly
-                        ? t('admin.adminOnly')
-                        : p.missingModules.length > 0
-                          ? t('admin.moduleOff', { modules: p.missingModules.map((m) => t(`modules.${m}`)).join(', ') })
-                          : undefined
                     return (
                       <li key={p.key}>
                         <label
-                          title={why}
                           className={cx(
-                            'flex items-center gap-2 rounded-md px-2 py-1 text-[13px] leading-tight',
-                            locked ? 'cursor-default' : 'cursor-pointer hover:bg-indigo-50',
+                            'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[13px] leading-tight hover:bg-indigo-50',
                             on !== saved.has(p.key) && 'bg-amber-100 hover:bg-amber-100',
                           )}
                         >
@@ -161,15 +152,10 @@ export function PermissionsPage() {
                             type="checkbox"
                             className="h-4 w-4 shrink-0 accent-indigo-600"
                             checked={on}
-                            disabled={locked || save.isPending}
+                            disabled={save.isPending}
                             onChange={(e) => toggle(p, e.target.checked)}
                           />
                           <span className={on ? 'font-medium text-slate-900' : 'text-slate-500'}>{p.description}</span>
-                          {why && (
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-400">
-                              <Lock size={11} /> {p.adminOnly ? t('admin.adminOnlyShort') : t('admin.moduleOffShort')}
-                            </span>
-                          )}
                         </label>
                       </li>
                     )

@@ -8,7 +8,6 @@ using System.Text;
 using ChRM.Application.Songs;
 using ChRM.Domain.Services;
 using ChRM.Domain.Access;
-using ChRM.Domain.Organizations;
 using ChRM.Infrastructure.Persistence;
 using ChRM.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -16,9 +15,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ChRM.IntegrationTests.Api;
 
-/// <summary>Modul Písně, role Hudebník a zapínání modulů kostela.</summary>
+/// <summary>Písně, role Hudebník a nastavování práv rolím.</summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class SongsAndModulesTests(ChrmApiFactory factory)
+public sealed class SongsAndRolesTests(ChrmApiFactory factory)
 {
     [Fact]
     public async Task Musician_reads_and_edits_songs_but_cannot_manage_bands_or_see_people()
@@ -109,27 +108,59 @@ public sealed class SongsAndModulesTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Disabled_module_is_forbidden_for_everyone_until_enabled_again()
+    public async Task Admin_may_grant_anything_but_the_list_of_permissions_stays_with_the_admin()
     {
-        var (_, email) = await factory.CreateUserAsync("Hana", Roles.Musician);
-        using var musician = await factory.LoginAsAsync(email);
         using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (_, email) = await factory.CreateUserAsync("Povereny", Roles.NonMember);
+        using var person = await factory.LoginAsAsync(email);
+        const string url = "/api/admin/roles/Neclen/permissions";
+        var overview = await admin.GetJsonAsync<PermissionOverviewDto>("/api/admin/permissions");
+        Assert.DoesNotContain(overview.Permissions, p => p.Key == "access.manage");
+        Assert.DoesNotContain(overview.Roles, r => r.Role == Roles.Admin);
 
         try
         {
-            var off = ChurchModules.All.Where(m => m != ChurchModules.Songs).ToArray();
-            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync("/api/church/modules", new { modules = off })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync(url, new { permissions = overview.Permissions.Select(p => p.Key) })).StatusCode);
 
-            Assert.Equal(HttpStatusCode.Forbidden, (await musician.GetAsync("/api/songs")).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/songs")).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await musician.GetAsync("/api/bands")).StatusCode);
+            foreach (var allowed in new[] { "/api/admin/audit", "/api/elders/notes", "/api/people?hasAccess=true", "/api/service-types", "/api/church", "/api/groups" })
+            {
+                Assert.Equal(HttpStatusCode.OK, (await person.GetAsync(allowed)).StatusCode);
+            }
+
+            foreach (var forbidden in new[] { "/api/admin/permissions", "/api/admin/users", "/api/church/join-requests" })
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(forbidden)).StatusCode);
+            }
+
+            Assert.Equal(HttpStatusCode.Forbidden, (await person.PutAsync(url, new { permissions = (string[]?)null })).StatusCode);
         }
         finally
         {
-            await admin.PutAsync("/api/church/modules", new { modules = ChurchModules.All });
+            await admin.PutAsync(url, new { permissions = (string[]?)null });
         }
+    }
 
-        Assert.Equal(HttpStatusCode.OK, (await musician.GetAsync("/api/songs")).StatusCode);
+    [Fact]
+    public async Task Invitation_gives_the_chosen_roles_in_one_step()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var email = $"pozvany-{Guid.NewGuid():N}@example.com";
+        var person = await admin.PostJsonAsync<PersonDetailDto>("/api/people", new { firstName = "Pozvaný", email, membershipStatus = "Member" });
+        var url = $"/api/admin/users/{person.Id}/access";
+
+        // Neznámá role: nic se neuloží a nic neodejde.
+        string[] unknown = ["neznama-role"];
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync(url, new { roles = unknown })).StatusCode);
+        Assert.False((await admin.GetJsonAsync<PersonDetailDto>($"/api/people/{person.Id}")).HasAccess);
+
+        var result = await admin.PostJsonAsync<GrantAccessResultDto>(url, new { roles = new[] { Roles.Member, Roles.Musician } });
+        Assert.True(result.InvitationSent);
+        Assert.Single(factory.Emails.Sent, m => m.To == email);
+        var user = (await admin.GetJsonAsync<List<AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == person.Id);
+        Assert.True(user.HasAccess);
+        Assert.Contains(Roles.Member, user.Roles);
+        Assert.Contains(Roles.Musician, user.Roles);
+        Assert.DoesNotContain(Roles.Admin, user.Roles);
     }
 
     [Fact]

@@ -18,6 +18,7 @@ import {
   Music,
   NotebookPen,
   Plus,
+  ScrollText,
   Settings,
   Shield,
   ShieldCheck,
@@ -62,10 +63,9 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
 
   const home: NavItem = { to: '/', label: t('nav.home'), icon: Home, end: true }
   const groups: NavGroup[] = []
-  const has = (module: string) => !!church?.modules.includes(module as never)
 
   if (church) {
-    // Co člověk nesmí, to v menu nevidí (vypnuté moduly taky ne). Bez role a služby zbude jen přehled.
+    // Co člověk nesmí, to v menu nevidí. Bez role a služby zbude jen přehled.
     const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church, end: true }]
     if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
     if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
@@ -77,7 +77,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
     // Fórum je pro všechny v kostele, i pro nečleny bez role.
     items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare })
-    if (has('people') && ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
+    if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
     if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
     groups.push({ key: 'church', label: church.churchName, icon: Church, items })
@@ -86,8 +86,11 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     if (ability.can('manage', 'Access')) {
       admin.push({ to: '/church/requests', label: t('nav.joinRequests'), icon: Inbox, badge: church.pendingJoinRequests + church.pendingRoleRequests })
       admin.push({ to: '/admin', label: t('nav.access'), icon: UserCog })
-      // Bez modulu Lidé má správce seznam lidí (matriku) tady ve správě.
-      if (!has('people') && ability.can('read', 'Person')) admin.push({ to: '/people', label: t('nav.people'), icon: Users })
+    } else {
+      // Správu přístupů má jen správce; ostatní uvidí jen to, co jim povolil.
+      if (ability.can('manage', 'ServiceType')) admin.push({ to: '/admin/services', label: t('admin.tabServices'), icon: Tags })
+      if (ability.can('import', 'Person')) admin.push({ to: '/admin/import', label: t('admin.tabImport'), icon: FileUp })
+      if (ability.can('read', 'Audit')) admin.push({ to: '/admin/audit', label: t('admin.tabAudit'), icon: ScrollText })
     }
     if (ability.can('manage', 'Church')) admin.push({ to: '/church/settings', label: t('nav.churchSettings'), icon: Settings })
     if (ability.can('setup', 'Schedule')) {

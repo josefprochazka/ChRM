@@ -15,9 +15,6 @@ public interface IChurchAdminService
 
     Task<ChurchSettingsDto> RegenerateInviteCodeAsync(CancellationToken cancellationToken);
 
-    /// <summary>Které moduly kostel používá (vypnuté nejsou v menu a nikdo k nim nemá přístup).</summary>
-    Task<ChurchSettingsDto> SetModulesAsync(SetModulesRequest request, CancellationToken cancellationToken);
-
     Task<IReadOnlyList<JoinRequestDto>> ListJoinRequestsAsync(CancellationToken cancellationToken);
 
     Task ApproveAsync(Guid requestId, ApproveJoinRequest request, CancellationToken cancellationToken);
@@ -35,27 +32,14 @@ internal sealed class ChurchAdminService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
-    IValidator<UpdateChurchRequest> updateValidator,
-    IValidator<SetModulesRequest> modulesValidator) : IChurchAdminService
+    IValidator<UpdateChurchRequest> updateValidator) : IChurchAdminService
 {
     public async Task<ChurchSettingsDto> GetSettingsAsync(CancellationToken cancellationToken)
     {
         currentUser.EnsurePermission(Permissions.ChurchManage);
         var church = await organizations.GetCurrentAsync(cancellationToken);
         return new ChurchSettingsDto(
-            church.Id, church.Name, church.City, church.InviteCode, await joinRequests.CountPendingAsync(cancellationToken), church.CreatedAt, church.Modules);
-    }
-
-    public async Task<ChurchSettingsDto> SetModulesAsync(SetModulesRequest request, CancellationToken cancellationToken)
-    {
-        currentUser.EnsurePermission(Permissions.ChurchManage);
-        await modulesValidator.ValidateAndThrowAsync(request, cancellationToken);
-
-        var church = await organizations.GetCurrentAsync(cancellationToken);
-        church.SetModules(request.Modules);
-        auditLog.Add(AuditLogEntry.Create(AuditAction.ModulesChanged, currentUser.PersonId, null, string.Join(", ", church.Modules), clock.Now));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await GetSettingsAsync(cancellationToken);
+            church.Id, church.Name, church.City, church.InviteCode, await joinRequests.CountPendingAsync(cancellationToken), church.CreatedAt);
     }
 
     public async Task<ChurchSettingsDto> UpdateAsync(UpdateChurchRequest request, CancellationToken cancellationToken)
