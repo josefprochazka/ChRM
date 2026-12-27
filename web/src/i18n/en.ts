@@ -206,7 +206,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     auto: {
       Neclen: 'Automatically everyone who has access and no other role.',
       Clen: 'Add or remove in',
-      Sluzba: 'Automatically everyone with at least one service. Add them to a service.',
+      Sluzba: 'Everyone with at least one service, or who was given it by an admin in People and access.',
       Admin: 'Add or remove in',
     },
     title: 'Who is who',
@@ -476,7 +476,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     ok: 'Got it',
   },
   membership: { Member: 'Member', NonMember: 'Non-member' },
-  roles: { Neclen: 'Non-member', Clen: 'Member', Hudebnik: 'Musician', Sluzba: 'Servant', Starsi: 'Elder', Admin: 'Admin' },
+  roles: { Neclen: 'Non-member', Clen: 'Member', Hudebnik: 'Musician', Sluzba: 'Servant', Starsi: 'Elder', Vikar: 'Vicar', Admin: 'Admin' },
   forum: {
     title: 'Solomon’s Portico',
     subtitle: 'One chat for everyone in the church. (Acts 5:12)',
@@ -489,7 +489,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
   },
   elders: {
     title: 'Elders',
-    subtitle: 'Meeting notes – visible only to elders and admins',
+    subtitle: 'Meeting notes – visible only to elders, the vicar and admins',
     add: 'New note',
     edit: 'Edit note',
     delete: 'Delete',
@@ -642,6 +642,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     elders: 'Elders',
   },
   invite: {
+    whichServices: 'Where do they serve? You can leave it empty and fill it in later.',
     addEmail: 'Add e-mail',
     button: 'Send invitation',
     title: 'Invite: {{name}}',
@@ -832,8 +833,9 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
       Neclen: 'Automatically everyone who has access and no other role.',
       Clen: 'The basic role for a regular member.',
       Hudebnik: 'Plays or sings in a band.',
-      Sluzba: 'Everyone with at least one service (greeter, sound, childcare…). Assigned automatically.',
+      Sluzba: 'Serves in the church (greeter, sound, childcare…). Anyone with a service has it automatically.',
       Starsi: 'Belongs to the elders.',
+      Vikar: 'Vicar of the church.',
       Admin: 'Can always do everything.',
     },
     auditTitle: 'Audit log of permission changes',

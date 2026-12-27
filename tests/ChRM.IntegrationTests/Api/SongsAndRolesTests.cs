@@ -43,7 +43,7 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         var url = $"/api/songs/{song.Id}";
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"{url}/banned", new { banned = true })).StatusCode);
 
-        foreach (var (role, sees) in new[] { (Roles.Musician, true), (Roles.Elder, true), (Roles.Member, false) })
+        foreach (var (role, sees) in new[] { (Roles.Musician, true), (Roles.Elder, true), (Roles.Vicar, true), (Roles.Member, false) })
         {
             var (_, email) = await factory.CreateUserAsync("Zakaz" + role, role);
             using var person = await factory.LoginAsAsync(email);
@@ -179,6 +179,39 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         Assert.Contains(Roles.Member, user.Roles);
         Assert.Contains(Roles.Musician, user.Roles);
         Assert.DoesNotContain(Roles.Admin, user.Roles);
+    }
+
+    [Fact]
+    public async Task Invitation_can_make_a_servant_with_or_without_a_service()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+
+        string[] greeting = ["vitac"], unknown = ["neznama"];
+
+        // S vybranou službou.
+        var greeter = await InviteAsync(new { roles = new[] { Roles.Member }, services = greeting });
+        Assert.Equal([Roles.Member, Roles.Serving], greeter.Roles);
+        Assert.Equal("vitac", Assert.Single(greeter.Services).Code);
+
+        // Bez služby: Služebník zůstane i sám o sobě a dá se zase odebrat.
+        var servant = await InviteAsync(new { roles = new[] { Roles.Serving }, services = Array.Empty<string>() });
+        Assert.Equal([Roles.Serving], servant.Roles);
+        Assert.Empty(servant.Services);
+        await admin.PutAsync($"/api/admin/users/{servant.PersonId}/roles", new { roles = Array.Empty<string>() });
+        Assert.Equal([Roles.NonMember], (await UserAsync(servant.PersonId)).Roles);
+
+        async Task<AdminUserDto> InviteAsync(object request)
+        {
+            var person = await admin.PostJsonAsync<PersonDetailDto>(
+                "/api/people", new { firstName = "Služebník", email = $"sluzebnik-{Guid.NewGuid():N}@example.com", membershipStatus = "Member" });
+            var url = $"/api/admin/users/{person.Id}/access";
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync(url, new { roles = Array.Empty<string>(), services = unknown })).StatusCode);
+            await admin.PostJsonAsync<GrantAccessResultDto>(url, request);
+            return await UserAsync(person.Id);
+        }
+
+        async Task<AdminUserDto> UserAsync(Guid id) =>
+            (await admin.GetJsonAsync<List<AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == id);
     }
 
     [Fact]
@@ -326,6 +359,12 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Member } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
+        Assert.DoesNotContain(await TeamAsync(admin, "starsi"), p => p.Id == personId);
+
+        // Vikář je další samostatná role.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Vicar } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/elders/notes")).StatusCode);
+        Assert.Contains(await TeamAsync(admin, "vikar"), p => p.Id == personId);
         Assert.DoesNotContain(await TeamAsync(admin, "starsi"), p => p.Id == personId);
 
         Task<HttpResponseMessage> AddAsync(string code) =>

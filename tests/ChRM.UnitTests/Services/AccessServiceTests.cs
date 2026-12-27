@@ -32,6 +32,7 @@ public sealed class AccessServiceTests
         {
             ServiceType.Create(WellKnownServices.Musician, "Hudebník", null),
             ServiceType.Create(WellKnownServices.Elder, "Starší", null, ServiceKind.Leadership),
+            ServiceType.Create(WellKnownServices.Vicar, "Vikář", null, ServiceKind.Leadership),
         })
         {
             _serviceTypes.Setup(s => s.GetByCodeAsync(service.Code, It.IsAny<CancellationToken>())).ReturnsAsync(service);

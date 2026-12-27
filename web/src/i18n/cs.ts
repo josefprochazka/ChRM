@@ -204,7 +204,7 @@ export const cs = {
     auto: {
       Neclen: 'Automaticky každý, kdo má přístup a žádnou jinou roli.',
       Clen: 'Přidáš a odebereš v',
-      Sluzba: 'Automaticky každý, kdo má aspoň jednu službu. Přidej ho do některé služby.',
+      Sluzba: 'Každý, kdo má aspoň jednu službu, nebo komu ji dal správce v Lidé a přístupy.',
       Admin: 'Přidáš a odebereš v',
     },
     title: 'Kdo je kdo',
@@ -474,7 +474,7 @@ export const cs = {
     ok: 'Rozumím',
   },
   membership: { Member: 'Člen', NonMember: 'Nečlen' },
-  roles: { Neclen: 'Nečlen', Clen: 'Člen', Hudebnik: 'Hudebník', Sluzba: 'Služebník', Starsi: 'Starší', Admin: 'Správce' },
+  roles: { Neclen: 'Nečlen', Clen: 'Člen', Hudebnik: 'Hudebník', Sluzba: 'Služebník', Starsi: 'Starší', Vikar: 'Vikář', Admin: 'Správce' },
   forum: {
     title: 'Šalomounovo sloupoví',
     subtitle: 'Společný chat pro všechny v kostele. (Sk 5,12)',
@@ -487,7 +487,7 @@ export const cs = {
   },
   elders: {
     title: 'Staršovstvo',
-    subtitle: 'Zápisy ze schůzí – vidí jen starší a správce',
+    subtitle: 'Zápisy ze schůzí – vidí jen starší, vikář a správce',
     add: 'Nový zápis',
     edit: 'Upravit zápis',
     delete: 'Smazat',
@@ -641,6 +641,7 @@ export const cs = {
     elders: 'Staršovstvo',
   },
   invite: {
+    whichServices: 'V čem slouží? Můžeš nechat prázdné a doplnit později.',
     addEmail: 'Doplnit mail',
     button: 'Poslat pozvánku',
     title: 'Pozvat: {{name}}',
@@ -831,8 +832,9 @@ export const cs = {
       Neclen: 'Automaticky každý, kdo má přístup a žádnou jinou roli.',
       Clen: 'Základní role pro běžného člena.',
       Hudebnik: 'Hraje nebo zpívá v kapele.',
-      Sluzba: 'Každý, kdo má aspoň jednu službu (vítač, zvukař, hlídač dětí…). Přidělí se sama.',
+      Sluzba: 'Slouží v kostele (vítač, zvukař, hlídač dětí…). Kdo má nějakou službu, má ji sám.',
       Starsi: 'Patří do staršovstva.',
+      Vikar: 'Vikář sboru.',
       Admin: 'Smí vždycky všechno.',
     },
     auditTitle: 'Auditní záznam změn oprávnění',

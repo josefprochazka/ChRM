@@ -79,6 +79,7 @@ internal sealed class ServiceTypeService(
             .Where(t => t.Code != Domain.Access.Roles.NonMember || currentUser.HasPermission(Permissions.AccessManage))
             .OrderByDescending(t => t.Kind)
             .ThenByDescending(t => t.Code == WellKnownServices.Elder)
+            .ThenByDescending(t => t.Code == WellKnownServices.Vicar)
             .ThenBy(t => t.Name, StringComparer.CurrentCulture)];
     }
 

@@ -41,7 +41,7 @@ public sealed class Song : OrganizationScopedEntity
     /// <summary>Vyřazená píseň – nenabízí se, historie zůstává.</summary>
     public DateTimeOffset? ArchivedAt { get; private set; }
 
-    /// <summary>Píseň, která se nemá hrát. Vidí to jen hudebníci, starší a správce.</summary>
+    /// <summary>Píseň, která se nemá hrát. Vidí to jen hudebníci, starší, vikář a správce.</summary>
     public bool IsBanned { get; private set; }
 
     public static Song Create(string name, DateTimeOffset now)

@@ -21,6 +21,9 @@ public static class RolePermissions
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
         [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.GroupsRead),
+
+        // Vikář má zatím totéž co starší; až se to změní, stačí upravit tady (nebo v „Co kdo smí“).
+        [Roles.Vicar] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.GroupsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

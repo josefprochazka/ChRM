@@ -61,7 +61,8 @@ public sealed record AuditEntryDto(
     string? Details);
 
 /// <param name="Roles">Role, které člověk rovnou dostane; null = role se nemění.</param>
-public sealed record GrantAccessRequest(bool SendInvitation = true, IReadOnlyList<string>? Roles = null);
+/// <param name="Services">Kódy služeb (vítač, zvukař…), které má mít; null = služby se nemění. Hudebník se řídí rolí.</param>
+public sealed record GrantAccessRequest(bool SendInvitation = true, IReadOnlyList<string>? Roles = null, IReadOnlyList<string>? Services = null);
 
 public sealed record SetRolesRequest(IReadOnlyList<string> Roles);
 

@@ -12,6 +12,7 @@ public static class ChurchDefaults
     public static IReadOnlyList<ServiceTemplate> ServiceTypes() =>
     [
         new(WellKnownServices.Elder, L.T("Starší", "Elder"), "violet", ServiceKind.Leadership),
+        new(WellKnownServices.Vicar, L.T("Vikář", "Vicar"), "amber", ServiceKind.Leadership),
         new(WellKnownServices.BandLeader, L.T("Vedoucí kapely", "Band leader"), "pink", ServiceKind.Leadership),
         new(WellKnownServices.GroupLeader, L.T("Vedoucí skupinky", "Group leader"), "teal", ServiceKind.Leadership),
         new(WellKnownServices.ServiceLeader, L.T("Vedoucí služby", "Ministry leader"), "orange", ServiceKind.Leadership),

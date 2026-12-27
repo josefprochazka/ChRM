@@ -12,11 +12,10 @@ import { TagForm } from '../components/TagForm'
 import { Button, ErrorMessage, PageHeader, Spinner, cx } from '../components/ui'
 import { fullName } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
+import { builtInRoles, tagGivesRole } from '../lib/roles'
 
-/** Skupiny, ze kterých plyne role (viz Roles.ServiceCodeOf na serveru). */
-const givesRole = (team: Team) => team.kind === 'Role' || ['starsi', 'hudebnik'].includes(team.code)
-
-const roleOrder = ['Neclen', 'Clen', 'hudebnik', 'Sluzba', 'starsi', 'Admin']
+/** Skupina role má jako kód štítek, ze kterého role plyne, jinak název role. */
+const roleOrder: string[] = builtInRoles.map((r) => r.tag ?? r.role)
 
 /** „Kdo je kdo“: starší, vedoucí a služby. Klik rozbalí lidi, správce tu může někoho přidat nebo odebrat. */
 export function TeamsPage() {
@@ -26,12 +25,12 @@ export function TeamsPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const all = teams.data ?? []
-  // Role stejně a ve stejném pořadí jako v „Co kdo smí“; Hudebník a Starší jsou role, i když jsou uložené jako štítky.
+  // Role stejně a ve stejném pořadí jako v „Co kdo smí“; Hudebník, Starší a Vikář jsou role, i když jsou uložené jako štítky.
   const order = (team: Team) => (roleOrder.includes(team.code) ? roleOrder.indexOf(team.code) : roleOrder.length)
   const sections = [
-    { title: t('teams.Role'), items: all.filter(givesRole).sort((a, b) => order(a) - order(b)) },
-    { title: `${t('admin.tabServices')}: ${t('teams.Leadership')}`, items: all.filter((team) => team.kind === 'Leadership' && !givesRole(team)) },
-    { title: `${t('admin.tabServices')}: ${t('teams.Service')}`, items: all.filter((team) => team.kind === 'Service' && !givesRole(team)) },
+    { title: t('teams.Role'), items: all.filter(tagGivesRole).sort((a, b) => order(a) - order(b)) },
+    { title: `${t('admin.tabServices')}: ${t('teams.Leadership')}`, items: all.filter((team) => team.kind === 'Leadership' && !tagGivesRole(team)) },
+    { title: `${t('admin.tabServices')}: ${t('teams.Service')}`, items: all.filter((team) => team.kind === 'Service' && !tagGivesRole(team)) },
   ].filter((s) => s.items.length > 0)
 
   return (
@@ -75,15 +74,15 @@ export function TeamsPage() {
 function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
   const ability = useAppAbility()
-  // Starší a vlastní role dávají práva, proto je určuje jen správce.
-  const canManage = team.id !== null && ability.can('manage', 'Person') && ((team.code !== 'starsi' && team.kind !== 'Role') || ability.can('manage', 'Access'))
+  // Starší, vikář a vlastní role dávají práva, proto je určuje jen správce.
+  const canManage = team.id !== null && ability.can('manage', 'Person') && ((team.kind === 'Service' || !tagGivesRole(team)) || ability.can('manage', 'Access'))
   const invalidate = [['teams'], ['people'], ['person'], ['service-types'], ['admin-users'], ['me']]
   const add = useApiMutation((personId: string) => api.post(`/api/people/${personId}/services`, { serviceTypeId: team.id }), invalidate)
   const remove = useApiMutation((personId: string) => api.delete(`/api/people/${personId}/services/${team.id}`), invalidate)
   const colors = paletteFor(team.color)
 
   const removePerson = (person: PersonRef) =>
-    confirm(t(givesRole(team) ? 'teams.removeRoleConfirm' : 'teams.removeConfirm', { name: fullName(person), team: team.name })) && remove.mutate(person.id)
+    confirm(t(tagGivesRole(team) ? 'teams.removeRoleConfirm' : 'teams.removeConfirm', { name: fullName(person), team: team.name })) && remove.mutate(person.id)
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -120,7 +119,7 @@ function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle
           {canManage && (
             <>
               <PersonPicker excludeIds={team.people.map((p) => p.id)} onSelect={(person) => add.mutate(person.id)} placeholder={t('teams.add')} />
-              {givesRole(team) && <p className="text-xs text-slate-500">{t('teams.roleNote')}</p>}
+              {tagGivesRole(team) && <p className="text-xs text-slate-500">{t('teams.roleNote')}</p>}
             </>
           )}
           {team.id === null && ability.can('manage', 'Access') && (

@@ -17,10 +17,11 @@ public static class WellKnownServices
 {
     public const string Musician = "hudebnik";
     public const string Elder = "starsi";
+    public const string Vicar = "vikar";
     public const string BandLeader = "vedouci-kapely";
     public const string GroupLeader = "vedouci-skupinky";
     public const string ServiceLeader = "vedouci-sluzby";
 
     /// <summary>Plynou z nich role, proto nejdou vypnout.</summary>
-    public static IReadOnlyList<string> GivingRole { get; } = [Musician, Elder];
+    public static IReadOnlyList<string> GivingRole { get; } = [Musician, Elder, Vicar];
 }

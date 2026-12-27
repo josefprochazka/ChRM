@@ -26,6 +26,7 @@ public sealed class RolePermissionsTests
         Assert.Equal([Roles.Member], Roles.Of([Roles.Member], []));
         Assert.Equal([Roles.Serving], Roles.Of([], [greeter]));
         Assert.Equal([Roles.Elder], Roles.Of([], [elder]));
+        Assert.Equal([Roles.Vicar], Roles.Of([], [(WellKnownServices.Vicar, ServiceKind.Leadership)]));
         Assert.Equal([Roles.Member, Roles.Musician, Roles.Serving, Roles.Elder, Roles.Admin], Roles.Of([Roles.Admin, Roles.Member], [elder, musician]));
     }
 
@@ -53,6 +54,8 @@ public sealed class RolePermissionsTests
         var permissions = RolePermissions.ForRole(Roles.Elder);
 
         Assert.Contains(Permissions.EldersNotes, permissions);
+        // Vikář je samostatná role, zatím se stejnými právy.
+        Assert.Equal(permissions.Order(), RolePermissions.ForRole(Roles.Vicar).Order());
         Assert.DoesNotContain(Permissions.AccessManage, permissions);
         Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Musician));
         Assert.DoesNotContain(Permissions.EldersNotes, RolePermissions.ForRole(Roles.Member));

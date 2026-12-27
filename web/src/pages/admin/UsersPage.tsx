@@ -10,10 +10,9 @@ import { PersonEditModal } from '../../components/PersonEditForm'
 import { Tag } from '../../components/Tag'
 import { Badge, Card, ErrorMessage, Input, Spinner } from '../../components/ui'
 import { nameWithNickname, roleLabel, sectionLabel } from '../../lib/labels'
+import { builtInRoles } from '../../lib/roles'
 
-const shownRoles: Role[] = ['Neclen', 'Clen', 'Hudebnik', 'Sluzba', 'Starsi', 'Admin']
-// Plynou samy: nečlen nemá žádnou roli, služebník má nějakou službu.
-const derivedRoles: Role[] = ['Neclen', 'Sluzba']
+const shownRoles: Role[] = builtInRoles.map((r) => r.role)
 
 export function UsersPage() {
   const { t } = useTranslation()
@@ -71,6 +70,8 @@ export function UsersPage() {
 function UserRow({ user }: { user: AdminUser }) {
   const { t } = useTranslation()
   const { church: me } = useAuth()
+  // Plynou samy: nečlen nemá žádnou jinou roli, služebník je každý, kdo má nějakou službu (bez ní ho jde přidělit ručně).
+  const derivedRoles: Role[] = user.services.some((s) => s.kind === 'Service') ? ['Neclen', 'Sluzba'] : ['Neclen']
   const canEdit = useAppAbility().can('manage', 'Person') && !user.isArchived
   const [editing, setEditing] = useState(false)
   const ownRoles = (usePermissionOverview().data?.roles ?? []).filter((r) => r.name)

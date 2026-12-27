@@ -6,6 +6,7 @@ import { useApiMutation, useRoleOptions } from '../api/hooks'
 import type { RoleOption } from '../api/types'
 import { Button, Card, ErrorMessage, PageHeader, Spinner, cx } from '../components/ui'
 import { paletteFor } from '../lib/palette'
+import { tagGivesRole } from '../lib/roles'
 
 /** Nahoře moje role a služby, pod nimi žádost o další: naťukat, poslat a správce to jen schválí. */
 export function AskRolePage() {
@@ -16,14 +17,14 @@ export function AskRolePage() {
   const send = useApiMutation(() => api.post('/api/role-requests/my', { codes: picked }), refresh)
   const cancel = useApiMutation((code: string) => api.delete(`/api/role-requests/my/${code}`), refresh)
 
-  // Hudebník a Starší jsou role i štítky – lidé je čekají u rolí.
-  const isRole = (o: RoleOption) => o.kind === 'Role' || o.code === 'hudebnik' || o.code === 'starsi'
+  // Štítky, které dávají roli (Hudebník, Starší…), lidé čekají u rolí.
+  const isRole = tagGivesRole
   const owned = (options.data ?? []).filter((o) => o.state === 'Owned')
   const all = (options.data ?? []).filter((o) => o.state !== 'Owned')
   const groups = [
     { title: t('ask.roles'), items: all.filter(isRole) },
     { title: t('ask.services'), items: all.filter((o) => o.kind === 'Service' && !isRole(o)) },
-    { title: t('ask.leadership'), items: all.filter((o) => o.kind === 'Leadership') },
+    { title: t('ask.leadership'), items: all.filter((o) => o.kind === 'Leadership' && !isRole(o)) },
   ]
   const waiting = all.some((o) => o.state === 'Pending')
 

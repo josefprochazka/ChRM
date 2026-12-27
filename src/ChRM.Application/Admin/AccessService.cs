@@ -147,6 +147,11 @@ internal sealed class AccessService(
                 await SetRolesAsync(personId, new SetRolesRequest(roles), ct);
             }
 
+            if (request.Services is { } services)
+            {
+                await SetServicesAsync(person, services, ct);
+            }
+
             // Má už člověk účet s ověřeným e-mailem? Pak kostel uvidí hned, bez čekání na pozvánku.
             linked = await accounts.TryLinkExistingAccountAsync(person, ct);
             if (linked)
@@ -265,6 +270,43 @@ internal sealed class AccessService(
     {
         await accounts.SendChurchInvitationAsync(person, cancellationToken);
         auditLog.Add(AuditLogEntry.Create(AuditAction.InvitationSent, currentUser.PersonId, person.Id, null, clock.Now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Nastaví, v čem člověk slouží (štítky služeb kromě Hudebníka, ten je zároveň role).</summary>
+    private async Task SetServicesAsync(Person person, IReadOnlyList<string> codes, CancellationToken cancellationToken)
+    {
+        var available = (await serviceTypes.ListAsync(includeInactive: false, cancellationToken))
+            .Where(s => s.Kind == ServiceKind.Service && s.Code != WellKnownServices.Musician)
+            .ToList();
+        if (codes.FirstOrDefault(c => !available.Exists(s => s.Code == c)) is { } unknown)
+        {
+            throw new NotFoundException(L.T("Služba", "Service"), unknown);
+        }
+
+        foreach (var item in available)
+        {
+            var wanted = codes.Contains(item.Code, StringComparer.Ordinal);
+            if (wanted == person.HasService(item.Id))
+            {
+                continue;
+            }
+
+            if (wanted)
+            {
+                var service = await serviceTypes.GetByCodeAsync(item.Code, cancellationToken)
+                    ?? throw new NotFoundException(L.T("Služba", "Service"), item.Code);
+                person.AssignService(service, clock.Today, currentUser.PersonId);
+            }
+            else
+            {
+                person.RemoveService(item.Id);
+            }
+
+            auditLog.Add(AuditLogEntry.Create(
+                wanted ? AuditAction.ServiceAssigned : AuditAction.ServiceRemoved, currentUser.PersonId, person.Id, item.Code, clock.Now));
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

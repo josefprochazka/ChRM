@@ -60,7 +60,7 @@ public sealed class SongsController(ISongService songs) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Štítek „Nehrát“ – jen Hudebník, Starší a Správce (hlídá služba).</summary>
+    /// <summary>Štítek „Nehrát“ – jen Hudebník, Starší, Vikář a Správce (hlídá služba).</summary>
     [HttpPut("{id:guid}/banned")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> SetBanned(Guid id, SetSongBannedRequest request, CancellationToken cancellationToken)
