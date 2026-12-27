@@ -619,7 +619,7 @@ export const cs = {
     periodWeek: 'Poslední týden',
     sortBy: 'Řadit podle',
     sortCount: 'Počtu zazpívání',
-    sortLast: 'Naposledy zpíváno',
+    sortLast: 'Naposledy',
     sortAlpha: 'Abecedy',
     ascending: 'Vzestupně',
     descending: 'Sestupně',
