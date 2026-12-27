@@ -229,7 +229,9 @@ internal sealed class AccessService(
         {
             var service = await serviceTypes.GetByCodeAsync(Roles.ServiceCodeOf(role) ?? role, cancellationToken)
                 ?? throw new NotFoundException(L.T("Služba", "Service"), role);
-            var wanted = request.Roles.Contains(role, StringComparer.Ordinal);
+            // Vedoucí kapely je vždy i Hudebník.
+            var wanted = request.Roles.Contains(role, StringComparer.Ordinal)
+                || (role == Roles.Musician && request.Roles.Contains(Roles.BandLeader, StringComparer.Ordinal));
             if (wanted == person.HasService(service.Id))
             {
                 continue;

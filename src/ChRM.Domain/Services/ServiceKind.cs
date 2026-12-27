@@ -5,7 +5,7 @@ public enum ServiceKind
     /// <summary>Služba (vítač, zvukař…). Kdo nějakou má, je služebník.</summary>
     Service = 0,
 
-    /// <summary>Vedení (starší, vedoucí kapely…) – označení, podle kterého se lidé hledají.</summary>
+    /// <summary>Vedení (starší, vedoucí skupinky…) – označení, podle kterého se lidé hledají. Některá jsou zároveň role (<see cref="WellKnownServices.GivingRole"/>).</summary>
     Leadership = 1,
 
     /// <summary>Vlastní role, kterou si kostel přidal – kdo v ní je, má práva nastavená v „Co kdo smí“.</summary>
@@ -23,5 +23,5 @@ public static class WellKnownServices
     public const string ServiceLeader = "vedouci-sluzby";
 
     /// <summary>Plynou z nich role, proto nejdou vypnout.</summary>
-    public static IReadOnlyList<string> GivingRole { get; } = [Musician, Elder, Vicar];
+    public static IReadOnlyList<string> GivingRole { get; } = [Musician, BandLeader, Elder, Vicar];
 }

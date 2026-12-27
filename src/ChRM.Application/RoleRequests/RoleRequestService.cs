@@ -148,6 +148,7 @@ internal sealed class RoleRequestService(
         {
             person.AssignService(service, clock.Today, currentUser.PersonId);
             auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceAssigned, currentUser.PersonId, person.Id, service.Code, clock.Now));
+            await serviceTypes.AddImpliedAsync(person, service, clock.Today, currentUser.PersonId, cancellationToken);
         }
     }
 

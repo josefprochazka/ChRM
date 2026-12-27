@@ -31,13 +31,22 @@ public sealed class RolePermissionsTests
     }
 
     [Theory]
-    [InlineData(WellKnownServices.BandLeader)]
     [InlineData(WellKnownServices.GroupLeader)]
     [InlineData(WellKnownServices.ServiceLeader)]
     public void Being_a_leader_is_only_a_label_and_gives_no_role(string code)
     {
         Assert.Equal([Roles.Member], Roles.Of([Roles.Member], [(code, ServiceKind.Leadership)]));
         Assert.Empty(RolePermissions.Effective(Roles.Of([], [(code, ServiceKind.Leadership)])));
+    }
+
+    [Fact]
+    public void Band_leader_is_a_role_that_manages_bands_and_can_do_all_a_musician_can()
+    {
+        var permissions = RolePermissions.Effective(Roles.Of([], [(WellKnownServices.BandLeader, ServiceKind.Leadership)]));
+
+        Assert.Contains(Permissions.BandsManage, permissions);
+        Assert.Superset(RolePermissions.ForRole(Roles.Musician).ToHashSet(), permissions.ToHashSet());
+        Assert.Equal(PermissionRules.Complete(permissions).Order(), permissions.Order());
     }
 
     [Fact]

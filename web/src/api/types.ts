@@ -3,7 +3,7 @@
 export type MembershipStatus = 'Member' | 'NonMember'
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
 /** Role v kostele. Seznam a pořadí: lib/roles.ts. Vedoucí není role, ale označení (viz Team). */
-export type BuiltInRole = 'Neclen' | 'Clen' | 'Hudebnik' | 'Sluzba' | 'Starsi' | 'Vikar' | 'Admin'
+export type BuiltInRole = 'Neclen' | 'Clen' | 'Hudebnik' | 'VedouciKapely' | 'Sluzba' | 'Starsi' | 'Vikar' | 'Admin'
 
 /** Služba (vítač…), nebo vedení (starší, vedoucí kapely…). */
 export type ServiceKind = 'Service' | 'Leadership' | 'Role'

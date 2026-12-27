@@ -475,7 +475,7 @@ export const cs = {
     ok: 'Rozumím',
   },
   membership: { Member: 'Člen', NonMember: 'Nečlen' },
-  roles: { Neclen: 'Nečlen', Clen: 'Člen', Hudebnik: 'Hudebník', Sluzba: 'Služebník', Starsi: 'Starší', Vikar: 'Vikář', Admin: 'Správce' },
+  roles: { Neclen: 'Nečlen', Clen: 'Člen', Hudebnik: 'Hudebník', VedouciKapely: 'Vedoucí kapely', Sluzba: 'Služebník', Starsi: 'Starší', Vikar: 'Vikář', Admin: 'Správce' },
   forum: {
     title: 'Šalomounovo sloupoví',
     subtitle: 'Společný chat pro všechny v kostele. (Sk 5,12)',
@@ -834,6 +834,7 @@ export const cs = {
       Neclen: 'Automaticky každý, kdo má přístup a žádnou jinou roli.',
       Clen: 'Základní role pro běžného člena.',
       Hudebnik: 'Hraje nebo zpívá v kapele.',
+      VedouciKapely: 'Zakládá a upravuje kapely. Je vždy i Hudebník.',
       Sluzba: 'Slouží v kostele (vítač, zvukař, hlídač dětí…). Kdo má nějakou službu, má ji sám.',
       Starsi: 'Patří do staršovstva.',
       Vikar: 'Vikář sboru.',

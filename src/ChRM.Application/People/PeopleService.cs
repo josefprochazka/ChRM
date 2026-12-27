@@ -2,6 +2,7 @@ using ChRM.Application.Abstractions;
 using ChRM.Application.Admin;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
+using ChRM.Application.ServiceTypes;
 using ChRM.Domain.Audit;
 using ChRM.Domain.Common;
 using ChRM.Domain.People;
@@ -143,6 +144,7 @@ internal sealed class PeopleService(
         EnsureMayChange(serviceType);
         person.AssignService(serviceType, request.AssignedOn ?? clock.Today, currentUser.PersonId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceAssigned, currentUser.PersonId, personId, serviceType.Code, clock.Now));
+        await serviceTypes.AddImpliedAsync(person, serviceType, clock.Today, currentUser.PersonId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await GetAsync(personId, cancellationToken);
@@ -156,6 +158,7 @@ internal sealed class PeopleService(
             ?? throw new NotFoundException(L.T("Služba", "Service"), serviceTypeId);
 
         EnsureMayChange(serviceType);
+        await serviceTypes.EnsureNotImpliedAsync(person, serviceType, cancellationToken);
         person.RemoveService(serviceTypeId);
         auditLog.Add(AuditLogEntry.Create(AuditAction.ServiceRemoved, currentUser.PersonId, personId, serviceType.Code, clock.Now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -167,7 +170,7 @@ internal sealed class PeopleService(
     public Task<IReadOnlyList<PersonRefDto>> ListByServiceAsync(string serviceCode, CancellationToken cancellationToken) =>
         people.ListByServiceCodeAsync(serviceCode, cancellationToken);
 
-    /// <summary>Starší a vlastní role dávají práva, proto je smí určit jen správce.</summary>
+    /// <summary>Vedoucí kapely, Starší, Vikář a vlastní role dávají práva, proto je smí určit jen správce.</summary>
     private void EnsureMayChange(ServiceType serviceType)
     {
         if (serviceType.IsGuardedRole)

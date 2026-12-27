@@ -464,5 +464,31 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Band_leader_role_creates_bands_and_is_always_a_musician()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        var (personId, email) = await factory.CreateUserAsync("Kapelnice");
+        var (otherId, _) = await factory.CreateUserAsync("Basista");
+        using var leader = await factory.LoginAsAsync(email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await leader.PostAsync("/api/bands", new { name = "Nejde" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/admin/users/{personId}/roles", new { roles = new[] { Roles.Member, Roles.BandLeader } })).StatusCode);
+        var user = (await admin.GetJsonAsync<List<AdminUserDto>>("/api/admin/users")).Single(u => u.PersonId == personId);
+        Assert.Equal([Roles.Member, Roles.Musician, Roles.BandLeader, Roles.Serving], user.Roles);
+
+        var band = await leader.PostJsonAsync<IdResponse>("/api/bands", new { name = "Kapela od vedoucí" });
+        Assert.Equal(HttpStatusCode.NoContent, (await leader.PutAsync($"/api/bands/{band.Id}/members/{personId}", new { instrument = "zpěv", isLeader = true })).StatusCode);
+
+        // Korunka od vedoucího kapely nedává roli, tu smí přidělit jen správce.
+        Assert.Equal(HttpStatusCode.NoContent, (await leader.PutAsync($"/api/bands/{band.Id}/members/{otherId}", new { instrument = "basa", isLeader = true })).StatusCode);
+        Assert.DoesNotContain(await TeamAsync(admin, "vedouci-kapely"), p => p.Id == otherId);
+
+        // Dokud je vedoucí kapely, Hudebník mu odebrat nejde.
+        var musician = (await admin.GetJsonAsync<List<TeamDto>>("/api/service-types/teams")).Single(t => t.Code == "hudebnik");
+        Assert.Contains(musician.People, p => p.Id == personId);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/people/{personId}/services/{musician.Id}")).StatusCode);
+    }
+
     private sealed record IdResponse(Guid Id);
 }

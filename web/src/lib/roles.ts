@@ -16,6 +16,7 @@ export const builtInRoles: RoleInfo[] = [
   { role: 'Neclen' },
   { role: 'Clen' },
   { role: 'Hudebnik', tag: 'hudebnik' },
+  { role: 'VedouciKapely', tag: 'vedouci-kapely' },
   { role: 'Sluzba' },
   { role: 'Starsi', tag: 'starsi' },
   { role: 'Vikar', tag: 'vikar' },
@@ -29,7 +30,7 @@ export const roleOfTag = (code: string) => builtInRoles.find((r) => r.tag === co
 export const tagGivesRole = (tag: { kind: string; code: string }) => tag.kind === 'Role' || !!roleOfTag(tag.code)
 
 /**
- * Štítek, který člověk dostane sám s rolí (Starší, Vikář, vlastní role) – ručně se mezi službami nenabízí.
+ * Štítek, který člověk dostane sám s rolí (Vedoucí kapely, Starší, Vikář, vlastní role) – ručně se mezi službami nenabízí.
  * Hudebník je zároveň služba, ten se přidat dá.
  */
 export const tagComesFromRole = (tag: { kind: string; code: string }) => tag.kind !== 'Service' && tagGivesRole(tag)

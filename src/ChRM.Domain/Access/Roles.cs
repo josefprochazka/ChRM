@@ -4,7 +4,7 @@ namespace ChRM.Domain.Access;
 
 /// <summary>
 /// Role v kostele – platí vždy jen pro jeden kostel (člověk může být správcem v jednom a členem v jiném).
-/// Práva dávají jen role. Vedoucí kapely, skupinky nebo služby není role, ale označení (<see cref="ServiceKind.Leadership"/>)
+/// Práva dávají jen role. Vedoucí skupinky nebo služby není role, ale označení (<see cref="ServiceKind.Leadership"/>)
 /// a žádná práva nepřidává.
 /// U osoby se ukládá Správce, Člen a ručně přidělený Služebník; ostatní role plynou z toho, do čeho člověk patří – stejný údaj tak není na dvou místech.
 /// </summary>
@@ -15,6 +15,9 @@ public static class Roles
 
     /// <summary>Hudebník – patří do skupiny <see cref="WellKnownServices.Musician"/>.</summary>
     public const string Musician = "Hudebnik";
+
+    /// <summary>Vedoucí kapely – patří do skupiny <see cref="WellKnownServices.BandLeader"/>. Je vždy zároveň Hudebník.</summary>
+    public const string BandLeader = "VedouciKapely";
 
     /// <summary>Starší – patří do skupiny <see cref="WellKnownServices.Elder"/>.</summary>
     public const string Elder = "Starsi";
@@ -32,10 +35,10 @@ public static class Roles
     public static IReadOnlyList<string> Stored { get; } = [Admin, Member, Serving];
 
     /// <summary>Role, které správce přiděluje.</summary>
-    public static IReadOnlyList<string> Assignable { get; } = [Member, Musician, Serving, Elder, Vicar, Admin];
+    public static IReadOnlyList<string> Assignable { get; } = [Member, Musician, BandLeader, Serving, Elder, Vicar, Admin];
 
     /// <summary>Role, u kterých si kostel sám nastaví, co smí. Správce smí vždy všechno.</summary>
-    public static IReadOnlyList<string> Configurable { get; } = [NonMember, Member, Musician, Serving, Elder, Vicar];
+    public static IReadOnlyList<string> Configurable { get; } = [NonMember, Member, Musician, BandLeader, Serving, Elder, Vicar];
 
     public static bool IsAssignable(string role) => Assignable.Contains(role, StringComparer.Ordinal);
 
@@ -43,6 +46,7 @@ public static class Roles
     public static string? ServiceCodeOf(string role) => role switch
     {
         Musician => WellKnownServices.Musician,
+        BandLeader => WellKnownServices.BandLeader,
         Elder => WellKnownServices.Elder,
         Vicar => WellKnownServices.Vicar,
         _ => null,

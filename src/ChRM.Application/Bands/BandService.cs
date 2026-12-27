@@ -59,7 +59,7 @@ public interface IBandService
     Task RemoveMemberAsync(Guid bandId, Guid personId, CancellationToken cancellationToken);
 }
 
-/// <summary>Modul Kapely: kdo hraje v které kapele a kdo ji vede. Vedoucí je jen označení, práva dávají role.</summary>
+/// <summary>Modul Kapely: kdo hraje v které kapele a kdo ji vede. Korunka určuje vedoucího téhle kapely; když ji dá správce, přidá i roli Vedoucí kapely.</summary>
 internal sealed class BandService(
     IBandRepository bands,
     IPersonRepository people,

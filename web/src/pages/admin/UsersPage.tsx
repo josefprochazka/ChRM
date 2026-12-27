@@ -148,7 +148,8 @@ function UserRow({ user }: { user: AdminUser }) {
               if (derivedRoles.includes(role) && !user.roles.includes(role)) return null
               // Správce má všechna oprávnění – ostatní role mu jen ukážeme zaškrtnuté (neukládají se).
               const implied = role !== 'Admin' && user.roles.includes('Admin')
-              const fixed = implied || derivedRoles.includes(role)
+              // Vedoucí kapely je vždy i Hudebník.
+              const fixed = implied || derivedRoles.includes(role) || (role === 'Hudebnik' && user.roles.includes('VedouciKapely'))
               return (
                 <label key={role} className={fixed ? 'flex items-center gap-2 text-slate-400' : 'flex items-center gap-2'} title={implied ? t('admin.impliedByAdmin') : ownName(role) ? t('admin.roleHintOwn') : t(`admin.roleHint.${role}`)}>
                   <input

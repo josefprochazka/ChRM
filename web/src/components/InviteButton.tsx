@@ -56,7 +56,9 @@ export function InviteButton({ person }: { person: Invitee }) {
       return
     }
     if (role === 'Sluzba' && !on) setServices([])
-    setRoles(on ? [...roles!, role] : roles!.filter((r) => r !== role))
+    // Vedoucí kapely je vždy i Hudebník.
+    const added: Role[] = role === 'VedouciKapely' && !roles!.includes('Hudebnik') ? [role, 'Hudebnik'] : [role]
+    setRoles(on ? [...roles!, ...added] : roles!.filter((r) => r !== role))
   }
   const close = () => setRoles(null)
 
@@ -113,7 +115,7 @@ export function InviteButton({ person }: { person: Invitee }) {
                       type="checkbox"
                       className="mt-0.5 h-5 w-5 shrink-0 accent-indigo-600"
                       checked={isChecked(o.role)}
-                      disabled={invite.isPending || (o.role === 'Sluzba' && roles.includes('Hudebnik'))}
+                      disabled={invite.isPending || (o.role === 'Sluzba' && roles.includes('Hudebnik')) || (o.role === 'Hudebnik' && roles.includes('VedouciKapely'))}
                       onChange={(e) => toggle(o.role, e.target.checked)}
                     />
                     <span>

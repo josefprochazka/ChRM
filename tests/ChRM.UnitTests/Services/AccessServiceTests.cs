@@ -31,6 +31,7 @@ public sealed class AccessServiceTests
         foreach (var service in new[]
         {
             ServiceType.Create(WellKnownServices.Musician, "Hudebník", null),
+            ServiceType.Create(WellKnownServices.BandLeader, "Vedoucí kapely", null, ServiceKind.Leadership),
             ServiceType.Create(WellKnownServices.Elder, "Starší", null, ServiceKind.Leadership),
             ServiceType.Create(WellKnownServices.Vicar, "Vikář", null, ServiceKind.Leadership),
         })

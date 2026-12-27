@@ -29,7 +29,7 @@ public sealed partial class ServiceType : OrganizationScopedEntity
     public ServiceKind Kind { get; private set; }
 
     /// <summary>Přidáním sem člověk získá roli, a tím i práva – smí to jen správce přístupů.</summary>
-    public bool IsGuardedRole => Kind == ServiceKind.Role || Code is WellKnownServices.Elder or WellKnownServices.Vicar;
+    public bool IsGuardedRole => Kind == ServiceKind.Role || Code is WellKnownServices.BandLeader or WellKnownServices.Elder or WellKnownServices.Vicar;
 
     /// <summary>Barva štítku – stejné klíče jako sloupce rozpisu.</summary>
     public string Color { get; private set; } = null!;

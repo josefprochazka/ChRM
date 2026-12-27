@@ -477,7 +477,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     ok: 'Got it',
   },
   membership: { Member: 'Member', NonMember: 'Non-member' },
-  roles: { Neclen: 'Non-member', Clen: 'Member', Hudebnik: 'Musician', Sluzba: 'Servant', Starsi: 'Elder', Vikar: 'Vicar', Admin: 'Admin' },
+  roles: { Neclen: 'Non-member', Clen: 'Member', Hudebnik: 'Musician', VedouciKapely: 'Band leader', Sluzba: 'Servant', Starsi: 'Elder', Vikar: 'Vicar', Admin: 'Admin' },
   forum: {
     title: 'Solomon’s Portico',
     subtitle: 'One chat for everyone in the church. (Acts 5:12)',
@@ -835,6 +835,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
       Neclen: 'Automatically everyone who has access and no other role.',
       Clen: 'The basic role for a regular member.',
       Hudebnik: 'Plays or sings in a band.',
+      VedouciKapely: 'Creates and edits bands. Is always a Musician too.',
       Sluzba: 'Serves in the church (greeter, sound, childcare…). Anyone with a service has it automatically.',
       Starsi: 'Belongs to the elders.',
       Vikar: 'Vicar of the church.',
