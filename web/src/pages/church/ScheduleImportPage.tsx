@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
-import { useApiMutation, useScheduleCandidates } from '../../api/hooks'
 import type { ScheduleImportResult } from '../../api/types'
 import { useAppAbility } from '../../auth/authContext'
 import { RequireAbility } from '../../auth/guards'
-import { Badge, Button, Card, ErrorMessage, FilePicker, PageHeader, Select, Textarea, Toggle, cx } from '../../components/ui'
-import { formatDate, fullName } from '../../lib/labels'
+import { Badge, Button, Card, ErrorMessage, FilePicker, PageHeader, Textarea, Toggle, cx } from '../../components/ui'
+import { UnknownNames } from '../../components/UnknownNames'
+import { formatDate } from '../../lib/labels'
 
 /** Průvodce přenosem rozpisu ze sheetu: 1) vložit / nahrát, 2) náhled, 3) import. */
 export function ScheduleImportPage() {
@@ -26,8 +26,6 @@ export function ScheduleImportPage() {
   const [busy, setBusy] = useState(false)
 
   const queryClient = useQueryClient()
-  const candidates = useScheduleCandidates((preview?.unknownNames.length ?? 0) > 0)
-  const assign = useApiMutation((v: { name: string; personId: string }) => api.post('/api/schedule/import/alias', v), [['people'], ['person'], ['schedule']])
 
   const send = async (commit: boolean) => {
     setError(null)
@@ -171,32 +169,7 @@ export function ScheduleImportPage() {
                 <p className="flex flex-wrap gap-1">{preview.newPeople.map((n) => <Badge key={n} color="green">{n}</Badge>)}</p>
               </>
             )}
-            {preview.unknownNames.length > 0 && (
-              <>
-                <h3 className="mt-5 mb-1 text-sm font-semibold">{t('import.unknown')}</h3>
-                <p className="mb-2 text-xs text-slate-500">{t('import.unknownHint')}</p>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {preview.unknownNames.map((name) => (
-                    <li key={name} className="flex items-center gap-2 text-sm">
-                      <span className="w-24 shrink-0 truncate font-medium" title={name}>{name}</span>
-                      <Select
-                        value=""
-                        aria-label={`${t('import.whoIs')} ${name}`}
-                        disabled={busy || assign.isPending}
-                        onChange={async (e) => {
-                          await assign.mutateAsync({ name, personId: e.target.value })
-                          await send(false)
-                        }}
-                      >
-                        <option value="">{t('import.keepText')}</option>
-                        {(candidates.data ?? []).map((p) => <option key={p.id} value={p.id}>{fullName(p)}</option>)}
-                      </Select>
-                    </li>
-                  ))}
-                </ul>
-                <ErrorMessage error={assign.error} />
-              </>
-            )}
+            <UnknownNames names={preview.unknownNames} disabled={busy} onAssigned={() => send(false)} />
             {preview.warnings.length > 0 && (
               <ul className={cx('mt-4 space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-900')}>
                 {preview.warnings.map((w) => <li key={w}>{w}</li>)}

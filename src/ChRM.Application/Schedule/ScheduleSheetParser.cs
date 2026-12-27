@@ -87,6 +87,26 @@ internal static partial class ScheduleSheetParser
     }
 
     /// <summary>
+    /// Jeden vložený řádek doplní nadpisy sloupců: buď je má u sebe (vložené i s nadpisy), nebo se vezmou ty zapamatované.
+    /// </summary>
+    public static IReadOnlyList<string[]> WithHeader(IReadOnlyList<string[]> rows, IReadOnlyList<string[]> header, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(header);
+        var hasOwnHeader = rows.Count > 0 && rows[0].Length > 0 && ParseDate(rows[0][0], today) is null;
+        if (hasOwnHeader)
+        {
+            return rows;
+        }
+
+        return header.Count == 1 && header[0].Length > 1 && ParseDate(header[0][0], today) is null
+            ? [header[0], .. rows]
+            : throw new DomainException(L.T(
+                "Vlož i řádek s nadpisy sloupců (jeden řádek, první sloupec Datum).",
+                "Paste the row with column titles too (one row, the first column is the date)."));
+    }
+
+    /// <summary>
     /// Rozdělí buňku na jména. Když v ní je něco víc než jména (St:, poznámka v závorce, „besídka“),
     /// vrátí i celý text jako poznámku, ať se nic neztratí.
     /// </summary>

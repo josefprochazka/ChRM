@@ -142,6 +142,9 @@ public sealed class ScheduleColumnsController(IScheduleColumnService columns) : 
 
 public sealed record SchedulePasteRequest(string Text, bool CreateMissingPeople, bool SkipNewColumns = false);
 
+/// <param name="Header">Řádek s nadpisy sheetu (web si ho pamatuje); netřeba, když je vložený spolu s týdnem.</param>
+public sealed record ScheduleWeekRequest(string? Header, string Row, bool Overwrite, bool Commit);
+
 /// <summary>
 /// Přenos rozpisu ze sheetu: buď vložené buňky (Ctrl+C / Ctrl+V), nebo soubor XLSX/CSV. Nejdřív náhled, pak import.
 /// Jde pouštět opakovaně – přenese jen to, co se v sheetu změnilo.
@@ -162,6 +165,12 @@ public sealed class ScheduleImportController(IScheduleImportService import, ITab
     [HttpPost("paste")]
     public Task<ScheduleImportResultDto> Paste(SchedulePasteRequest request, CancellationToken cancellationToken) =>
         import.ImportAsync(reader.Read(request.Text), new(request.CreateMissingPeople, request.SkipNewColumns), cancellationToken);
+
+    /// <summary>Jeden týden ze sheetu – jen správce. Server odmítne víc než jedno datum.</summary>
+    [HttpPost("week")]
+    [HasPermission(Permissions.AccessManage)]
+    public Task<ScheduleImportResultDto> Week(ScheduleWeekRequest request, CancellationToken cancellationToken) =>
+        import.ImportWeekAsync(reader.Read(request.Header ?? string.Empty), reader.Read(request.Row), request.Overwrite, request.Commit, cancellationToken);
 
     [HttpPost("file/preview")]
     [Consumes("multipart/form-data")]

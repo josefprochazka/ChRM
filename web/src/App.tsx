@@ -7,6 +7,7 @@ import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPas
 import { AskRolePage } from './pages/AskRolePage'
 import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/church/ChurchAdminPages'
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
+import { ScheduleWeekPage } from './pages/church/ScheduleWeekPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { EldersPage } from './pages/EldersPage'
 import { ChatPage } from './pages/ChatPage'
@@ -87,6 +88,7 @@ export function App() {
             <Route path="church/requests" element={<JoinRequestsPage />} />
             <Route path="church/columns" element={<ColumnsPage />} />
             <Route path="church/import" element={<ScheduleImportPage />} />
+            <Route path="church/week" element={<ScheduleWeekPage />} />
             <Route path="admin/*" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<NotFound />} />

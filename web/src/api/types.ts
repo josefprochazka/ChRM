@@ -485,6 +485,7 @@ export interface ScheduleImportResult {
   columns: { header: string; columnName: string; isNew: boolean; isSkipped: boolean; kind: ColumnKind }[]
   changes: { date: string; column: string; old: string | null; new: string | null }[]
   warnings: string[]
+  weekCells: { date: string; column: string; current: string | null; sheet: string | null; state: 'New' | 'Changed' | 'Same' | 'Kept' | 'Songs' }[]
 }
 
 // --- Platforma ---

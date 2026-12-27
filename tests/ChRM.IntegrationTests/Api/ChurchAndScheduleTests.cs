@@ -462,6 +462,52 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Admin_adds_exactly_one_week_from_the_sheet_and_other_weeks_stay()
+    {
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        const string range = "/api/schedule?from=2033-03-06&to=2033-03-13";
+        var columns = (await admin.GetJsonAsync<ScheduleDto>(range)).Columns
+            .Where(c => c is { SongSlot: null, Kind: Domain.Schedule.ScheduleColumnKind.People }).Take(3).ToList();
+        var header = $"Datum\t{string.Join('\t', columns.Select(c => c.Name))}";
+        await WriteAsync("2033-03-06", "Ručně");
+        await WriteAsync("2033-03-13", "Další týden");
+
+        // Náhled nic neuloží a řekne, co se stane s každou buňkou.
+        var preview = await WeekAsync("6.3.2033\tZe sheetu 1\tZe sheetu 2\t", commit: false);
+        Assert.Equal([ScheduleWeekCellState.Kept, ScheduleWeekCellState.New], preview.WeekCells.Select(c => c.State));
+        Assert.Equal(("Ručně", "Ze sheetu 1"), (preview.WeekCells[0].Current, preview.WeekCells[0].Sheet));
+        Assert.Equal("Ručně|", await TextsAsync("2033-03-06"));
+
+        await WeekAsync("6.3.2033\tZe sheetu 1\tZe sheetu 2\t", commit: true);
+        Assert.Equal("Ručně|Ze sheetu 2", await TextsAsync("2033-03-06"));
+        await WeekAsync("6.3.2033\tZe sheetu 1\tZe sheetu 2\t", commit: true, overwrite: true);
+        Assert.Equal("Ze sheetu 1|Ze sheetu 2", await TextsAsync("2033-03-06"));
+        Assert.Equal("Další týden|", await TextsAsync("2033-03-13"));
+
+        // Víc týdnů najednou, chybějící nadpisy ani jiná role neprojdou.
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(admin, header, "6.3.2033\tX\tX\n13.3.2033\tX\tX")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(admin, null, "13.3.2033\tX\tX")).StatusCode);
+        using var elder = await factory.LoginAsAsync("vedouci@chrm.local");
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(elder, header, "13.3.2033\tX\tX")).StatusCode);
+        Assert.Equal("Další týden|", await TextsAsync("2033-03-13"));
+
+        async Task<ScheduleImportResultDto> WeekAsync(string row, bool commit, bool overwrite = false) =>
+            await admin.PostJsonAsync<ScheduleImportResultDto>("/api/schedule/import/week", new { header, row, overwrite, commit });
+
+        static Task<HttpResponseMessage> PostAsync(ApiClient client, string? header, string row) =>
+            client.PostAsync("/api/schedule/import/week", new { header, row, overwrite = true, commit = true });
+
+        Task WriteAsync(string date, string text) =>
+            admin.PutAsync("/api/schedule/cells", new { date, columnId = columns[0].Id, personIds = Array.Empty<Guid>(), text });
+
+        async Task<string> TextsAsync(string date)
+        {
+            var day = (await admin.GetJsonAsync<ScheduleDto>(range)).Days.Single(d => d.Date == DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture));
+            return string.Join('|', columns.Take(2).Select(c => day.Cells.SingleOrDefault(x => x.ColumnId == c.Id)?.Text));
+        }
+    }
+
+    [Fact]
     public async Task Member_sees_own_duties_and_subscribes_to_calendar_without_signing_in()
     {
         using var member = await factory.LoginAsAsync("clen@chrm.local");

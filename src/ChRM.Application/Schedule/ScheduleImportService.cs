@@ -15,6 +15,26 @@ public sealed record ScheduleImportColumnDto(string Header, string ColumnName, b
 /// <summary>Buňka, která se od minulého nahrání v sheetu změnila.</summary>
 public sealed record ScheduleImportChangeDto(DateOnly Date, string Column, string? Old, string? New);
 
+public enum ScheduleWeekCellState
+{
+    /// <summary>V appce je prázdno, doplní se.</summary>
+    New,
+
+    /// <summary>Přepíše se tím, co je v sheetu.</summary>
+    Changed,
+
+    Same,
+
+    /// <summary>V appce je ručně vyplněné něco jiného – zůstane.</summary>
+    Kept,
+
+    /// <summary>Písně dne jsou zapsané v Písních, rozpis je bere odtud.</summary>
+    Songs,
+}
+
+/// <summary>Jedna buňka vkládaného týdne: co je teď v appce a co v sheetu.</summary>
+public sealed record ScheduleWeekCellDto(DateOnly Date, string Column, string? Current, string? Sheet, ScheduleWeekCellState State);
+
 public sealed record ScheduleImportResultDto(
     bool Committed,
     int Days,
@@ -27,9 +47,12 @@ public sealed record ScheduleImportResultDto(
     IReadOnlyList<string> UnknownNames,
     IReadOnlyList<ScheduleImportColumnDto> Columns,
     IReadOnlyList<ScheduleImportChangeDto> Changes,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<ScheduleWeekCellDto> WeekCells);
 
-public sealed record ScheduleImportOptions(bool CreateMissingPeople, bool SkipNewColumns);
+/// <param name="SingleWeek">Jen jeden řádek (jedno datum), jinak se neuloží nic. Jen pro správce.</param>
+/// <param name="Overwrite">Přepsat i buňky vyplněné ručně v appce.</param>
+public sealed record ScheduleImportOptions(bool CreateMissingPeople, bool SkipNewColumns, bool SingleWeek = false, bool Overwrite = false);
 
 public sealed record AssignAliasRequest(string Name, Guid PersonId);
 
@@ -39,6 +62,10 @@ public interface IScheduleImportService
     Task<ScheduleImportResultDto> PreviewAsync(IReadOnlyList<string[]> table, ScheduleImportOptions options, CancellationToken cancellationToken);
 
     Task<ScheduleImportResultDto> ImportAsync(IReadOnlyList<string[]> table, ScheduleImportOptions options, CancellationToken cancellationToken);
+
+    /// <summary>Jeden týden ze sheetu (jen správce). Jiných týdnů se nedotkne. Bez <paramref name="commit"/> jen náhled.</summary>
+    Task<ScheduleImportResultDto> ImportWeekAsync(
+        IReadOnlyList<string[]> header, IReadOnlyList<string[]> row, bool overwrite, bool commit, CancellationToken cancellationToken);
 
     /// <summary>„Pepík je Václav Novák“ – jméno ze sheetu si zapamatuje jako přezdívku.</summary>
     Task AssignAliasAsync(AssignAliasRequest request, CancellationToken cancellationToken);
@@ -65,6 +92,14 @@ internal sealed class ScheduleImportService(
 
     public Task<ScheduleImportResultDto> ImportAsync(IReadOnlyList<string[]> table, ScheduleImportOptions options, CancellationToken cancellationToken) =>
         RunAsync(table, options, commit: true, cancellationToken);
+
+    public Task<ScheduleImportResultDto> ImportWeekAsync(
+        IReadOnlyList<string[]> header, IReadOnlyList<string[]> row, bool overwrite, bool commit, CancellationToken cancellationToken) =>
+        RunAsync(
+            ScheduleSheetParser.WithHeader(row, header, clock.Today),
+            new ScheduleImportOptions(CreateMissingPeople: false, SkipNewColumns: true, SingleWeek: true, overwrite),
+            commit,
+            cancellationToken);
 
     public async Task AssignAliasAsync(AssignAliasRequest request, CancellationToken cancellationToken)
     {
@@ -101,6 +136,11 @@ internal sealed class ScheduleImportService(
     {
         ArgumentNullException.ThrowIfNull(table);
         currentUser.EnsurePermission(Permissions.ScheduleSetup);
+        if (options.SingleWeek && !currentUser.IsAdmin())
+        {
+            throw new ForbiddenAccessException();
+        }
+
         if (table.Count > MaxRows)
         {
             throw new DomainException(L.T($"Tabulka může mít nejvýš {MaxRows} řádků.", $"The table can have at most {MaxRows} rows."));
@@ -111,6 +151,13 @@ internal sealed class ScheduleImportService(
         if (sheet.Rows.Count == 0)
         {
             throw new DomainException(L.T("V tabulce nejsou žádné řádky s datem.", "The table has no rows with a date."));
+        }
+
+        if (options.SingleWeek && sheet.Rows.Count > 1)
+        {
+            throw new DomainException(L.T(
+                "Vlož jen jeden týden (jeden řádek). Nic se nezměnilo.",
+                "Paste just one week (one row). Nothing has changed."));
         }
 
         var warnings = sheet.Warnings.ToList();
@@ -136,6 +183,7 @@ internal sealed class ScheduleImportService(
         var existingDays = (await schedule.GetDaysAsync(from, to, cancellationToken)).ToDictionary(d => d.Date);
         var songSync = await SongSync.LoadAsync(songs, currentUser.HasPermission(Permissions.SongsEdit), clock.Today, cancellationToken);
         var changes = new List<ScheduleImportChangeDto>();
+        var weekCells = new List<ScheduleWeekCellDto>();
         int filled = 0, skipped = 0, unchanged = 0;
 
         foreach (var row in sheet.Rows)
@@ -150,6 +198,8 @@ internal sealed class ScheduleImportService(
             {
                 if (column.SongSlot is not null && songsRecorded)
                 {
+                    Report(row.Date, column, null, row.Cells.GetValueOrDefault(index), ScheduleWeekCellState.Songs);
+
                     // Dřívější plán (text) právě nahradil zápis písní.
                     if (commit && songSync.NewPlays.Any(p => p.PlayedOn == row.Date) && day?.FindEntry(column.Id) is { } planned)
                     {
@@ -167,10 +217,15 @@ internal sealed class ScheduleImportService(
                     if (entry is { ImportedText: { } removed })
                     {
                         changes.Add(new ScheduleImportChangeDto(row.Date, column.Name, removed, null));
+                        Report(row.Date, column, entry, null, ScheduleWeekCellState.Changed);
                         if (commit)
                         {
                             day!.RemoveEntry(entry);
                         }
+                    }
+                    else if (entry is { IsEmpty: false })
+                    {
+                        Report(row.Date, column, entry, null, ScheduleWeekCellState.Kept);
                     }
 
                     continue;
@@ -179,15 +234,19 @@ internal sealed class ScheduleImportService(
                 var (personIds, text) = column.Kind == ScheduleColumnKind.People ? ReadPeople(raw) : ([], raw);
                 if (entry is { IsEmpty: false })
                 {
-                    if (entry.ImportedText is null)
+                    var same = entry.Text == text && entry.People.Select(p => p.PersonId).ToHashSet().SetEquals(personIds);
+                    if (entry.ImportedText is null && (same || !options.Overwrite))
                     {
                         skipped++;
+                        Report(row.Date, column, entry, raw, same ? ScheduleWeekCellState.Same : ScheduleWeekCellState.Kept);
                         continue;
                     }
 
-                    if (entry.ImportedText == raw)
+                    // Ze sheetu už jednou přišlo totéž; liší-li se buňka, upravil ji mezitím někdo v appce.
+                    if (entry.ImportedText == raw && (same || !options.Overwrite))
                     {
                         unchanged++;
+                        Report(row.Date, column, entry, raw, same || entry.Text == raw ? ScheduleWeekCellState.Same : ScheduleWeekCellState.Kept);
 
                         // Sheet je stejný, ale mezitím přibyla přezdívka → doplnit člověka k textu.
                         if (commit && entry.Text == raw && personIds.Count > entry.People.Count && entry.People.All(p => personIds.Contains(p.PersonId)))
@@ -199,12 +258,13 @@ internal sealed class ScheduleImportService(
                         continue;
                     }
 
-                    var old = entry.Text ?? string.Join(", ", entry.People.OrderBy(p => p.SortOrder).Select(p => nameById.GetValueOrDefault(p.PersonId)));
-                    changes.Add(new ScheduleImportChangeDto(row.Date, column.Name, old, raw));
+                    changes.Add(new ScheduleImportChangeDto(row.Date, column.Name, Current(entry), raw));
+                    Report(row.Date, column, entry, raw, ScheduleWeekCellState.Changed);
                 }
                 else
                 {
                     filled++;
+                    Report(row.Date, column, null, raw, ScheduleWeekCellState.New);
                 }
 
                 if (commit)
@@ -255,7 +315,19 @@ internal sealed class ScheduleImportService(
                     column?.Kind ?? c.Kind,
                     column is null))],
             changes,
-            warnings);
+            warnings,
+            weekCells);
+
+        string? Current(ScheduleEntry entry) =>
+            entry.Text ?? string.Join(", ", entry.People.OrderBy(p => p.SortOrder).Select(p => nameById.GetValueOrDefault(p.PersonId)));
+
+        void Report(DateOnly date, ScheduleColumn column, ScheduleEntry? entry, string? raw, ScheduleWeekCellState state)
+        {
+            if (options.SingleWeek)
+            {
+                weekCells.Add(new ScheduleWeekCellDto(date, column.Name, entry is null ? null : Current(entry), raw, state));
+            }
+        }
 
         (List<Guid> PersonIds, string? Text) ReadPeople(string raw)
         {

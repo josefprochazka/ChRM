@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeftRight, CalendarPlus, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, Repeat, StickyNote, Table2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CalendarPlus, ClipboardPaste, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, Repeat, StickyNote, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -36,6 +36,7 @@ interface Selection {
 export function SchedulePage() {
   const { t } = useTranslation()
   const { church } = useAuth()
+  const ability = useAppAbility()
   const [from, setFrom] = useState<string | undefined>()
   const to = from ? addDaysIso(from, WINDOW_DAYS) : undefined
   const schedule = useSchedule(from, to)
@@ -91,6 +92,14 @@ export function SchedulePage() {
         subtitle={t('schedule.subtitle')}
         actions={
           <>
+            {/* Dočasně, dokud se rozpis vede i ve starém sheetu. */}
+            {ability.can('manage', 'Access') && (
+              <Link to="/church/week">
+                <Button variant="secondary">
+                  <ClipboardPaste size={16} /> {t('week.title')}
+                </Button>
+              </Link>
+            )}
             {data?.canEdit && (
               <Button variant="secondary" onClick={() => setAdding(true)}>
                 <CalendarPlus size={16} /> {t('schedule.addDay')}
