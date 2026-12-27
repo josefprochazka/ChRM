@@ -17,4 +17,16 @@ public static class GroupAccess
         return user.HasPermission(Permissions.GroupsManage)
             || (user.HasPermission(Permissions.GroupsLead) && group.LeaderPersonId == user.PersonId);
     }
+
+    /// <summary>
+    /// Přidávat a odebírat členy smí správce skupinek a každý, kdo nějakou skupinku vede – i v ostatních skupinkách.
+    /// Plyne to přímo z vedení skupinky, žádné právo k tomu role mít nemusí.
+    /// </summary>
+    public static bool CanEditMembers(ICurrentUser user, IReadOnlyCollection<Guid> ledGroupIds)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(ledGroupIds);
+
+        return user.HasPermission(Permissions.GroupsManage) || ledGroupIds.Count > 0;
+    }
 }

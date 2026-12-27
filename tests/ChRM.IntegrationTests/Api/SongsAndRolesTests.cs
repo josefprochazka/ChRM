@@ -290,12 +290,14 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         using var member = await factory.LoginAsAsync("clen@chrm.local");
         var (personId, email) = await factory.CreateUserAsync("Pavla");
         using var person = await factory.LoginAsAsync(email);
-        var teams = await member.GetJsonAsync<List<TeamDto>>("/api/service-types/teams");
+        // „Kdo je kdo“ má ve výchozím stavu jen správce.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/service-types/teams")).StatusCode);
+        var teams = await admin.GetJsonAsync<List<TeamDto>>("/api/service-types/teams");
         Assert.Equal("starsi", teams.First(t => t.Kind == ServiceKind.Leadership).Code);
 
         // Vedoucí skupinky je jen označení – nic nepřidá.
         Assert.Equal(HttpStatusCode.OK, (await AddAsync("vedouci-skupinky")).StatusCode);
-        Assert.Contains(await TeamAsync(member, "vedouci-skupinky"), p => p.Id == personId);
+        Assert.Contains(await TeamAsync(admin, "vedouci-skupinky"), p => p.Id == personId);
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync("/api/elders/notes")).StatusCode);
 
         // Starší je role – přidáním do seznamu ji člověk hned má, odebráním ztratí.

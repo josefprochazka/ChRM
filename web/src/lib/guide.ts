@@ -6,9 +6,9 @@ export const markGuideSeen = () => localStorage.setItem(key, '1')
 /** Výchozí práva rolí – pro návod otevřený z e-mailu ještě před přihlášením. */
 export const defaultRoleGuide: Record<'Neclen' | 'Clen' | 'Sluzba' | 'Hudebnik', string[]> = {
   Neclen: [],
-  Clen: ['schedule.read', 'songs.read', 'teams.read'],
+  Clen: ['schedule.read', 'songs.read'],
   Sluzba: ['schedule.read'],
-  Hudebnik: ['schedule.read', 'songs.read', 'songs.edit', 'bands.read', 'teams.read'],
+  Hudebnik: ['schedule.read', 'songs.read', 'songs.edit', 'bands.read'],
 }
 
 /** Oprávnění, která v návodu stojí za řeč, v pořadí, jak se ukážou. „Upravovat“ nahradí „vidět“. */

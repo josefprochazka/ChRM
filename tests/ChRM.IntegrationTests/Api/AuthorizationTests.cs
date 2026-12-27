@@ -109,6 +109,34 @@ public sealed class AuthorizationTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Any_group_leader_edits_members_of_every_group_but_not_the_group_itself()
+    {
+        var groupId = await GetDemoGroupIdAsync();
+        var (leaderId, leaderEmail) = await factory.CreateUserAsync("Vede");
+        var (newMemberId, _) = await factory.CreateUserAsync("Novacek");
+        using var admin = await factory.LoginAsAsync("admin@chrm.local");
+        using var leader = await factory.LoginAsAsync(leaderEmail);
+        var member = $"/api/groups/{groupId}/members/{newMemberId}";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await AddAsync()).StatusCode); // zatím nic nevede
+        var own = await admin.PostJsonAsync<GroupDetailDto>("/api/groups", new { name = "Druhá skupinka", leaderPersonId = leaderId });
+
+        Assert.Equal(HttpStatusCode.OK, (await AddAsync()).StatusCode);
+        Assert.Contains((await leader.GetJsonAsync<GroupDetailDto>($"/api/groups/{groupId}")).Members, m => m.PersonId == newMemberId);
+        Assert.Equal(HttpStatusCode.OK, (await leader.DeleteAsync(member)).StatusCode);
+
+        // Zakládat, přejmenovat a rušit skupinky smí dál jen správce, cizí docházku vedoucí nevidí.
+        Assert.Equal(HttpStatusCode.Forbidden, (await leader.PutAsync($"/api/groups/{groupId}", new { name = "Jinak", leaderPersonId = leaderId })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await leader.GetAsync($"/api/groups/{groupId}/attendance")).StatusCode);
+
+        // Zrušením skupinky o to přijde.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/groups/{own.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AddAsync()).StatusCode);
+
+        Task<HttpResponseMessage> AddAsync() => leader.PostAsync($"/api/groups/{groupId}/members", new { personId = newMemberId });
+    }
+
+    [Fact]
     public async Task Leader_of_another_group_cannot_record_attendance()
     {
         var groupId = await GetDemoGroupIdAsync();

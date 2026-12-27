@@ -9,17 +9,18 @@ namespace ChRM.Application.Authorization;
 /// </summary>
 public static class RolePermissions
 {
+    // „Kdo je kdo“ (TeamsRead) má ve výchozím stavu jen správce.
     // Ukázka: výchozí stav „vše zakázáno“ – role dostane jen výslovně vyjmenovaná oprávnění.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
-        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead, Permissions.GroupsRead),
+        [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.GroupsRead),
 
         // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a rozpis.
-        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.TeamsRead),
+        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead),
 
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
-        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.TeamsRead, Permissions.GroupsRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.GroupsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

@@ -48,11 +48,11 @@ internal sealed class GroupService(
         return groups.ListAsync(filter, cancellationToken);
     }
 
-    /// <summary>Celý detail vidí vedoucí skupinky, admin a její členové. Kdo smí skupinky jen vidět, dostane jména bez dalších údajů.</summary>
+    /// <summary>Celý detail vidí vedoucí skupinek, admin a členové této skupinky. Kdo smí skupinky jen vidět, dostane jména bez dalších údajů.</summary>
     public async Task<GroupDetailDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var access = await GetAccessInfoAsync(id, cancellationToken);
-        var full = GroupAccess.CanLead(currentUser, access)
+        var full = await CanEditMembersAsync(cancellationToken)
             || await groups.IsActiveMemberAsync(id, currentUser.PersonId, cancellationToken);
         if (!full && (access.IsArchived || !currentUser.HasPermission(Permissions.GroupsRead)))
         {
@@ -108,7 +108,7 @@ internal sealed class GroupService(
     public async Task<GroupDetailDto> AddMemberAsync(Guid groupId, AddGroupMemberRequest request, CancellationToken cancellationToken)
     {
         await addMemberValidator.ValidateAndThrowAsync(request, cancellationToken);
-        await EnsureCanLeadAsync(groupId, cancellationToken);
+        await EnsureCanEditMembersAsync(groupId, cancellationToken);
 
         if (!await people.ExistsAsync(request.PersonId, cancellationToken))
         {
@@ -124,7 +124,7 @@ internal sealed class GroupService(
 
     public async Task<GroupDetailDto> RemoveMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken)
     {
-        await EnsureCanLeadAsync(groupId, cancellationToken);
+        await EnsureCanEditMembersAsync(groupId, cancellationToken);
 
         var group = await LoadAsync(groupId, cancellationToken);
         group.RemoveMember(personId, clock.Today);
@@ -133,12 +133,15 @@ internal sealed class GroupService(
         return await groups.GetDetailAsync(groupId, cancellationToken) ?? throw new NotFoundException(L.T("Skupinka", "Group"), groupId);
     }
 
-    private async Task EnsureCanLeadAsync(Guid groupId, CancellationToken cancellationToken)
+    private async Task<bool> CanEditMembersAsync(CancellationToken cancellationToken) =>
+        GroupAccess.CanEditMembers(currentUser, await groups.GetLedGroupIdsAsync(currentUser.PersonId, cancellationToken));
+
+    private async Task EnsureCanEditMembersAsync(Guid groupId, CancellationToken cancellationToken)
     {
-        var access = await GetAccessInfoAsync(groupId, cancellationToken);
-        if (!GroupAccess.CanLead(currentUser, access))
+        await GetAccessInfoAsync(groupId, cancellationToken); // neexistující skupinka = 404
+        if (!await CanEditMembersAsync(cancellationToken))
         {
-            throw new ForbiddenAccessException(L.T("Skupinku může upravovat jen její vedoucí nebo admin.", "Only the group leader or an admin can edit the group."));
+            throw new ForbiddenAccessException(L.T("Členy může měnit jen vedoucí skupinky nebo správce.", "Only a group leader or an admin can change members."));
         }
     }
 

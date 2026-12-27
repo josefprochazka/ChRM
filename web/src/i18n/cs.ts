@@ -257,7 +257,7 @@ export const cs = {
       people_directory: 'Seznam lidí',
       teams_read: 'Kdo je kdo',
       groups_read: 'Skupinky a kdo v nich je',
-      groups_lead: 'Svoji skupinku',
+      groups_lead: 'Docházku svojí skupinky',
     },
   },
   soon: {

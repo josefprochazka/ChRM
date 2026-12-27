@@ -12,7 +12,7 @@ public sealed class RolePermissionsTests
     {
         var permissions = RolePermissions.ForRole(Roles.Member);
 
-        Assert.Equal([Permissions.GroupsRead, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.TeamsRead], permissions.Order());
+        Assert.Equal([Permissions.GroupsRead, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead], permissions.Order());
     }
 
     [Fact]
@@ -68,6 +68,12 @@ public sealed class RolePermissionsTests
     public void Nobody_without_role_or_service_sees_anything()
     {
         Assert.Empty(RolePermissions.Effective([Roles.NonMember]));
+    }
+
+    [Fact]
+    public void Only_admin_sees_who_is_who_by_default()
+    {
+        Assert.All(Roles.Configurable, role => Assert.DoesNotContain(Permissions.TeamsRead, RolePermissions.ForRole(role)));
     }
 
     [Fact]
@@ -129,13 +135,21 @@ public sealed class GroupAccessTests
         Assert.False(GroupAccess.CanLead(FakeCurrentUser.Leader(), Group));
 
     [Fact]
+    public void Members_are_edited_by_any_group_leader_and_admin_only()
+    {
+        Assert.True(GroupAccess.CanEditMembers(FakeCurrentUser.Member(), [Guid.CreateVersion7()]));
+        Assert.True(GroupAccess.CanEditMembers(FakeCurrentUser.Admin(), []));
+        Assert.False(GroupAccess.CanEditMembers(FakeCurrentUser.Leader(), []));
+    }
+
+    [Fact]
     public void Admin_can_lead_any_group() =>
         Assert.True(GroupAccess.CanLead(FakeCurrentUser.Admin(), Group));
 
     [Fact]
-    public void Being_set_as_leader_is_not_enough_without_the_permission()
+    public void Being_set_as_leader_is_not_enough_for_attendance_without_the_permission()
     {
-        // Vedoucí je jen označení – zapisovat smí, až když to správce povolí jeho roli.
+        // Členy vedoucí měnit smí, docházku zapisovat smí, až když to správce povolí jeho roli.
         Assert.False(GroupAccess.CanLead(FakeCurrentUser.Member(LeaderId), Group));
     }
 }

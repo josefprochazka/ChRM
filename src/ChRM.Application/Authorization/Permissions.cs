@@ -24,7 +24,7 @@ public static class Permissions
     /// <summary>Zakládání a úpravy všech skupinek, docházka všude.</summary>
     public const string GroupsManage = "groups.manage";
 
-    /// <summary>Vedení skupinky – členové a docházka, ale jen u skupinek, které člověk vede.</summary>
+    /// <summary>Docházka skupinek, které člověk vede. Členy smí měnit každý vedoucí skupinky i bez něj.</summary>
     public const string GroupsLead = "groups.lead";
 
     /// <summary>Poznámky ke všem lidem (bez něj jen u lidí, kterým se člověk věnuje).</summary>
@@ -94,7 +94,7 @@ public static class Permissions
         PeopleImport => L.T("Importuje lidi z CSV", "Import people from CSV"),
         GroupsRead => L.T("Vidí skupinky, kdo v nich je a kdo je vedoucí", "See groups, their members and leaders"),
         GroupsManage => L.T("Spravuje všechny skupinky", "Manage all groups"),
-        GroupsLead => L.T("Zapisuje do skupinky, kterou vede", "Record the group they lead"),
+        GroupsLead => L.T("Zapisuje docházku skupinky, kterou vede", "Record attendance of the group they lead"),
         NotesReadAll => L.T("Vidí poznámky ke všem lidem", "See notes on everyone"),
         CareManage => L.T("Určuje, kdo se komu věnuje", "Assign who cares for whom"),
         ServiceTypesManage => L.T("Upravuje seznam služeb", "Edit the list of services"),
