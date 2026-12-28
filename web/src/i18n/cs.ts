@@ -580,7 +580,7 @@ export const cs = {
   roles: { Neclen: 'Nečlen', Clen: 'Člen', Hudebnik: 'Hudebník', VedouciKapely: 'Vedoucí kapely', Sluzba: 'Služebník', Starsi: 'Starší', Vikar: 'Vikář', Admin: 'Správce' },
   forum: {
     title: 'Šalomounovo sloupoví',
-    subtitle: 'Společný chat pro všechny na Kostele. (Sk 5,12)',
+    subtitle: 'Společný chat pro všechny. (Sk 5,12)',
     none: 'Zatím je tu ticho. Napiš první zprávu!',
     older: 'Starší zprávy',
     placeholder: 'Napiš zprávu…',

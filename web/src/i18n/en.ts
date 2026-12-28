@@ -582,7 +582,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
   roles: { Neclen: 'Non-member', Clen: 'Member', Hudebnik: 'Musician', VedouciKapely: 'Band leader', Sluzba: 'Servant', Starsi: 'Elder', Vikar: 'Vicar', Admin: 'Admin' },
   forum: {
     title: 'Solomon’s Portico',
-    subtitle: 'One chat for everyone in the church. (Acts 5:12)',
+    subtitle: 'One chat for everyone. (Acts 5:12)',
     none: 'It is quiet here. Write the first message!',
     older: 'Older messages',
     placeholder: 'Write a message…',
