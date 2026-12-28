@@ -73,6 +73,10 @@ internal sealed class PlatformAdminService(ChrmDbContext db, ICurrentUser curren
             await db.Groups.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.Notes.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.CareAssignments.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.ElderAgendaItems.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.ElderMeetings.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.ElderCases.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
+            await db.ElderTasks.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.PersonServices.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.AuditLog.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);
             await db.ChatMessages.IgnoreQueryFilters([Filter]).Where(x => x.OrganizationId == churchId).ExecuteDeleteAsync(cancellationToken);

@@ -230,6 +230,8 @@ export interface PermissionInfo {
   area: PermissionArea | null
   /** Zapne se spolu s ním. */
   requires: string[]
+  /** Jde dát jen těmto rolím; null = kterékoli. */
+  onlyRoles: string[] | null
 }
 
 export interface PermissionOverview {
@@ -325,6 +327,80 @@ export interface ChatMessage {
 export interface ChatPage {
   messages: ChatMessage[]
   hasOlder: boolean
+}
+
+/** „Kdo“ ve staršovstvu: všichni, vybraní lidé, nebo jen napsané jméno. */
+export interface ElderWho {
+  everyone: boolean
+  personIds: string[]
+  text: string | null
+}
+
+export interface ElderPerson extends PersonRef {
+  nickname: string | null
+  /** Starší nebo vikář. */
+  isElder: boolean
+  isArchived: boolean
+}
+
+export interface ElderAgendaItem {
+  id: string
+  meetingId: string | null
+  sortOrder: number
+  topic: string | null
+  who: ElderWho
+  comment: string | null
+  minutes: number | null
+  done: boolean
+  decision: string | null
+}
+
+export interface ElderMeeting {
+  id: string
+  date: string
+  /** Minuty od půlnoci (20:00 = 1200). */
+  startMinutes: number
+  items: ElderAgendaItem[]
+}
+
+export interface ElderAgenda {
+  meetings: ElderMeeting[]
+  hasMore: boolean
+  backlog: ElderAgendaItem[]
+}
+
+export type ElderCaseKind = 'Question' | 'Newcomer' | 'Lost'
+
+export interface ElderCase {
+  id: string
+  kind: ElderCaseKind
+  subject: ElderWho
+  responsible: ElderWho
+  step1: ElderWho
+  step2: ElderWho
+  step3: ElderWho
+  note: string | null
+}
+
+export interface ElderTask {
+  id: string
+  date: string
+  who: ElderWho
+  text: string
+  note: string | null
+  done: boolean
+}
+
+export interface ElderImportResult {
+  committed: boolean
+  meetings: number
+  items: number
+  topics: number
+  cases: number
+  tasks: number
+  skipped: number
+  unknownNames: string[]
+  warnings: string[]
 }
 
 export interface ElderNoteListItem {

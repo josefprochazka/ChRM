@@ -138,14 +138,14 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
 
         try
         {
-            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync(url, new { permissions = overview.Permissions.Select(p => p.Key) })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync(url, new { permissions = overview.Permissions.Where(p => p.OnlyRoles is null).Select(p => p.Key) })).StatusCode);
 
-            foreach (var allowed in new[] { "/api/admin/audit", "/api/elders/notes", "/api/people?hasAccess=true", "/api/service-types", "/api/church", "/api/groups" })
+            foreach (var allowed in new[] { "/api/admin/audit", "/api/people?hasAccess=true", "/api/service-types", "/api/church", "/api/groups" })
             {
                 Assert.Equal(HttpStatusCode.OK, (await person.GetAsync(allowed)).StatusCode);
             }
 
-            foreach (var forbidden in new[] { "/api/admin/permissions", "/api/admin/users", "/api/church/join-requests" })
+            foreach (var forbidden in new[] { "/api/admin/permissions", "/api/admin/users", "/api/church/join-requests", "/api/elders/notes" })
             {
                 Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(forbidden)).StatusCode);
             }

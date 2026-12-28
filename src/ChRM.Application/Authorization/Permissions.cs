@@ -51,7 +51,7 @@ public static class Permissions
     /// <summary>Nastavení rozpisu – sloupce, import ze sheetu.</summary>
     public const string ScheduleSetup = "schedule.setup";
 
-    /// <summary>Zápisky ze staršovstva (čtení i psaní).</summary>
+    /// <summary>Celé Staršovstvo: agenda, lidé, úkoly a zápisy (čtení i psaní). Jen starší a vikář.</summary>
     public const string EldersNotes = "elders.notes";
 
     /// <summary>Nastavení kostela – název, pozvánkový odkaz.</summary>
@@ -104,7 +104,7 @@ public static class Permissions
         AccessManage => L.T("Dává přístupy a role", "Grant access and roles"),
         ChurchManage => L.T("Mění nastavení kostela a pozvánkový odkaz", "Change church settings and invite link"),
         AuditRead => L.T("Vidí záznam změn (audit)", "See the audit log"),
-        EldersNotes => L.T("Čte a píše zápisky staršovstva", "Read and write elders’ notes"),
+        EldersNotes => L.T("Má přístup do Staršovstva (agenda, lidé, úkoly, zápisy)", "Has access to Elders (agenda, people, tasks, notes)"),
         SongsRead => L.T("Vidí písně a co se kdy hrálo", "See songs and when they were sung"),
         SongsEdit => L.T("Upravuje písně a co se hrálo", "Edit songs and what was sung"),
         BandsRead => L.T("Vidí kapely", "See bands"),

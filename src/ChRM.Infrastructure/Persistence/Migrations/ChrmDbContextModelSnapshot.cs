@@ -292,6 +292,131 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.ToTable("ChatMessages", (string)null);
                 });
 
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderAgendaItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ImportKey")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<Guid?>("MeetingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Who")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeetingId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("ElderAgendaItems", (string)null);
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ImportKey")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Responsible")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Step1")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Step2")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Step3")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("ElderCases", (string)null);
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderMeeting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("StartMinutes")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("OrganizationId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ElderMeetings", (string)null);
+                });
+
             modelBuilder.Entity("ChRM.Domain.Elders.ElderNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -337,6 +462,49 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "MeetingOn");
 
                     b.ToTable("ElderNotes", (string)null);
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ImportKey")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Who")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("OrganizationId", "Date");
+
+                    b.ToTable("ElderTasks", (string)null);
                 });
 
             modelBuilder.Entity("ChRM.Domain.Groups.AttendanceRecord", b =>
@@ -1508,6 +1676,38 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderAgendaItem", b =>
+                {
+                    b.HasOne("ChRM.Domain.Elders.ElderMeeting", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderCase", b =>
+                {
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderMeeting", b =>
+                {
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ChRM.Domain.Elders.ElderNote", b =>
                 {
                     b.HasOne("ChRM.Domain.People.Person", null)
@@ -1516,6 +1716,15 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ChRM.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Elders.ElderTask", b =>
+                {
                     b.HasOne("ChRM.Domain.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")

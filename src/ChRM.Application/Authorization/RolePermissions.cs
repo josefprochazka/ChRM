@@ -37,7 +37,7 @@ public static class RolePermissions
     /// <summary>Práva role v kostele: vlastní nastavení, jinak výchozí. Správce smí vždy všechno.</summary>
     public static IReadOnlySet<string> ForRole(string role, IReadOnlyDictionary<string, List<string>>? custom) =>
         custom is not null && role != Roles.Admin && custom.TryGetValue(role, out var permissions)
-            ? permissions.Where(PermissionRules.CanGrant).ToHashSet(StringComparer.Ordinal)
+            ? permissions.Where(p => PermissionRules.CanGrantTo(role, p)).ToHashSet(StringComparer.Ordinal)
             : ForRole(role);
 
     /// <summary>Oprávnění po zohlednění vlastních práv rolí – počítá se při každém požadavku.</summary>
@@ -71,6 +71,14 @@ public static class PermissionRules
     /// </summary>
     public static bool CanGrant(string permission) =>
         permission != Permissions.AccessManage && Permissions.All.Contains(permission, StringComparer.Ordinal);
+
+    /// <summary>Staršovstvo nejde povolit nikomu jinému než starším a vikářům (správce ho má vždy).</summary>
+    public static bool CanGrantTo(string role, string permission) =>
+        CanGrant(permission) && (OnlyFor(permission) is not { } roles || roles.Contains(role, StringComparer.Ordinal));
+
+    /// <summary>Role, kterým jediným jde oprávnění dát; null = kterékoli.</summary>
+    public static IReadOnlyList<string>? OnlyFor(string permission) =>
+        permission == Permissions.EldersNotes ? [Roles.Elder, Roles.Vicar] : null;
 
     public static IReadOnlyList<string> RequiredFor(string permission) => Required.GetValueOrDefault(permission) ?? [];
 

@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IServiceTypeRepository, ServiceTypeRepository>();
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<IElderNoteRepository, ElderNoteRepository>();
+        services.AddScoped<IElderBoardRepository, ElderBoardRepository>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<Application.Songs.ISongRepository, SongRepository>();
         services.AddScoped<Application.Bands.IBandRepository, BandRepository>();

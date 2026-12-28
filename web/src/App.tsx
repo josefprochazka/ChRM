@@ -75,9 +75,9 @@ export function App() {
             <Route path="songs" element={<SongsPage />} />
             <Route path="songs/:id" element={<SongPage />} />
             <Route path="bands" element={<BandsPage />} />
-            <Route path="elders" element={<EldersPage />} />
+            <Route path="elders/*" element={<EldersPage />} />
             <Route
-              path="elders/:id"
+              path="elders/notes/:id"
               element={
                 <Suspense fallback={<Spinner />}>
                   <ElderNotePage />

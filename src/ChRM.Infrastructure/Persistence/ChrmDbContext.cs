@@ -52,6 +52,14 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<ElderNote> ElderNotes => Set<ElderNote>();
 
+    public DbSet<ElderMeeting> ElderMeetings => Set<ElderMeeting>();
+
+    public DbSet<ElderAgendaItem> ElderAgendaItems => Set<ElderAgendaItem>();
+
+    public DbSet<ElderCase> ElderCases => Set<ElderCase>();
+
+    public DbSet<ElderTask> ElderTasks => Set<ElderTask>();
+
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     public DbSet<Song> Songs => Set<Song>();

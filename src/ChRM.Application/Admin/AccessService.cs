@@ -88,7 +88,7 @@ internal sealed class AccessService(
         var custom = (await organizations.GetCurrentAsync(cancellationToken)).CustomRolePermissions;
         var permissions = Permissions.All
             .Where(PermissionRules.CanGrant)
-            .Select(p => new PermissionDto(p, Permissions.Describe(p), PermissionAreas.For(p), PermissionRules.RequiredFor(p)))
+            .Select(p => new PermissionDto(p, Permissions.Describe(p), PermissionAreas.For(p), PermissionRules.RequiredFor(p), PermissionRules.OnlyFor(p)))
             .ToList();
         var roles = Roles.Configurable
             .Select(role => (Code: role, Name: (string?)null))
@@ -107,11 +107,11 @@ internal sealed class AccessService(
     {
         currentUser.EnsurePermission(Permissions.AccessManage);
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Permissions?.FirstOrDefault(p => !PermissionRules.CanGrant(p)) is { } forbidden)
+        if (request.Permissions?.FirstOrDefault(p => !PermissionRules.CanGrantTo(role, p)) is { } forbidden)
         {
             throw new DomainException(L.T(
-                $"Tohle oprávnění může mít jen správce: {Permissions.Describe(forbidden)}",
-                $"Only an admin can have this permission: {Permissions.Describe(forbidden)}"));
+                $"Téhle roli tohle oprávnění dát nejde: {Permissions.Describe(forbidden)}",
+                $"This role cannot have this permission: {Permissions.Describe(forbidden)}"));
         }
 
         var church = await organizations.GetCurrentAsync(cancellationToken);

@@ -117,6 +117,16 @@ public sealed class RolePermissionsTests
     }
 
     [Fact]
+    public void Elders_section_is_only_for_elders_and_vicars_even_if_stored_for_someone_else()
+    {
+        Assert.Equal([Roles.Elder, Roles.Vicar], Roles.Configurable.Where(r => PermissionRules.CanGrantTo(r, Permissions.EldersNotes)));
+        Assert.False(PermissionRules.CanGrantTo("vlastni-role", Permissions.EldersNotes));
+
+        var custom = new Dictionary<string, List<string>> { [Roles.Member] = [Permissions.EldersNotes, Permissions.SongsRead], ["vlastni-role"] = [Permissions.EldersNotes] };
+        Assert.Equal([Permissions.SongsRead], RolePermissions.Effective([Roles.Member, "vlastni-role"], custom));
+    }
+
+    [Fact]
     public void Stored_admin_only_permission_is_ignored()
     {
         var custom = new Dictionary<string, List<string>> { [Roles.Elder] = [Permissions.AccessManage, Permissions.SongsRead] };

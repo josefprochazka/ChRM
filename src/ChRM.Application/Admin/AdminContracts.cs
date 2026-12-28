@@ -41,7 +41,8 @@ public sealed record AdminUserDto(
 public sealed record AccountStatusDto(bool HasPassword, bool HasGoogleLogin, bool EmailConfirmed, bool IsLockedOut);
 
 /// <summary>Oprávnění pro obrazovku „Co kdo smí“. Area = nadpis, pod který patří, Requires = co se zapne spolu s ním.</summary>
-public sealed record PermissionDto(string Key, string Description, string? Area, IReadOnlyList<string> Requires);
+/// <param name="OnlyRoles">Jde dát jen těmto rolím; null = kterékoli.</param>
+public sealed record PermissionDto(string Key, string Description, string? Area, IReadOnlyList<string> Requires, IReadOnlyList<string>? OnlyRoles);
 
 /// <summary>Práva role. Name = název vlastní role (vestavěné si překládá web). IsCustom = kostel si je změnil oproti výchozím.</summary>
 public sealed record RolePermissionsDto(string Role, string? Name, bool IsCustom, IReadOnlyList<string> Permissions);

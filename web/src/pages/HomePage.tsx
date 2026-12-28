@@ -6,6 +6,7 @@ import { useMySchedule, useSchedule } from '../api/hooks'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
+import { MyElderTasks } from '../components/MyElderTasks'
 import { Button, Card, Toggle, cx } from '../components/ui'
 import { addDaysIso, cellAsText, formatLongDate, fullName, myNickname, relativeDay, rosterName, todayIso } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
@@ -278,6 +279,7 @@ export function ChurchHomePage() {
       {canSchedule && church.pendingJoinRequests + church.pendingRoleRequests > 0 && requestsTile && <div className="hidden lg:block">{requestsTile}</div>}
 
       {canSchedule && <NextDuty />}
+      {ability.can('read', 'Elders') && <MyElderTasks />}
       {canSchedule && <ThisSunday />}
 
       {/* Dlaždice nahrazují menu na mobilu a tabletu. Na počítači je menu vlevo (bez rozpisu by tam ale stránka byla prázdná). */}

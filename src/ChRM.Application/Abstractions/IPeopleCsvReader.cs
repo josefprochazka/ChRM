@@ -24,4 +24,7 @@ public interface ITableReader
     IReadOnlyList<string[]> Read(string text);
 
     Task<IReadOnlyList<string[]>> ReadAsync(Stream stream, CancellationToken cancellationToken);
+
+    /// <summary>Prvních pár viditelných listů z XLSX (prázdné řádky vynechané).</summary>
+    Task<IReadOnlyList<IReadOnlyList<string[]>>> ReadSheetsAsync(Stream stream, int count, CancellationToken cancellationToken);
 }

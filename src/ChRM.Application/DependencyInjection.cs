@@ -32,6 +32,8 @@ public static class DependencyInjection
         services.AddScoped<LeaderLabels>();
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<IElderNoteService, ElderNoteService>();
+        services.AddScoped<IElderBoardService, ElderBoardService>();
+        services.AddScoped<IElderImportService, ElderImportService>();
         services.AddScoped<Chat.IChatService, Chat.ChatService>();
         services.AddScoped<ISongService, SongService>();
         services.AddScoped<IBandService, BandService>();

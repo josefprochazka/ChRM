@@ -34,8 +34,10 @@ export function PermissionsPage() {
   if (overview.isLoading) return <Spinner />
   if (overview.error) return <ErrorMessage error={overview.error} />
 
-  const { permissions, roles } = overview.data!
+  const { permissions: everything, roles } = overview.data!
   const role = roles.find((r) => r.role === selected) ?? roles[0]
+  // Staršovstvo jde povolit jen starším a vikářům, u ostatních rolí se ani nenabízí.
+  const permissions = everything.filter((p) => !p.onlyRoles || p.onlyRoles.includes(role.role))
   const label = role.name ?? roleLabel[role.role]
   const hint = role.name ? t('admin.roleHintOwn') : t(`admin.roleHint.${role.role}`)
   const saved = new Set(role.permissions)

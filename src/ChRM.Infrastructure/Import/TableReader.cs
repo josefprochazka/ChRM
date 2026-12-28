@@ -37,6 +37,14 @@ internal sealed class TableReader : ITableReader
         return Read(text);
     }
 
+    public async Task<IReadOnlyList<IReadOnlyList<string[]>>> ReadSheetsAsync(Stream stream, int count, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        return XlsxReader.ReadSheets(buffer, count, MaxRows, MaxColumns);
+    }
+
     private static string DetectDelimiter(string text)
     {
         var firstLine = text.Split('\n', 2)[0];

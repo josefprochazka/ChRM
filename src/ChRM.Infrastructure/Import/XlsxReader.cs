@@ -17,13 +17,17 @@ internal static class XlsxReader
 
     public static bool IsXlsx(ReadOnlySpan<byte> start) => start.StartsWith("PK\u0003\u0004"u8);
 
-    public static IReadOnlyList<string[]> Read(Stream stream, int maxRows, int maxColumns)
+    public static IReadOnlyList<string[]> Read(Stream stream, int maxRows, int maxColumns) =>
+        ReadSheets(stream, 1, maxRows, maxColumns)[0];
+
+    /// <summary>Prvních <paramref name="count"/> viditelných listů (může jich být míň, ale aspoň jeden).</summary>
+    public static IReadOnlyList<IReadOnlyList<string[]>> ReadSheets(Stream stream, int count, int maxRows, int maxColumns)
     {
         try
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
             var strings = ReadSharedStrings(zip);
-            return ReadSheet(zip, FirstSheetPath(zip), strings, maxRows, maxColumns);
+            return [.. SheetPaths(zip, count).Select(path => ReadSheet(zip, path, strings, maxRows, maxColumns))];
         }
         catch (Exception e) when (e is InvalidDataException or XmlException or FormatException)
         {
@@ -33,30 +37,32 @@ internal static class XlsxReader
         }
     }
 
-    private static string FirstSheetPath(ZipArchive zip)
+    private static List<string> SheetPaths(ZipArchive zip, int count)
     {
-        string? relationId = null;
+        var relationIds = new List<string?>();
         using (var workbook = Open(zip, "xl/workbook.xml"))
         {
-            while (relationId is null && workbook.Read())
+            while (relationIds.Count < count && workbook.Read())
             {
                 if (IsElement(workbook, "sheet") && (workbook.GetAttribute("state") ?? "visible") == "visible")
                 {
-                    relationId = workbook.GetAttribute("id", "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+                    relationIds.Add(workbook.GetAttribute("id", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"));
                 }
             }
         }
 
+        var targets = new Dictionary<string, string>(StringComparer.Ordinal);
         using var relations = Open(zip, "xl/_rels/workbook.xml.rels");
         while (relations.Read())
         {
-            if (IsElement(relations, "Relationship") && relations.GetAttribute("Id") == relationId && relations.GetAttribute("Target") is { } target)
+            if (IsElement(relations, "Relationship") && relations.GetAttribute("Id") is { } id && relations.GetAttribute("Target") is { } target)
             {
-                return target.StartsWith('/') ? target[1..] : $"xl/{target}";
+                targets[id] = target.StartsWith('/') ? target[1..] : $"xl/{target}";
             }
         }
 
-        throw new InvalidDataException("No worksheet.");
+        List<string> paths = [.. relationIds.OfType<string>().Where(targets.ContainsKey).Select(id => targets[id])];
+        return paths.Count > 0 ? paths : throw new InvalidDataException("No worksheet.");
     }
 
     private static List<string> ReadSharedStrings(ZipArchive zip)

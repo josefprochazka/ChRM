@@ -164,7 +164,7 @@ function NoteDocument({ note }: { note: ElderNote }) {
     try {
       const { id } = await api.post<{ id: string }>('/api/elders/notes', { meetingOn: day, title: copyTitle, body })
       if (keepText) dirty.current = false
-      void navigate(`/elders/${id}`)
+      void navigate(`/elders/notes/${id}`)
     } catch (e) {
       setError(e)
     }
@@ -178,7 +178,7 @@ function NoteDocument({ note }: { note: ElderNote }) {
       await api.delete(`/api/elders/notes/${note.id}`)
       stopped.current = true
       dirty.current = false
-      void navigate('/elders')
+      void navigate('/elders/notes')
     } catch (e) {
       setError(e)
     }
@@ -187,7 +187,7 @@ function NoteDocument({ note }: { note: ElderNote }) {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-3 flex flex-wrap items-center gap-2 print:hidden">
-        <Link to="/elders" className="inline-flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
+        <Link to="/elders/notes" className="inline-flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
           <ArrowLeft size={16} /> {t('elders.title')}
         </Link>
         <SaveInfo state={state} />
