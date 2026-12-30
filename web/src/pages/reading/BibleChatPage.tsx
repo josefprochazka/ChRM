@@ -46,6 +46,7 @@ export function BibleChatPage() {
       <p className="mb-2 text-sm text-slate-600">{t('bible.chatText')}</p>
       <ChatRoom
         path="/api/chat/bible"
+        aboutBible
         queryKey="bible-chat"
         none={t('bible.chatNone')}
         extra={{ passages, translation }}

@@ -29,7 +29,8 @@ public sealed record ChurchMeDto(
     IReadOnlyDictionary<string, IReadOnlyList<string>> RoleGuide,
     IReadOnlyList<ServiceTagDto> Tags,
     string? Nickname,
-    bool ShowNickname);
+    bool ShowNickname,
+    bool RolesChecked);
 
 /// <summary>Moje přezdívka a jestli mě pod ní mají vidět ostatní.</summary>
 public sealed record SetMyNicknameRequest(string? Nickname, bool ShowNickname);
@@ -59,6 +60,9 @@ public interface IMeService
 
     /// <summary>Člověk odklikl informaci o tom, jaké údaje o něm kostel vede.</summary>
     Task AcknowledgePrivacyNoticeAsync(CancellationToken cancellationToken);
+
+    /// <summary>„OK, mám všechno“ – otázka na role se už neukáže.</summary>
+    Task ConfirmRolesAsync(CancellationToken cancellationToken);
 
     Task SetNicknameAsync(SetMyNicknameRequest request, CancellationToken cancellationToken);
 }
@@ -107,7 +111,8 @@ internal sealed class MeService(
                 IReadOnlyList<string> (role) => [.. RolePermissions.Effective([role], church.CustomRolePermissions).Order(StringComparer.Ordinal)]),
             await people.ListTagsAsync(person.Id, cancellationToken),
             person.Nickname,
-            person.ShowNickname);
+            person.ShowNickname,
+            person.RolesCheckedAt is not null);
     }
 
     public async Task<bool> HasServiceAsync(string serviceCode, CancellationToken cancellationToken) =>
@@ -119,6 +124,14 @@ internal sealed class MeService(
         var person = await people.GetAsync(currentUser.PersonId, cancellationToken)
             ?? throw new NotFoundException(L.T("Člověk", "Person"), currentUser.PersonId);
         person.MarkPrivacyNoticeSeen(clock.Now);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ConfirmRolesAsync(CancellationToken cancellationToken)
+    {
+        var person = await people.GetAsync(currentUser.PersonId, cancellationToken)
+            ?? throw new NotFoundException(L.T("Člověk", "Person"), currentUser.PersonId);
+        person.MarkRolesChecked(clock.Now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

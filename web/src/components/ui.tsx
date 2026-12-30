@@ -1,5 +1,5 @@
 import { Check, Copy, Eye, EyeOff, FileUp, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { t } from '../i18n'
@@ -61,7 +61,7 @@ export const Select = ({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   <select {...props} className={cx(fieldClass, 'select-arrow cursor-pointer', className)} />
 )
 
-export const Textarea = ({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
+export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) => (
   <textarea {...props} className={cx(fieldClass, className)} />
 )
 

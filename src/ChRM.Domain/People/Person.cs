@@ -75,6 +75,15 @@ public sealed class Person : OrganizationScopedEntity
     /// <summary>Kdy tu člověk naposledy byl (s přesností na pár minut).</summary>
     public DateTimeOffset? LastSeenAt { get; private set; }
 
+    /// <summary>Kam až člověk dočetl společný chat; prázdné = od svého přidání nic.</summary>
+    public DateTimeOffset? ChatSeenAt { get; private set; }
+
+    /// <summary>Kam až člověk dočetl chat u čtení Bible.</summary>
+    public DateTimeOffset? BibleChatSeenAt { get; private set; }
+
+    /// <summary>Kdy člověk potvrdil, že má všechny role a služby („OK, mám všechno“).</summary>
+    public DateTimeOffset? RolesCheckedAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset? UpdatedAt { get; private set; }
@@ -238,6 +247,8 @@ public sealed class Person : OrganizationScopedEntity
     }
 
     public void MarkPrivacyNoticeSeen(DateTimeOffset now) => PrivacyNoticeSeenAt ??= now;
+
+    public void MarkRolesChecked(DateTimeOffset now) => RolesCheckedAt ??= now;
 
     public string EnsureCalendarToken()
     {

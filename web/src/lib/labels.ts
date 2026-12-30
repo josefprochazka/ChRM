@@ -1,3 +1,4 @@
+import { fullName } from './names'
 import { withBand } from './bandRotation'
 import type { DayOfWeek, ImportRowStatus, MembershipStatus, Role } from '../api/types'
 import { currentLanguage, t } from '../i18n'
@@ -22,9 +23,7 @@ export const sectionLabel = translated<string>('sections')
 
 export const days: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-/** Jméno, jak ho mají vidět ostatní: přezdívka, když si ji člověk nechal ukazovat, jinak jméno a příjmení. */
-export const fullName = (p: { firstName: string; lastName?: string | null; shownAs?: string | null }) =>
-  p.shownAs || (p.lastName ? `${p.firstName} ${p.lastName}` : p.firstName)
+export { fullName }
 
 /** „Barbora Nováková (Babu)“ – kde je potřeba poznat, kdo se pod přezdívkou skrývá. */
 export const nameWithNickname = (p: { firstName: string; lastName?: string | null; nickname?: string | null }) =>

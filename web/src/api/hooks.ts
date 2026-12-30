@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useAuth } from '../auth/authContext'
 import { api, query } from './client'
 import type {
   AdminUser,
+  ChatUnread,
   Band,
   BandRotation,
   SongDetail,
@@ -133,6 +135,12 @@ export const usePlatform = () => useQuery({ queryKey: ['platform'], queryFn: () 
 // --- Písně a kapely ---
 
 export const useSongs = (enabled = true) => useQuery({ queryKey: ['songs'], queryFn: () => api.get<SongListItem[]>('/api/songs'), enabled })
+
+/** Nepřečtené zprávy v obou chatech; hlídá se jen, když je appka vidět. */
+export const useChatUnread = () => {
+  const { church } = useAuth()
+  return useQuery({ queryKey: ['chat-unread', church?.personId], queryFn: () => api.get<ChatUnread>('/api/chat/unread'), enabled: !!church, refetchInterval: 60_000, refetchOnWindowFocus: true }).data
+}
 
 export const useSong = (id: string | undefined) =>
   useQuery({ queryKey: ['song', id], queryFn: () => api.get<SongDetail>(`/api/songs/${id}`), enabled: !!id })

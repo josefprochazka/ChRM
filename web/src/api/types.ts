@@ -45,6 +45,8 @@ export interface ChurchMe {
   tags: ServiceTag[]
   nickname: string | null
   showNickname: boolean
+  /** Potvrdil(a), že má všechny role – otázka na ně se už neukazuje. */
+  rolesChecked: boolean
 }
 
 export interface MyChurch {
@@ -324,6 +326,18 @@ export interface ChatMessage {
   /** Jen v chatu u čtení Bible: k čemu zpráva je a v číslování které Bible. */
   passages: string[]
   translation: string | null
+  /** Označení lidé; v textu je na jejich místě „@[id]“. */
+  mentions: PersonRef[]
+}
+
+export interface Unread {
+  count: number
+  mentions: number
+}
+
+export interface ChatUnread {
+  common: Unread
+  bible: Unread
 }
 
 /** Od nejstarší zprávy po nejnovější. */

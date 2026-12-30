@@ -23,6 +23,15 @@ public sealed class MeController(IMeService me, INoteService notes) : Controller
         return NoContent();
     }
 
+    /// <summary>Potvrdil jsem, že mám všechny role a služby.</summary>
+    [HttpPost("roles-checked")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ConfirmRoles(CancellationToken cancellationToken)
+    {
+        await me.ConfirmRolesAsync(cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Moje přezdívka v tomto kostele a jestli ji ukazovat ostatním.</summary>
     [HttpPut("nickname")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

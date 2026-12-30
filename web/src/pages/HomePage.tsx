@@ -8,6 +8,7 @@ import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
 import { MyElderTasks } from '../components/MyElderTasks'
 import { RoleCheckCard } from '../components/RoleCheckCard'
+import { ChatNews } from '../components/ChatNews'
 import { Button, Card, Toggle, cx } from '../components/ui'
 import { addDaysIso, cellAsText, formatLongDate, fullName, myNickname, relativeDay, rosterName, todayIso } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
@@ -205,6 +206,7 @@ export function HomePage() {
       </div>
 
       <GuideLink />
+      <ChatNews />
 
       <div className="space-y-3">{(visible.length ? visible : apps.slice(0, 1)).map((a) => <div key={a.key}>{a.tile}</div>)}</div>
 
@@ -258,6 +260,7 @@ export function ChurchHomePage() {
       </div>
 
       <GuideLink onlyNew={!waiting} />
+      <ChatNews />
 
       {waiting && (
         <Card className="flex items-start gap-4 border-amber-200 bg-amber-50">

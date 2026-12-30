@@ -1,18 +1,36 @@
 import { Check, Hand } from 'lucide-react'
 import { useState } from 'react'
+import { api } from '../api/client'
+import { useAuth } from '../auth/authContext'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { ChurchMe } from '../api/types'
 import { roleLabel } from '../lib/labels'
 import { tagGivesRole } from '../lib/roles'
-import { Button, Card } from './ui'
+import { viewAs } from '../lib/viewAs'
+import { Button, Card, ErrorMessage } from './ui'
 
-/** „Máš tu všechno, co děláš?“ – kdo má jen část rolí, jinak nepozná, že něco nevidí. Po „Sedí“ se v tomhle zařízení už neukáže. */
+/** „Máš tu všechno, co děláš?“ – kdo má jen část rolí, jinak nepozná, že něco nevidí. Po „OK, mám všechno“ už se nikdy neukáže (pamatuje si to účet). */
 export function RoleCheckCard({ church }: { church: ChurchMe }) {
   const { t } = useTranslation()
-  const key = `chrm.roles.checked.${church.personId}`
-  const [checked, setChecked] = useState(() => localStorage.getItem(key) === '1')
-  if (checked) return null
+  const { reload } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  // Dřív si potvrzení pamatovalo jen zařízení; kdo už klepl, toho se znovu neptat.
+  if (church.rolesChecked || localStorage.getItem(`chrm.roles.checked.${church.personId}`) === '1') return null
+
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.post('/api/me/roles-checked')
+      await reload()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const services = church.tags.filter((tag) => !tagGivesRole(tag)).map((tag) => tag.name)
   // „Služebník“ plyne ze služby, takže vedle ní nic nového neříká.
@@ -38,10 +56,8 @@ export function RoleCheckCard({ church }: { church: ChurchMe }) {
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           variant="secondary"
-          onClick={() => {
-            localStorage.setItem(key, '1')
-            setChecked(true)
-          }}
+          disabled={busy || !!viewAs}
+          onClick={() => void confirm()}
         >
           <Check size={16} /> {t('ask.checkOk')}
         </Button>
@@ -49,6 +65,8 @@ export function RoleCheckCard({ church }: { church: ChurchMe }) {
           <Hand size={16} /> {t('ask.checkMissing')}
         </Link>
       </div>
+      <p className="mt-2 text-xs text-slate-500">{t('ask.checkHint')}</p>
+      <ErrorMessage error={error} />
     </Card>
   )
 }

@@ -37,6 +37,9 @@ import { currentLanguage, setLanguage } from '../i18n'
 import { api } from '../api/client'
 import { fullName, myNickname } from '../lib/labels'
 import { stopViewAs, viewAs } from '../lib/viewAs'
+import type { Unread } from '../api/types'
+import { useChatUnread } from '../api/hooks'
+import { UnreadBadge } from './UnreadBadge'
 import { PrivacyNotice } from './PrivacyNotice'
 import { Avatar, cx } from './ui'
 import { ViewAsBanner } from './ViewAsBanner'
@@ -46,6 +49,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   badge?: number
+  unread?: Unread
   soon?: boolean
   end?: boolean
 }
@@ -62,6 +66,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   const { t } = useTranslation()
   const { me, church } = useAuth()
   const ability = useAppAbility()
+  const unread = useChatUnread()
 
   const home: NavItem = { to: '/', label: t('nav.home'), icon: Home, end: true }
   const groups: NavGroup[] = []
@@ -78,7 +83,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     }
     if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
     // Fórum je pro všechny v kostele, i pro nečleny bez role.
-    items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare })
+    items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare, unread: unread?.common })
     if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
     if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
@@ -151,6 +156,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {item.soon && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{t('common.soon')}</span>}
       {!!item.badge && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{item.badge}</span>}
+      <UnreadBadge unread={item.unread} />
     </NavLink>
   )
 }
@@ -340,6 +346,7 @@ export function Layout() {
   const { church } = useAuth()
   const { bottom } = useNavigation()
   const [drawer, setDrawer] = useState(false)
+  const newMessages = useChatUnread()?.common.count ?? 0
 
 
   return (
@@ -386,7 +393,7 @@ export function Layout() {
           <button type="button" onClick={() => setDrawer(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500">
             <Menu size={21} />
             {t('nav.menu')}
-            {!!church && church.pendingJoinRequests + church.pendingRoleRequests > 0 && <span className="absolute mt-0.5 ml-6 h-2 w-2 rounded-full bg-rose-500" />}
+            {!!church && church.pendingJoinRequests + church.pendingRoleRequests + newMessages > 0 && <span className="absolute mt-0.5 ml-6 h-2 w-2 rounded-full bg-rose-500" />}
           </button>
         </div>
       </nav>

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test tests/songs.test.ts tests/roles.test.ts tests/bandRotation.test.ts tests/noteDoc.test.ts tests/songStats.test.ts tests/bible.test.ts tests/elders.test.ts",
+    "test": "node --test tests/songs.test.ts tests/mentions.test.ts tests/roles.test.ts tests/bandRotation.test.ts tests/noteDoc.test.ts tests/songStats.test.ts tests/bible.test.ts tests/elders.test.ts",
     "typecheck": "tsc -b",
     "preview": "vite preview"
   },

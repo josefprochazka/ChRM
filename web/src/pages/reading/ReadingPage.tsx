@@ -1,6 +1,8 @@
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Route, Routes } from 'react-router'
+import { useChatUnread } from '../../api/hooks'
+import { UnreadBadge } from '../../components/UnreadBadge'
 import { Empty, PageHeader, Spinner, cx } from '../../components/ui'
 import { viewAs } from '../../lib/viewAs'
 import { useAuth } from '../../auth/authContext'
@@ -13,6 +15,7 @@ import { PlanPage } from './PlanPage'
 function Tabs({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const { church } = useAuth()
+  const unread = useChatUnread()
   const tab = ({ isActive }: { isActive: boolean }) =>
     cx('flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm font-medium', isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600')
   return (
@@ -27,7 +30,7 @@ function Tabs({ children }: { children: React.ReactNode }) {
         </NavLink>
         {church && (
           <NavLink to="/reading/chat" className={tab}>
-            {t('bible.tabChat')}
+            {t('bible.tabChat')} <span className="ml-1.5 inline-flex"><UnreadBadge unread={unread?.bible} /></span>
           </NavLink>
         )}
       </nav>

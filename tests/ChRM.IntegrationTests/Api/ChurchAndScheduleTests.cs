@@ -156,7 +156,7 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     [Fact]
     public async Task Bible_chat_is_shared_in_the_church_and_separate_from_the_common_one()
     {
-        var (_, authorEmail) = await factory.CreateUserAsync("Ctenar");
+        var (authorId, authorEmail) = await factory.CreateUserAsync("Ctenar");
         var (_, otherEmail) = await factory.CreateUserAsync("Spoluctenar");
         using var author = await factory.LoginAsAsync(authorEmail);
         using var other = await factory.LoginAsAsync(otherEmail);
@@ -171,7 +171,7 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await Send("Mimo", "eng_kjv", "PSA.51:21")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Send("Moc", "csp", "PSA.1", "PSA.2", "PSA.3", "PSA.4", "PSA.5", "PSA.6")).StatusCode);
 
-        var messages = (await Read()).Messages;
+        var messages = (await Read()).Messages.Where(m => m.Author.Id == authorId).ToList();
         Assert.Equal(["K verši", "K desítce", "Jen tak"], messages.Select(m => m.Body));
         Assert.Equal(("csp", "PSA.51:21"), (messages[0].Translation, Assert.Single(messages[0].Passages)));
         Assert.Empty(messages[2].Passages);
@@ -185,6 +185,58 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         await founder.PostJsonAsync<MyChurchDto>("/api/churches", new { name = "Jiný sbor", city = "Brno" });
         Assert.Empty((await founder.GetJsonAsync<ChatPageDto>("/api/chat/bible")).Messages);
         Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync($"/api/chat/{messages[0].Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Mentioned_person_sees_unread_messages_until_the_chat_is_opened()
+    {
+        var (markedId, markedEmail) = await factory.CreateUserAsync("Oznaceny");
+        var (_, authorEmail) = await factory.CreateUserAsync("Oznacujici");
+        using var marked = await factory.LoginAsAsync(markedEmail);
+        using var author = await factory.LoginAsAsync(authorEmail);
+        static Task<ChatUnreadDto> Unread(ApiClient who) => who.GetJsonAsync<ChatUnreadDto>("/api/chat/unread");
+        var before = await Unread(marked);
+
+        Assert.Contains(await author.GetJsonAsync<List<PersonRefDto>>("/api/chat/people"), p => p.Id == markedId);
+        var stranger = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await author.PostAsync("/api/chat/bible", new { body = $"Mrkni @[{markedId}] a @[{stranger}]" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await author.PostAsync("/api/chat/bible", new { body = "Bez označení" })).StatusCode);
+
+        var after = await Unread(marked);
+        Assert.Equal((before.Bible.Count + 2, before.Bible.Mentions + 1, before.Common.Count), (after.Bible.Count, after.Bible.Mentions, after.Common.Count));
+        Assert.Equal(0, (await Unread(author)).Bible.Mentions);
+
+        var messages = (await marked.GetJsonAsync<ChatPageDto>("/api/chat/bible")).Messages;
+        Assert.Equal(markedId, Assert.Single(messages[^2].Mentions).Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await marked.PostAsync("/api/chat/seen", new ChatSeenRequest(true, messages[^2].CreatedAt))).StatusCode);
+        Assert.Equal(new UnreadDto(1, 0), (await Unread(marked)).Bible);
+        Assert.Equal(HttpStatusCode.NoContent, (await marked.PostAsync("/api/chat/seen", new ChatSeenRequest(true, messages[^1].CreatedAt))).StatusCode);
+        // Starší čas (opožděné druhé okno) přečtené nevrátí.
+        await marked.PostAsync("/api/chat/seen", new ChatSeenRequest(true, messages[^2].CreatedAt));
+        Assert.Equal(new UnreadDto(0, 0), (await Unread(marked)).Bible);
+    }
+
+    [Fact]
+    public async Task Person_without_a_role_can_mention_only_people_who_already_write()
+    {
+        var (silentId, _) = await factory.CreateUserAsync("Mlcici");
+        var (_, newEmail) = await factory.CreateUserAsync("Novacek", ChRM.Domain.Access.Roles.NonMember);
+        using var newcomer = await factory.LoginAsAsync(newEmail);
+
+        Assert.DoesNotContain(await newcomer.GetJsonAsync<List<PersonRefDto>>("/api/chat/people"), p => p.Id == silentId);
+        await newcomer.PostAsync("/api/chat", new { body = $"Ahoj @[{silentId}]" });
+        Assert.Empty((await newcomer.GetJsonAsync<ChatPageDto>("/api/chat")).Messages[^1].Mentions);
+    }
+
+    [Fact]
+    public async Task Confirmed_roles_stay_confirmed_for_the_account()
+    {
+        var (_, email) = await factory.CreateUserAsync("Mavsechno");
+        using var person = await factory.LoginAsAsync(email);
+
+        Assert.False((await person.GetJsonAsync<MeDto>("/api/account")).Church!.RolesChecked);
+        Assert.Equal(HttpStatusCode.NoContent, (await person.PostAsync("/api/me/roles-checked")).StatusCode);
+        Assert.True((await person.GetJsonAsync<MeDto>("/api/account")).Church!.RolesChecked);
     }
 
     [Fact]

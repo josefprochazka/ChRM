@@ -1,4 +1,5 @@
 using ChRM.Application.Abstractions;
+using ChRM.Application.Authorization;
 using ChRM.Application.Common;
 using ChRM.Application.People;
 using ChRM.Domain.Bible;
@@ -7,7 +8,15 @@ using FluentValidation;
 
 namespace ChRM.Application.Chat;
 
-public sealed record ChatMessageDto(Guid Id, string Body, PersonRefDto Author, DateTimeOffset CreatedAt, IReadOnlyList<string> Passages, string? Translation);
+public sealed record ChatMessageDto(Guid Id, string Body, PersonRefDto Author, DateTimeOffset CreatedAt, IReadOnlyList<string> Passages, string? Translation, IReadOnlyList<PersonRefDto> Mentions);
+
+/// <param name="Mentions">Kolik z nepřečtených zpráv označuje mě.</param>
+public sealed record UnreadDto(int Count, int Mentions);
+
+public sealed record ChatUnreadDto(UnreadDto Common, UnreadDto Bible);
+
+/// <param name="Until">Čas poslední zprávy, kterou mám na obrazovce.</param>
+public sealed record ChatSeenRequest(bool AboutBible, DateTimeOffset Until);
 
 /// <summary>Část chatu, od nejstarší zprávy po nejnovější. <paramref name="HasOlder"/> = před ní jsou ještě další.</summary>
 public sealed record ChatPageDto(IReadOnlyList<ChatMessageDto> Messages, bool HasOlder);
@@ -41,6 +50,14 @@ public interface IChatRepository
     /// <param name="chapter">Jen zprávy k téhle kapitole nebo k jejím veršům.</param>
     Task<IReadOnlyList<ChatMessageDto>> ListAsync(bool aboutBible, string? chapter, DateTimeOffset? before, int count, CancellationToken cancellationToken);
 
+    /// <summary>Lidé s účtem v kostele, které jde označit.</summary>
+    /// <param name="onlyAuthors">Jen ti, kdo už v chatu něco napsali.</param>
+    Task<IReadOnlyList<PersonRefDto>> ListPeopleAsync(bool onlyAuthors, CancellationToken cancellationToken);
+
+    Task<UnreadDto> CountUnreadAsync(bool aboutBible, Guid personId, CancellationToken cancellationToken);
+
+    Task MarkSeenAsync(bool aboutBible, Guid personId, DateTimeOffset until, CancellationToken cancellationToken);
+
     Task<ChatMessage?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     void Add(ChatMessage message);
@@ -59,6 +76,12 @@ public interface IChatService
     Task<Guid> SendAsync(SendChatMessageRequest request, CancellationToken cancellationToken);
 
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PersonRefDto>> ListPeopleAsync(CancellationToken cancellationToken);
+
+    Task<ChatUnreadDto> GetUnreadAsync(CancellationToken cancellationToken);
+
+    Task MarkSeenAsync(ChatSeenRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -98,6 +121,7 @@ internal sealed class ChatService(
     {
         await validator.ValidateAndThrowAsync(request, cancellationToken);
         var message = ChatMessage.Create(request.Body, currentUser.PersonId, clock.Now);
+        await MentionAsync(message, cancellationToken);
         chat.Add(message);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return message.Id;
@@ -112,9 +136,40 @@ internal sealed class ChatService(
                 ? passage.Code
                 : throw new NotFoundException(L.T("Místo v Bibli", "Bible passage"), p)).Distinct().ToList();
         var message = ChatMessage.CreateAboutBible(request.Body, passages, version?.Id, currentUser.PersonId, clock.Now);
+        await MentionAsync(message, cancellationToken);
         chat.Add(message);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return message.Id;
+    }
+
+    /// <summary>
+    /// Koho jde označit. Kdo nesmí vidět lidi ani rozpis (nový člověk bez role), dostane jen ty, kdo už v chatu píšou –
+    /// jinak by se přes zavináč dal vypsat celý kostel.
+    /// </summary>
+    public Task<IReadOnlyList<PersonRefDto>> ListPeopleAsync(CancellationToken cancellationToken) =>
+        chat.ListPeopleAsync(
+            !currentUser.HasPermission(Permissions.PeopleDirectory) && !currentUser.HasPermission(Permissions.ScheduleRead) && !currentUser.HasPermission(Permissions.TeamsRead),
+            cancellationToken);
+
+    public async Task<ChatUnreadDto> GetUnreadAsync(CancellationToken cancellationToken) => new(
+        await chat.CountUnreadAsync(false, currentUser.PersonId, cancellationToken),
+        await chat.CountUnreadAsync(true, currentUser.PersonId, cancellationToken));
+
+    public Task MarkSeenAsync(ChatSeenRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var until = request.Until < clock.Now ? request.Until : clock.Now;
+        return chat.MarkSeenAsync(request.AboutBible, currentUser.PersonId, until.ToUniversalTime(), cancellationToken);
+    }
+
+    private async Task MentionAsync(ChatMessage message, CancellationToken cancellationToken)
+    {
+        var mentioned = ChatMessage.MentionedIn(message.Body);
+        if (mentioned.Count > 0)
+        {
+            var allowed = (await ListPeopleAsync(cancellationToken)).Select(p => p.Id).ToHashSet();
+            message.Mention([.. mentioned.Where(allowed.Contains)]);
+        }
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)

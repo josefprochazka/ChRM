@@ -308,6 +308,11 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("Mentions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("char(36)");
 
@@ -863,10 +868,16 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ArchivedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("BibleChatSeenAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("CalendarToken")
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)")
                         .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<DateTime?>("ChatSeenAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -927,6 +938,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("RolesCheckedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<bool>("ShowNickname")
                         .HasColumnType("tinyint(1)");

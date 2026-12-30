@@ -1,4 +1,5 @@
 using ChRM.Application.Chat;
+using ChRM.Application.People;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ChRM.Api.Controllers;
@@ -32,6 +33,22 @@ public sealed class ChatController(IChatService chat) : ControllerBase
     {
         var id = await chat.SendBibleAsync(request, cancellationToken);
         return Created("/api/chat/bible", new { id });
+    }
+
+    /// <summary>Koho jde v chatu označit zavináčem.</summary>
+    [HttpGet("people")]
+    public Task<IReadOnlyList<PersonRefDto>> People(CancellationToken cancellationToken) => chat.ListPeopleAsync(cancellationToken);
+
+    /// <summary>Kolik mám v obou chatech nepřečtených zpráv.</summary>
+    [HttpGet("unread")]
+    public Task<ChatUnreadDto> Unread(CancellationToken cancellationToken) => chat.GetUnreadAsync(cancellationToken);
+
+    [HttpPost("seen")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Seen(ChatSeenRequest request, CancellationToken cancellationToken)
+    {
+        await chat.MarkSeenAsync(request, cancellationToken);
+        return NoContent();
     }
 
     [HttpDelete("{id:guid}")]
