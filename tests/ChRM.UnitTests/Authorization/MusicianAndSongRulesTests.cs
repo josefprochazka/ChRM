@@ -8,13 +8,15 @@ namespace ChRM.UnitTests.Authorization;
 public sealed class MusicianRulesTests
 {
     [Fact]
-    public void Musician_edits_songs_and_sees_bands_and_schedule_but_not_people()
+    public void Musician_edits_songs_and_the_whole_rota_but_not_people()
     {
         var permissions = RolePermissions.Effective([Roles.Musician]);
 
         Assert.Contains(Permissions.SongsRead, permissions);
         Assert.Contains(Permissions.BandsRead, permissions);
         Assert.Contains(Permissions.ScheduleRead, permissions);
+        Assert.Contains(Permissions.ScheduleEdit, permissions);
+        Assert.DoesNotContain(Permissions.ScheduleSetup, permissions);
         Assert.Contains(Permissions.SongsEdit, permissions);
         Assert.DoesNotContain(Permissions.BandsManage, permissions);
         Assert.DoesNotContain(Permissions.PeopleDirectory, permissions);

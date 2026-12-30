@@ -126,13 +126,13 @@ public sealed class BandsController(IBandService bands, IBandRotationService rot
 
     /// <summary>Nové střídání od dané neděle; dřívější neděle se nemění.</summary>
     [HttpPut("rotation")]
-    [HasPermission(Permissions.BandsSwap)]
+    [HasPermission(Permissions.ScheduleEdit)]
     public Task<BandRotationDto> SetRotation(SetBandRotationRequest request, CancellationToken cancellationToken) =>
         rotation.SetAsync(request, cancellationToken);
 
     /// <summary>Prohodí kapely dvou nedělí, zbytek pořadí běží dál.</summary>
     [HttpPost("rotation/swap")]
-    [HasPermission(Permissions.BandsSwap)]
+    [HasPermission(Permissions.ScheduleEdit)]
     public Task<BandRotationDto> Swap(SwapBandsRequest request, CancellationToken cancellationToken) =>
         rotation.SwapAsync(request, cancellationToken);
 

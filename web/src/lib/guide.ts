@@ -8,7 +8,7 @@ export const defaultRoleGuide: Record<'Neclen' | 'Clen' | 'Sluzba' | 'Hudebnik',
   Neclen: [],
   Clen: ['schedule.read', 'songs.read'],
   Sluzba: ['schedule.read'],
-  Hudebnik: ['schedule.read', 'songs.read', 'songs.edit', 'bands.read'],
+  Hudebnik: ['schedule.read', 'schedule.edit', 'songs.read', 'songs.edit', 'bands.read'],
 }
 
 /** Oprávnění, která v návodu stojí za řeč, v pořadí, jak se ukážou. „Upravovat“ nahradí „vidět“. */

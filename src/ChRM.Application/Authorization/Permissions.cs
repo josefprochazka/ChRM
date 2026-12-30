@@ -45,7 +45,7 @@ public static class Permissions
     /// <summary>Rozpis služeb – čtení (každý člen).</summary>
     public const string ScheduleRead = "schedule.read";
 
-    /// <summary>Rozpis služeb – zapisování lidí a textů do buněk, poznámky ke dnům.</summary>
+    /// <summary>Rozpis služeb – úpravy celé tabulky: lidé, písně, texty, dny i střídání kapel. Po částech se nedává.</summary>
     public const string ScheduleEdit = "schedule.edit";
 
     /// <summary>Nastavení rozpisu – sloupce, import ze sheetu.</summary>
@@ -69,9 +69,6 @@ public static class Permissions
     /// <summary>Zakládání kapel, členové a vedoucí.</summary>
     public const string BandsManage = "bands.manage";
 
-    /// <summary>Střídání kapel v rozpisu: pořadí a prohození dvou nedělí.</summary>
-    public const string BandsSwap = "bands.swap";
-
     /// <summary>„Kdo je kdo“ – kdo patří ke starším, hudebníkům, vedoucím a do služeb (jen jména).</summary>
     public const string TeamsRead = "teams.read";
 
@@ -79,7 +76,7 @@ public static class Permissions
     [
         ScheduleRead, ScheduleEdit, ScheduleSetup,
         SongsRead, SongsEdit,
-        BandsRead, BandsSwap, BandsManage,
+        BandsRead, BandsManage,
         PeopleDirectory, PeopleDetails, NotesReadAll, CareManage,
         GroupsRead, GroupsLead, GroupsManage,
         EldersNotes,
@@ -89,7 +86,7 @@ public static class Permissions
     public static string Describe(string permission) => permission switch
     {
         ScheduleRead => L.T("Vidí rozpis a svoje služby", "See the rota and own duties"),
-        ScheduleEdit => L.T("Plánuje rozpis (lidi, písně)", "Plan the rota (people, songs)"),
+        ScheduleEdit => L.T("Upravuje celý rozpis (lidi, písně, kapely)", "Edit the whole rota (people, songs, bands)"),
         ScheduleSetup => L.T("Nastavuje sloupce a import rozpisu", "Set up rota columns and import"),
         PeopleDirectory => L.T("Vidí seznam lidí", "See the people list"),
         PeopleDetails => L.T("Vidí kontakty a detail lidí", "See contacts and details"),
@@ -108,7 +105,6 @@ public static class Permissions
         SongsRead => L.T("Vidí písně a co se kdy hrálo", "See songs and when they were sung"),
         SongsEdit => L.T("Upravuje písně a co se hrálo", "Edit songs and what was sung"),
         BandsRead => L.T("Vidí kapely", "See bands"),
-        BandsSwap => L.T("Plánuje a prohazuje kapely v rozpisu", "Plan and swap bands in the rota"),
         BandsManage => L.T("Spravuje kapely", "Manage bands"),
         TeamsRead => L.T("Vidí, kdo je kdo (služby a vedení)", "See who is who (services and leadership)"),
         _ => permission,

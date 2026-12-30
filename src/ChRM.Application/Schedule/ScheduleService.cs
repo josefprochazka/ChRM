@@ -42,7 +42,7 @@ public interface IScheduleService
 }
 
 /// <summary>
-/// Rozpis služeb: kdo kdy slouží. Plánuje vedoucí nebo admin, každý člen vidí rozpis, své služby,
+/// Rozpis služeb: kdo kdy slouží. Plánuje hudebník nebo správce, každý člen vidí rozpis, své služby,
 /// může se sám zapsat na volné místo (má-li k tomu službu), dát vědět „nemůžu“ a zapsat si, kdy nebude.
 /// </summary>
 internal sealed class ScheduleService(
@@ -87,7 +87,7 @@ internal sealed class ScheduleService(
             canEdit,
             currentUser.HasPermission(Permissions.ScheduleSetup),
             await schedule.GetMyBandsAsync(currentUser.PersonId, cancellationToken),
-            currentUser.HasPermission(Permissions.BandsSwap),
+            canEdit && currentUser.HasPermission(Permissions.BandsRead),
             await schedule.GetBandColumnIdAsync(cancellationToken));
     }
 

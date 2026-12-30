@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeftRight, CalendarPlus, ClipboardPaste, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, Repeat, StickyNote, Table2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CalendarPlus, ClipboardPaste, ChevronLeft, ChevronRight, LayoutGrid, Maximize2, MessageCircle, Pencil, Repeat, StickyNote, Table2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -10,6 +10,7 @@ import { Button, CopyButton, ErrorMessage, PageHeader, Spinner, Toggle, cx } fro
 import { addDaysIso, cellAsText, formatDayMonth, formatLongDate, formatWeekday, peopleNotInText, rosterName, todayIso } from '../../lib/labels'
 import { paletteFor } from '../../lib/palette'
 import { type BandPlanning, useBandPlanning } from '../../lib/useBandPlanning'
+import { useStoredZoom, useTableZoom } from '../../lib/useTableZoom'
 import { isSongColumn, linkSongs } from '../../lib/songLinks'
 import { AddDayDialog, CellEditor, DayEditor, SongCellEditor } from './ScheduleEditors'
 
@@ -40,12 +41,19 @@ export function SchedulePage() {
   // Období je v adrese – po návratu z písně je člověk tam, kde byl.
   const [params, setParams] = useSearchParams()
   const from = /^\d{4}-\d{2}-\d{2}$/.exec(params.get('from') ?? '')?.[0]
-  const setFrom = (date: string | undefined) => setParams(date ? { from: date } : {}, { replace: true })
+  // Celá obrazovka je taky v adrese: tlačítko Zpět na mobilu ji jen zavře.
+  const full = params.get('full') === '1'
+  const open = (next: { from?: string; full: boolean }, replace = true) =>
+    setParams({ ...(next.from && { from: next.from }), ...(next.full && { full: '1' }) }, { replace })
+  const setFrom = (date: string | undefined) => open({ from: date, full })
   const to = from ? addDaysIso(from, WINDOW_DAYS) : undefined
   const schedule = useSchedule(from, to)
-  const [view, setView] = useState<'table' | 'cards' | null>(() => (localStorage.getItem('chrm.scheduleView') as 'table' | 'cards' | null) ?? null)
-  /** Tlačítka „Prohodit“ a „Pořadí“ u kapel – normálně schovaná, ať je rozpis čistý. */
-  const [editBands, setEditBands] = useState(false)
+  const [storedView, setView] = useState<'table' | 'cards'>(() => (localStorage.getItem('chrm.scheduleView') === 'cards' ? 'cards' : 'table'))
+  // Na celou obrazovku jde jen tabulka.
+  const view = full ? 'table' : storedView
+  const zoom = useStoredZoom()
+  /** Bez režimu úprav se jen čte, ať se na mobilu při posouvání nic neotevře omylem. */
+  const [editing, setEditing] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false)
   const [selected, setSelected] = useState<Selection | null>(null)
   const [dayEdit, setDayEdit] = useState<ScheduleDay | null>(null)
@@ -59,7 +67,8 @@ export function SchedulePage() {
     localStorage.setItem('chrm.scheduleView', next)
   }
 
-  const data = schedule.data
+  const loaded = schedule.data
+  const data = useMemo(() => loaded && { ...loaded, canEdit: loaded.canEdit && editing, canSwapBands: loaded.canSwapBands && editing }, [loaded, editing])
   const today = todayIso()
   const myId = church?.personId
 
@@ -86,11 +95,22 @@ export function SchedulePage() {
     row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [planStart])
 
+  const toggleEditing = () => {
+    setEditing(!editing)
+    setPlanStart(null)
+  }
+
+  // Panel s pořadím kapel potřebuje místo pod tabulkou.
+  const plan = (date: string) => {
+    if (full) open({ from, full: false })
+    setPlanStart(date)
+  }
+
   const shift = (weeks: number) => setFrom(addDaysIso(from ?? data?.from ?? today, weeks * 7))
 
   return (
-    <div className="space-y-4">
-      <PageHeader
+    <div className={full ? 'fixed inset-0 z-40 flex flex-col gap-2 bg-slate-50 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]' : 'space-y-4'}>
+      {!full && <PageHeader
         title={t('schedule.title')}
         subtitle={t('schedule.subtitle')}
         actions={
@@ -108,34 +128,67 @@ export function SchedulePage() {
                 <CalendarPlus size={16} /> {t('schedule.addDay')}
               </Button>
             )}
-            <div className="hidden rounded-lg border border-slate-300 bg-white p-0.5 sm:flex">
-              <button type="button" onClick={() => changeView('table')} className={cx('rounded-md p-1.5', view !== 'cards' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500')} title={t('schedule.tableView')}>
+            <div className="flex rounded-lg border border-slate-300 bg-white p-0.5">
+              <button type="button" onClick={() => changeView('table')} className={cx('rounded-md p-1.5', view === 'table' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500')} title={t('schedule.tableView')} aria-label={t('schedule.tableView')} aria-pressed={view === 'table'}>
                 <Table2 size={18} />
               </button>
-              <button type="button" onClick={() => changeView('cards')} className={cx('rounded-md p-1.5', view === 'cards' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500')} title={t('schedule.cardView')}>
+              <button type="button" onClick={() => changeView('cards')} className={cx('rounded-md p-1.5', view === 'cards' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500')} title={t('schedule.cardView')} aria-label={t('schedule.cardView')} aria-pressed={view === 'cards'}>
                 <LayoutGrid size={18} />
               </button>
             </div>
           </>
         }
-      />
+      />}
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-white px-3 py-2">
+      <div className={cx('flex shrink-0 flex-wrap items-center gap-y-2 rounded-2xl border border-slate-200 bg-white', full ? 'justify-between px-1 py-0.5' : 'justify-between gap-x-1 px-1.5 py-1 sm:justify-start sm:gap-x-6 sm:px-3 sm:py-2')}>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" onClick={() => shift(-8)} className="px-2">
-            <ChevronLeft size={18} /> {t('schedule.earlier')}
+          <Button variant="ghost" onClick={() => shift(-8)} className="px-2" aria-label={t('schedule.earlier')}>
+            <ChevronLeft size={18} /> {!full && t('schedule.earlier')}
           </Button>
           {from && (
             <Button variant="ghost" onClick={() => setFrom(undefined)} className="px-2">
               {t('schedule.now')}
             </Button>
           )}
-          <Button variant="ghost" onClick={() => shift(8)} className="px-2">
-            {t('schedule.later')} <ChevronRight size={18} />
+          <Button variant="ghost" onClick={() => shift(8)} className="px-2" aria-label={t('schedule.later')}>
+            {!full && t('schedule.later')} <ChevronRight size={18} />
           </Button>
         </div>
-        <Toggle checked={onlyMine} onChange={setOnlyMine} label={t('schedule.onlyMine')} />
-        {data?.canSwapBands && data.bandColumnId && <Toggle checked={editBands} onChange={setEditBands} label={t('rotation.edit')} />}
+        {view === 'table' && (
+          <div className="flex items-center">
+            <Button variant="ghost" className="px-2" disabled={!zoom.canZoomOut} onClick={() => zoom.step(-1)} aria-label={t('schedule.zoomOut')} title={t('schedule.zoomOut')}>
+              <ZoomOut size={18} />
+            </Button>
+            <button type="button" onClick={zoom.reset} className={cx('w-11 rounded-md py-1 text-center text-xs text-slate-600 tabular-nums hover:bg-slate-100', !full && 'hidden sm:block')} title={t('schedule.zoomReset')}>
+              {Math.round(zoom.zoom * 100)} %
+            </button>
+            <Button variant="ghost" className="px-2" disabled={!zoom.canZoomIn} onClick={() => zoom.step(1)} aria-label={t('schedule.zoomIn')} title={t('schedule.zoomIn')}>
+              <ZoomIn size={18} />
+            </Button>
+            {!full && (
+              <Button variant="ghost" className="px-2" onClick={() => open({ from, full: true }, false)} aria-label={t('schedule.fullOn')} title={t('schedule.fullOn')}>
+                <Maximize2 size={18} />
+              </Button>
+            )}
+          </div>
+        )}
+        {!full && <Toggle checked={onlyMine} onChange={setOnlyMine} label={t('schedule.onlyMine')} />}
+        {loaded?.canEdit && (
+          <Button
+            variant={editing ? 'primary' : full ? 'ghost' : 'secondary'}
+            className={full ? 'px-2' : 'px-2 sm:px-3'}
+            onClick={toggleEditing}
+            aria-label={t(editing ? 'schedule.editOff' : 'schedule.editOn')}
+            title={t(editing ? 'schedule.editOff' : 'schedule.editOn')}
+          >
+            <Pencil size={16} /> {!full && t(editing ? 'schedule.editOff' : 'schedule.editOn')}
+          </Button>
+        )}
+        {full && (
+          <Button variant="ghost" className="px-2" onClick={() => open({ from, full: false })} aria-label={t('schedule.fullOff')} title={t('schedule.fullOff')}>
+            <X size={20} />
+          </Button>
+        )}
       </div>
 
       {schedule.isLoading && <Spinner />}
@@ -143,20 +196,16 @@ export function SchedulePage() {
 
       {data && days.length === 0 && <p className="py-10 text-center text-slate-500">{onlyMine ? t('schedule.noneMine') : t('schedule.empty')}</p>}
 
-      {data && days.length > 0 && (
-        <>
-          <div className={cx(view === 'cards' ? 'hidden' : 'hidden sm:block')}>
-            <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} editBands={editBands} />
-          </div>
-          <div className={cx(view === 'cards' ? 'block' : 'sm:hidden')}>
-            <ScheduleCards data={data} days={from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={setPlanStart} planning={planning} firstWithoutBand={firstWithoutBand} editBands={editBands} />
-          </div>
-        </>
+      {data && days.length > 0 && view === 'table' && (
+        <ScheduleTable data={data} days={days} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={plan} planning={planning} firstWithoutBand={firstWithoutBand} zoom={zoom.zoom} onZoom={zoom.change} full={full} />
+      )}
+      {data && days.length > 0 && view === 'cards' && (
+        <ScheduleCards data={data} days={from ? days : days.filter((d) => d.date >= today)} myId={myId} onCell={setSelected} onDay={setDayEdit} onSwap={setSwapping} onPlan={plan} planning={planning} firstWithoutBand={firstWithoutBand} />
       )}
 
       {planning && <PlanPanel planning={planning} onClose={() => setPlanStart(null)} />}
 
-      {data?.canEdit && data.columns.length > 0 && (
+      {data?.canEdit && !full && data.columns.length > 0 && (
         <p className="text-center text-xs text-slate-400">{t('schedule.editHint')}</p>
       )}
 
@@ -184,7 +233,6 @@ interface ViewProps {
   onPlan: (date: string) => void
   planning: BandPlanning | null
   firstWithoutBand: string | undefined
-  editBands: boolean
 }
 
 const isSunday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 0
@@ -226,14 +274,13 @@ function CellContent({
   onPlan,
   planning,
   firstWithoutBand,
-  editBands,
 }: {
   data: Schedule
   day: ScheduleDay
   column: ScheduleColumn
   myId?: string
   unavailable: Set<string>
-} & Pick<ViewProps, 'onSwap' | 'onPlan' | 'planning' | 'firstWithoutBand' | 'editBands'>) {
+} & Pick<ViewProps, 'onSwap' | 'onPlan' | 'planning' | 'firstWithoutBand'>) {
   const { t } = useTranslation()
   const cell = day.cells.find((c) => c.columnId === column.id)
   const empty = !cell || (!cell.people.length && !cell.text)
@@ -282,7 +329,7 @@ function CellContent({
         )
       })}
       {cell.text && <CellText text={cell.bandId && cell.people.length ? `(${cell.text})` : cell.text} column={column} />}
-      {cell.bandId && editBands && data.canSwapBands && !planning && day.date >= todayIso() && (
+      {cell.bandId && data.canSwapBands && !planning && day.date >= todayIso() && (
         <span className="flex gap-1">
           <button
             type="button"
@@ -330,7 +377,7 @@ function useSideScroll() {
       const next = {
         left: el.scrollLeft > 1,
         right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
-        dateWidth: el.querySelector('th')?.offsetWidth ?? 0,
+        dateWidth: Math.round(el.querySelector('th')?.getBoundingClientRect().width ?? 0),
       }
       setSide((now) => (now.left === next.left && now.right === next.right && now.dateWidth === next.dateWidth ? now : next))
     }
@@ -351,17 +398,19 @@ function useSideScroll() {
   return { ref, side, move }
 }
 
-const sideButton = 'absolute top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-indigo-700 shadow-md transition hover:bg-indigo-50'
+/** Na mobilu se posouvá prstem, šipky by jen zakrývaly tabulku. */
+const sideButton = 'absolute top-3 z-20 hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-indigo-700 shadow-md transition hover:bg-indigo-50'
 
-function ScheduleTable({ data, days, myId, onCell, onDay, ...band }: ViewProps) {
+function ScheduleTable({ data, days, myId, onCell, onDay, zoom, onZoom, full, ...band }: ViewProps & { zoom: number; onZoom: (zoom: number) => void; full: boolean }) {
   const { t } = useTranslation()
   const unavailable = useUnavailable(data)
   const today = todayIso()
   const nextDay = days.find((d) => d.date >= today)?.date
   const { ref, side, move } = useSideScroll()
+  useTableZoom(ref, zoom, onZoom)
 
   return (
-    <div className="relative">
+    <div className={cx('relative', full && 'min-h-0 flex-1')}>
     {side.left && (
       <button type="button" onClick={() => move(-1)} className={sideButton} style={{ left: side.dateWidth + 8 }} aria-label={t('schedule.columnsLeft')} title={t('schedule.columnsLeft')}>
         <ChevronLeft size={20} />
@@ -372,7 +421,11 @@ function ScheduleTable({ data, days, myId, onCell, onDay, ...band }: ViewProps) 
         <ChevronRight size={20} />
       </button>
     )}
-    <div ref={ref} className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: band.planning ? '45vh' : 'calc(100vh - 13rem)' }}>
+    <div
+      ref={ref}
+      className={cx('touch-pan-x touch-pan-y overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm', full && 'overscroll-contain')}
+      style={{ maxHeight: full ? '100%' : band.planning ? '45vh' : 'calc(100vh - 13rem)' }}
+    >
       <table className="border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -436,7 +489,7 @@ function ScheduleTable({ data, days, myId, onCell, onDay, ...band }: ViewProps) 
                   </td>
                 ))}
                 <td className="border-b border-slate-100 px-1 align-middle">
-                  <span className="opacity-0 transition group-hover:opacity-100">
+                  <span className="opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100">
                     <CopyButton text={whatsAppText(day, data.columns)} label="" variant="ghost" className="px-2" />
                   </span>
                 </td>

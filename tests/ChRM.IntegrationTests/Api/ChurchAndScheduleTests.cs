@@ -248,9 +248,11 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     }
 
     [Fact]
-    public async Task Member_reads_the_rota_but_only_leader_edits_it()
+    public async Task Member_reads_the_rota_but_only_leader_and_musician_edit_it()
     {
-        using var member = await factory.LoginAsAsync("clen@chrm.local");
+        var (_, memberEmail) = await factory.CreateUserAsync("Jenctu", "Clen");
+        using var member = await factory.LoginAsAsync(memberEmail);
+        using var musician = await factory.LoginAsAsync("clen@chrm.local"); // ukázkový člen je i hudebník
         using var leader = await factory.LoginAsAsync("vedouci@chrm.local");
         var schedule = await member.GetJsonAsync<ScheduleDto>("/api/schedule");
         Assert.False(schedule.CanEdit);
@@ -263,6 +265,11 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsync("/api/schedule/cells", cell)).StatusCode);
         var response = await leader.PutAsync("/api/schedule/cells", cell);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        // Hudebník upravuje celou tabulku, ne jen kapely.
+        Assert.True((await musician.GetJsonAsync<ScheduleDto>("/api/schedule")).CanEdit);
+        Assert.Equal(HttpStatusCode.OK, (await musician.PutAsync("/api/schedule/cells", cell)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await musician.PutAsync("/api/schedule/days", new { date, title = "Zkouška", note = (string?)null })).StatusCode);
     }
 
     [Fact]
@@ -394,7 +401,7 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
         Assert.Equal("-ABCAB", await RotaAsync());
         Assert.False((await SwapAsync(0, 3)).IsSuccessStatusCode);
 
-        // Ruční zápis má přednost a pořadí ostatních neposune.
+        // Ruční zápis (i od hudebníka) má přednost a pořadí ostatních neposune.
         var current = await admin.GetJsonAsync<ScheduleDto>("/api/schedule");
         var column = current.Columns.Single(c => c.Name is "Vedoucí kapely" or "Worship leader");
         Assert.Equal(column.Id, current.BandColumnId);
@@ -422,7 +429,7 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
 
         async Task WriteAsync(string? text) => Assert.Equal(
             HttpStatusCode.OK,
-            (await admin.PutAsync("/api/schedule/cells", new { date = Week(2), columnId = column.Id, personIds = Array.Empty<Guid>(), text })).StatusCode);
+            (await musician.PutAsync("/api/schedule/cells", new { date = Week(2), columnId = column.Id, personIds = Array.Empty<Guid>(), text })).StatusCode);
 
         // Poslední písmeno kapely v šesti nedělích od té před začátkem; pomlčka = prázdno.
         async Task<string> RotaAsync()

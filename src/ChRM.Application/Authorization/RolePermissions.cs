@@ -15,12 +15,12 @@ public static class RolePermissions
     {
         [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.GroupsRead),
 
-        // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a rozpis.
-        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsSwap, Permissions.ScheduleRead),
+        // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a upravuje celý rozpis.
+        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.ScheduleEdit),
 
         // Vedoucí kapely je i Hudebník a navíc zakládá a upravuje kapely (k tomu potřebuje vybírat ze seznamu lidí).
         [Roles.BandLeader] = FrozenSet.Create(
-            Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsSwap, Permissions.BandsManage, Permissions.PeopleDirectory, Permissions.ScheduleRead),
+            Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsManage, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.ScheduleEdit),
 
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
@@ -37,7 +37,7 @@ public static class RolePermissions
     /// <summary>Práva role v kostele: vlastní nastavení, jinak výchozí. Správce smí vždy všechno.</summary>
     public static IReadOnlySet<string> ForRole(string role, IReadOnlyDictionary<string, List<string>>? custom) =>
         custom is not null && role != Roles.Admin && custom.TryGetValue(role, out var permissions)
-            ? permissions.Where(p => PermissionRules.CanGrantTo(role, p)).ToHashSet(StringComparer.Ordinal)
+            ? PermissionRules.Complete(permissions.Where(p => PermissionRules.CanGrantTo(role, p))).ToHashSet(StringComparer.Ordinal)
             : ForRole(role);
 
     /// <summary>Oprávnění po zohlednění vlastních práv rolí – počítá se při každém požadavku.</summary>
@@ -51,10 +51,9 @@ public static class PermissionRules
     /// <summary>Co musí mít člověk navíc, aby mu oprávnění k něčemu bylo (upravovat písně nejde bez jejich čtení).</summary>
     private static readonly FrozenDictionary<string, string[]> Required = new Dictionary<string, string[]>
     {
-        [Permissions.ScheduleEdit] = [Permissions.ScheduleRead],
-        [Permissions.ScheduleSetup] = [Permissions.ScheduleRead, Permissions.ScheduleEdit],
+        [Permissions.ScheduleEdit] = [Permissions.ScheduleRead, Permissions.BandsRead],
+        [Permissions.ScheduleSetup] = [Permissions.ScheduleRead, Permissions.ScheduleEdit, Permissions.BandsRead],
         [Permissions.SongsEdit] = [Permissions.SongsRead],
-        [Permissions.BandsSwap] = [Permissions.BandsRead, Permissions.ScheduleRead],
         [Permissions.BandsManage] = [Permissions.BandsRead, Permissions.PeopleDirectory],
         [Permissions.PeopleDetails] = [Permissions.PeopleDirectory],
         [Permissions.PeopleManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
@@ -97,7 +96,7 @@ public static class PermissionAreas
     {
         Permissions.ScheduleRead or Permissions.ScheduleEdit or Permissions.ScheduleSetup => "schedule",
         Permissions.SongsRead or Permissions.SongsEdit => "songs",
-        Permissions.BandsRead or Permissions.BandsSwap or Permissions.BandsManage => "bands",
+        Permissions.BandsRead or Permissions.BandsManage => "bands",
         Permissions.PeopleDirectory or Permissions.PeopleDetails or Permissions.NotesReadAll or Permissions.CareManage => "people",
         Permissions.GroupsRead or Permissions.GroupsLead or Permissions.GroupsManage => "groups",
         Permissions.EldersNotes => "elders",
