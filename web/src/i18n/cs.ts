@@ -287,10 +287,12 @@ export const cs = {
     planOther: 'Chceš jiný plán? Dej vědět správci.',
     progress: '{{read}} z {{total}} kapitol',
     week: 'Týden {{number}} z {{total}}',
+    weekShort: '{{number}}. týden',
     howToRead: 'Jak chceš číst',
     switch: 'Přepnout',
     byDay: {
       name: 'Po dnech',
+      jump: 'Přejít na den',
       current: 'dnes',
       toCurrent: 'Zpět na dnešek',
       previous: 'Předchozí den',
@@ -304,6 +306,7 @@ export const cs = {
     },
     byWeek: {
       name: 'Po týdnech',
+      jump: 'Přejít na týden',
       current: 'tento týden',
       toCurrent: 'Zpět na aktuální týden',
       previous: 'Předchozí týden',

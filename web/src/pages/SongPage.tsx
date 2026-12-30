@@ -13,8 +13,10 @@ import { Badge, Button, Card, CopyButton, ErrorMessage, PageHeader, Spinner, Tog
 import { songKey, songToText, transposeChord } from '../lib/chordpro'
 import { formatDate } from '../lib/labels'
 
-const MIN_FONT = 12
-const MAX_FONT = 32
+/** Velikost písma v procentech; 100 % = 16 px. */
+const BASE_FONT = 16
+const MIN_ZOOM = 70
+const MAX_ZOOM = 200
 const MAX_CAPO = 11
 
 /** Číslo uložené v prohlížeči (velikost písma, transpozice) – každý si to nastaví po svém. */
@@ -43,7 +45,7 @@ function Stepper({ label, value, down, up, onDown, onUp }: { label: string; valu
       <Button variant="secondary" className="px-2" disabled={!onDown} onClick={onDown} aria-label={down} title={down}>
         <Minus size={16} />
       </Button>
-      <span className="min-w-10 text-center font-semibold text-indigo-700" aria-live="polite">
+      <span className="min-w-12 text-center font-semibold whitespace-nowrap text-indigo-700" aria-live="polite">
         {value}
       </span>
       <Button variant="secondary" className="px-2" disabled={!onUp} onClick={onUp} aria-label={up} title={up}>
@@ -69,7 +71,9 @@ export function SongPage() {
   const [editing, setEditing] = useState(false)
   const [semitones, setSemitones] = useStoredNumber(`chrm.song.transpose.${id}`, 0)
   const [capo, setCapo] = useStoredNumber(`chrm.song.capo.${id}`, 0)
-  const [fontSize, setFontSize] = useStoredNumber('chrm.song.font', 16)
+  const [fontSize, setFontSize] = useStoredNumber('chrm.song.font', BASE_FONT)
+  const zoom = Math.round((fontSize / BASE_FONT) * 10) * 10
+  const setZoom = (percent: number) => setFontSize((percent / 100) * BASE_FONT)
   const [chords, setChords] = useStoredNumber('chrm.song.chords', 1)
   const setArchived = useApiMutation((archive: boolean) => api.post(`/api/songs/${id}/${archive ? 'archive' : 'restore'}`), [['songs'], ['song', id]])
 
@@ -139,15 +143,14 @@ export function SongPage() {
                       />
                     </>
                   )}
-                  <div className="flex items-center gap-1">
-                    <span className="mr-1 text-slate-600">{t('songs.fontSize')}</span>
-                    <Button variant="secondary" className="min-w-10 px-2" disabled={fontSize <= MIN_FONT} onClick={() => setFontSize(fontSize - 2)} aria-label={t('songs.fontSmaller')} title={t('songs.fontSmaller')}>
-                      <span className="text-xs leading-5 font-semibold">A</span>
-                    </Button>
-                    <Button variant="secondary" className="min-w-10 px-2" disabled={fontSize >= MAX_FONT} onClick={() => setFontSize(fontSize + 2)} aria-label={t('songs.fontLarger')} title={t('songs.fontLarger')}>
-                      <span className="text-xl leading-5 font-semibold">A</span>
-                    </Button>
-                  </div>
+                  <Stepper
+                    label={t('songs.fontSize')}
+                    value={`${zoom} %`}
+                    down={t('songs.fontSmaller')}
+                    up={t('songs.fontLarger')}
+                    onDown={zoom > MIN_ZOOM ? () => setZoom(zoom - 10) : undefined}
+                    onUp={zoom < MAX_ZOOM ? () => setZoom(zoom + 10) : undefined}
+                  />
                   <Toggle checked={chords === 1} onChange={(on) => setChords(on ? 1 : 0)} label={t('songs.chords')} />
                   <div className="flex flex-wrap gap-2 sm:ml-auto">
                     <CopyButton text={songToText(data.lyrics, { chords: false })} label={t('songs.copyText')} />

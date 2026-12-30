@@ -289,10 +289,12 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     planOther: 'Would you like a different plan? Tell the administrator.',
     progress: '{{read}} of {{total}} chapters',
     week: 'Week {{number}} of {{total}}',
+    weekShort: 'Week {{number}}',
     howToRead: 'How you want to read',
     switch: 'Switch',
     byDay: {
       name: 'By day',
+      jump: 'Go to a day',
       current: 'today',
       toCurrent: 'Back to today',
       previous: 'Previous day',
@@ -306,6 +308,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     },
     byWeek: {
       name: 'By week',
+      jump: 'Go to a week',
       current: 'this week',
       toCurrent: 'Back to the current week',
       previous: 'Previous week',

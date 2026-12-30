@@ -1,4 +1,4 @@
-import { BookOpen, Check, CheckCheck, ChevronLeft, ChevronRight, MessageSquareQuote, Undo2, X } from 'lucide-react'
+import { BookOpen, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, MessageSquareQuote, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -8,6 +8,7 @@ import { chapterPath, passageLabel } from '../../lib/bible'
 import { formatDayMonth, formatWeekday, todayIso } from '../../lib/labels'
 import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
 import { CommentFlow } from './CommentFlow'
+import { PlanJump } from './PlanJump'
 
 /** Hlavní je odškrtávání: klepnutí kamkoli na kapitolu ji odškrtne nebo vrátí. Číst se jde ikonou vpravo. */
 function ChapterRow({ label, chapter, read, onToggle }: { label: string; chapter: string; read: boolean; onToggle: () => void }) {
@@ -39,6 +40,7 @@ export function PlanPage() {
   const byWeek = bookmark?.byWeek ?? false
   const { mutate: moveBookmark } = useMoveBookmark()
   const [commenting, setCommenting] = useState(false)
+  const [jumping, setJumping] = useState(false)
   // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
   const [undo, setUndo] = useState<{ chapters: string[]; read: boolean } | null>(null)
 
@@ -101,25 +103,27 @@ export function PlanPage() {
           <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === 1} onClick={() => go(number - 1)} aria-label={t(`bible.${kind}.previous`)}>
             <ChevronLeft size={20} />
           </Button>
-          <div className="text-center">
-            <p className="text-lg font-semibold">{byWeek ? t('bible.week', { number, total: weeks.length }) : `${formatWeekday(part.from)} ${formatDayMonth(part.from)}`}</p>
-            <p className="text-sm text-slate-500">
+          <button type="button" onClick={() => setJumping(true)} title={t(`bible.${kind}.jump`)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-2 py-1.5 text-center hover:border-indigo-300 hover:bg-slate-50 sm:max-w-72">
+            <span className="flex items-center justify-center gap-1.5 text-lg font-semibold">
+              {byWeek ? t('bible.week', { number, total: weeks.length }) : `${formatWeekday(part.from)} ${formatDayMonth(part.from)}`}
+              <ChevronDown size={18} className="shrink-0 text-indigo-600" />
+            </span>
+            <span className="block text-sm text-slate-500">
               {byWeek ? `${formatDayMonth(part.from)} – ${formatDayMonth(part.to)}` : t('bible.week', { number: part.week.number, total: weeks.length })}
               {number === current && <span className="ml-1.5 font-medium text-indigo-700">{t(`bible.${kind}.current`)}</span>}
-            </p>
-          </div>
+            </span>
+          </button>
           <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === parts.length} onClick={() => go(number + 1)} aria-label={t(`bible.${kind}.next`)}>
             <ChevronRight size={20} />
           </Button>
         </div>
 
-        {current > 0 && number !== current && (
-          <div className="mb-3 text-center">
-            <Button variant="secondary" onClick={() => go(null)}>
-              {t(`bible.${kind}.toCurrent`)}
-            </Button>
-          </div>
-        )}
+        {/* Je tu pořád na stejném místě, i v plánu na jiný rok. */}
+        <div className="mb-3 text-center">
+          <Button variant="secondary" className="min-h-11" disabled={number === current} onClick={() => go(null, currentYear)}>
+            <Undo2 size={16} /> {t(`bible.${kind}.toCurrent`)}
+          </Button>
+        </div>
         {showCatchUp && catchUpFrom && (
           <button type="button" onClick={() => go(firstUnread)} className="mb-3 w-full rounded-xl bg-amber-50 px-3 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
             {t(`bible.${kind}.catchUp`, { week: catchUpFrom.week.number, date: formatDayMonth(catchUpFrom.from) })}
@@ -241,6 +245,19 @@ export function PlanPage() {
             <X size={18} />
           </button>
         </div>
+      )}
+      {jumping && (
+        <PlanJump
+          weeks={weeks}
+          byWeek={byWeek}
+          selected={part.from}
+          read={read}
+          onPick={(next) => {
+            setJumping(false)
+            go(next)
+          }}
+          onClose={() => setJumping(false)}
+        />
       )}
       {commenting && <CommentFlow suggested={chapters} translation={translation} onClose={() => setCommenting(false)} />}
     </div>
