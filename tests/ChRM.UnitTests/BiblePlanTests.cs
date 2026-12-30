@@ -77,11 +77,41 @@ public sealed class BiblePlanTests
     public void Nonsense_passage_is_rejected(string text) => Assert.Null(BiblePassage.Parse(text));
 
     [Fact]
-    public void Differently_numbered_chapters_are_found_in_other_translations()
+    public void Every_Bible_has_all_chapters_and_its_own_plan_covers_them_once()
     {
-        Assert.Equal([(3, 1, int.MaxValue, 0)], HelloAoBibleText.Locate("ces_bible", new ChapterRef("JOL", 3)));
-        Assert.Equal([(2, 28, 32, -27)], HelloAoBibleText.Locate("BSB", new ChapterRef("JOL", 3)));
-        Assert.Equal([(3, 1, 18, 0), (4, 1, 6, 18)], HelloAoBibleText.Locate("ces_bkr", new ChapterRef("MAL", 3)));
+        foreach (var version in BibleVersions.All)
+        {
+            Assert.Equal(1189, BibleBooks.All.Sum(b => version.ChaptersOf(b.Id)));
+            var plan = ReadingPlan.For(2027, version).SelectMany(w => w.NewTestament.Concat(w.OldTestament)).ToList();
+            Assert.Equal(1189, plan.Distinct().Count());
+            Assert.Equal(1189, plan.Count);
+            Assert.All(plan, c => Assert.True(version.Has(c)));
+        }
+    }
+
+    [Theory]
+    [InlineData("csp", "PSA", 51, 21)]
+    [InlineData("eng_kjv", "PSA", 51, 19)]
+    [InlineData("csp", "JOL", 4, 21)]
+    [InlineData("eng_kjv", "JOL", 4, null)]
+    [InlineData("ces_bible", "MAL", 4, null)]
+    [InlineData("ces_bkr", "MAL", 4, 6)]
+    [InlineData("csp", "NEH", 7, 72)]
+    [InlineData("ces_bible", "NEH", 7, 73)]
+    [InlineData("ces_bkr", "NEH", 4, 23)]
+    [InlineData("ces_bible", "JHN", 5, 47)]
+    public void Chapters_have_the_numbering_of_their_Bible(string version, string book, int chapter, int? last) =>
+        Assert.Equal(last, BibleVersions.Find(version)!.LastVerse(new ChapterRef(book, chapter)));
+
+    [Fact]
+    public void Csp_verses_take_the_text_of_the_same_verse_in_the_other_translation()
+    {
+        var nehemiah = new ChapterRef("NEH", 7);
+        Assert.Equal([(nehemiah, 70)], CspText.SourceOf(nehemiah, 69).Sources);
+        Assert.Equal([(nehemiah, 67), (nehemiah, 68)], CspText.SourceOf(nehemiah, 67).Sources);
+        Assert.Equal([(new ChapterRef("JHN", 8), 1)], CspText.SourceOf(new ChapterRef("JHN", 7), 53).Sources);
+        Assert.Equal("ces_bkr", CspText.SourceOf(new ChapterRef("MAT", 17), 21).Translation);
+        Assert.Equal("ces_bible", CspText.SourceOf(new ChapterRef("JHN", 3), 16).Translation);
     }
 
     private static IEnumerable<ChapterRef> Chapters(bool newTestament) =>

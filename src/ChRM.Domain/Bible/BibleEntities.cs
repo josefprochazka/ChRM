@@ -23,6 +23,38 @@ public sealed class BibleReading
         new() { UserId = userId, Year = year, Book = chapter.Book, Chapter = chapter.Chapter, ReadAt = now };
 }
 
+/// <summary>Kde člověk v Bibli skončil a kterou čte – ať na jiném zařízení pokračuje tam, kde přestal.</summary>
+public sealed class BibleBookmark
+{
+    private BibleBookmark()
+    {
+    }
+
+    public Guid UserId { get; private set; }
+
+    public string Translation { get; private set; } = null!;
+
+    /// <summary>Naposledy otevřená kapitola v číslování zvolené Bible („JHN.3“).</summary>
+    public string? LastChapter { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static BibleBookmark Create(Guid userId) => new() { UserId = userId };
+
+    public void Move(BibleVersion version, ChapterRef? chapter, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        if ((chapter ?? (ChapterRef.TryParse(LastChapter, out var last) ? last : null)) is { } current)
+        {
+            // Po přepnutí Bible kapitola nemusí být (Jóel 4 je v KJV Jóel 3).
+            LastChapter = (version.Has(current) ? current : new ChapterRef(current.Book, version.ChaptersOf(current.Book))).ToString();
+        }
+
+        Translation = version.Id;
+        UpdatedAt = now;
+    }
+}
+
 /// <summary>Komentář od AI. Ukládá se, ať se za stejný dotaz neplatí dvakrát. Vidí ho jen ten, kdo si ho vyžádal.</summary>
 public sealed class BibleComment : Entity
 {

@@ -14,13 +14,14 @@ public readonly record struct ChapterRef(string Book, int Chapter)
         chapter = default;
         var parts = text?.Split('.');
         if (parts is not { Length: 2 } || BibleBooks.Find(parts[0]) is not { } book
-            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1 || number > book.Chapters)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var number))
         {
             return false;
         }
 
+        // Stačí, když kapitola je aspoň v jedné Bibli; jestli je v té zvolené, říká BibleVersion.Has.
         chapter = new ChapterRef(book.Id, number);
-        return true;
+        return BibleVersions.All.Any(v => v.Has(new ChapterRef(book.Id, number)));
     }
 }
 
@@ -41,6 +42,15 @@ public static class ReadingPlan
             var monday = DateOnly.FromDateTime(ISOWeek.ToDateTime(year, week, DayOfWeek.Monday));
             return new PlanWeek(week, monday, monday.AddDays(6), newTestament[week - 1], oldTestament[week - 1]);
         })];
+    }
+
+    /// <summary>Stejný plán v číslování jiné Bible: týdny zůstávají, jen Jóel a Malachiáš mají jinak rozdělené kapitoly.</summary>
+    public static IReadOnlyList<PlanWeek> For(int year, BibleVersion version)
+    {
+        var seen = new HashSet<ChapterRef>();
+        List<ChapterRef> Renumber(IEnumerable<ChapterRef> chapters) =>
+            [.. chapters.SelectMany(BibleVersions.Bible21.PiecesOf).Select(version.ChapterOf).Where(seen.Add)];
+        return [.. For(year).Select(w => w with { NewTestament = Renumber(w.NewTestament), OldTestament = Renumber(w.OldTestament) })];
     }
 
     /// <summary>Rok a týden, do kterého den patří (1. ledna může být ještě v posledním týdnu minulého roku).</summary>

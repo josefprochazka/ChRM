@@ -76,6 +76,8 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<BibleReading> BibleReadings => Set<BibleReading>();
 
+    public DbSet<BibleBookmark> BibleBookmarks => Set<BibleBookmark>();
+
     public DbSet<BibleComment> BibleComments => Set<BibleComment>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();

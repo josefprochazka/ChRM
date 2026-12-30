@@ -8,9 +8,13 @@ namespace ChRM.Application.Bible;
 /// <summary>Čtecí plán a komentáře k Bibli. Všechno patří k účtu přihlášeného – nikdo jiný to nevidí, ani správce.</summary>
 public interface IBibleService
 {
-    IReadOnlyList<BibleBookDto> ListBooks();
+    IReadOnlyList<BibleBookDto> ListBooks(string? translation);
 
-    Task<ReadingPlanDto> GetPlanAsync(int? year, CancellationToken cancellationToken);
+    Task<BibleBookmarkDto> GetBookmarkAsync(CancellationToken cancellationToken);
+
+    Task<BibleBookmarkDto> MoveBookmarkAsync(MoveBookmarkRequest request, CancellationToken cancellationToken);
+
+    Task<ReadingPlanDto> GetPlanAsync(int? year, string? translation, CancellationToken cancellationToken);
 
     Task MarkAsync(MarkReadRequest request, CancellationToken cancellationToken);
 
@@ -35,11 +39,39 @@ internal sealed class BibleService(
     IValidator<MarkReadRequest> markValidator,
     IValidator<WriteCommentRequest> commentValidator) : IBibleService
 {
-    public IReadOnlyList<BibleBookDto> ListBooks() =>
-        [.. BibleBooks.All.Select(b => new BibleBookDto(b.Id, b.Name, b.Abbreviation, b.IsNewTestament, b.Chapters))];
-
-    public async Task<ReadingPlanDto> GetPlanAsync(int? year, CancellationToken cancellationToken)
+    public IReadOnlyList<BibleBookDto> ListBooks(string? translation)
     {
+        var version = Version(translation);
+        return [.. BibleBooks.All.Select(b => new BibleBookDto(b.Id, b.Name, b.Abbreviation, b.IsNewTestament, version.ChaptersOf(b.Id)))];
+    }
+
+    public async Task<BibleBookmarkDto> GetBookmarkAsync(CancellationToken cancellationToken)
+    {
+        var bookmark = await bible.FindBookmarkAsync(currentUser.UserId, cancellationToken);
+        return new BibleBookmarkDto(bookmark?.Translation, bookmark?.LastChapter);
+    }
+
+    public async Task<BibleBookmarkDto> MoveBookmarkAsync(MoveBookmarkRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var version = Version(request.Translation);
+        ChapterRef? chapter = null;
+        if (request.LastChapter is not null)
+        {
+            chapter = ChapterRef.TryParse(request.LastChapter, out var parsed) && version.Has(parsed)
+                ? parsed
+                : throw new NotFoundException(L.T("Kapitola", "Chapter"), request.LastChapter);
+        }
+
+        var bookmark = await bible.FindBookmarkAsync(currentUser.UserId, cancellationToken) ?? BibleBookmark.Create(currentUser.UserId);
+        bookmark.Move(version, chapter, clock.Now);
+        await bible.SaveBookmarkAsync(bookmark, cancellationToken);
+        return new BibleBookmarkDto(bookmark.Translation, bookmark.LastChapter);
+    }
+
+    public async Task<ReadingPlanDto> GetPlanAsync(int? year, string? translation, CancellationToken cancellationToken)
+    {
+        var version = Version(translation);
         var (currentYear, currentWeek) = ReadingPlan.WeekOf(clock.Today);
         var planYear = year ?? currentYear;
         if (planYear is < 2020 or > 2100)
@@ -47,39 +79,49 @@ internal sealed class BibleService(
             throw new NotFoundException(L.T("Čtecí plán", "Reading plan"), planYear);
         }
 
-        var read = await bible.ListReadAsync(currentUser.UserId, planYear, cancellationToken);
+        var read = (await bible.ListReadAsync(currentUser.UserId, planYear, cancellationToken)).ToHashSet(StringComparer.Ordinal);
+        var weeks = ReadingPlan.For(planYear, version);
         return new ReadingPlanDto(
+            version.Id,
             planYear,
             currentYear,
             currentWeek,
-            [.. ReadingPlan.For(planYear).Select(w => new PlanWeekDto(
+            [.. weeks.Select(w => new PlanWeekDto(
                 w.Number, w.From, w.To, [.. w.NewTestament.Select(c => c.ToString())], [.. w.OldTestament.Select(c => c.ToString())]))],
-            [.. read.Select(c => c.ToString())]);
+            [.. weeks.SelectMany(w => w.NewTestament.Concat(w.OldTestament)).Where(c => version.PiecesOf(c).All(read.Contains)).Select(c => c.ToString())]);
     }
 
     public async Task MarkAsync(MarkReadRequest request, CancellationToken cancellationToken)
     {
         await markValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var version = Version(request.Translation);
         var chapters = request.Chapters.Select(c => ChapterRef.TryParse(c, out var chapter) ? chapter : default).Distinct().ToList();
+        if (chapters.Find(c => !version.Has(c)) is { Book: not null } unknown)
+        {
+            throw new NotFoundException(L.T("Kapitola", "Chapter"), unknown);
+        }
+
+        var pieces = chapters.SelectMany(version.PiecesOf).Distinct().ToList();
         if (request.Read)
         {
-            await bible.MarkReadAsync(currentUser.UserId, request.Year, chapters, clock.Now, cancellationToken);
+            await bible.MarkReadAsync(currentUser.UserId, request.Year, pieces, clock.Now, cancellationToken);
         }
         else
         {
-            await bible.MarkUnreadAsync(currentUser.UserId, request.Year, chapters, cancellationToken);
+            await bible.MarkUnreadAsync(currentUser.UserId, request.Year, pieces, cancellationToken);
         }
     }
 
     public async Task<BibleChapterDto> GetChapterAsync(string translation, string chapter, CancellationToken cancellationToken)
     {
-        if (!BibleOptions.Translations.Contains(translation) || !ChapterRef.TryParse(chapter, out var reference))
+        var version = Version(translation);
+        if (!ChapterRef.TryParse(chapter, out var reference) || !version.Has(reference))
         {
             throw new NotFoundException(L.T("Kapitola", "Chapter"), chapter);
         }
 
         return new BibleChapterDto(
-            chapter, new BiblePassage(reference, []).Label, translation, await texts.GetChapterAsync(translation, reference, cancellationToken));
+            chapter, new BiblePassage(reference, []).Label, translation, await texts.GetChapterAsync(version, reference, cancellationToken), NumberingNotes.For(version, reference));
     }
 
     public async Task<CommentKeyDto> GetKeyAsync(CancellationToken cancellationToken) =>
@@ -97,6 +139,12 @@ internal sealed class BibleService(
     {
         await commentValidator.ValidateAndThrowAsync(request, cancellationToken);
         var passages = request.Passages.Select(p => BiblePassage.Parse(p)!).DistinctBy(p => p.Code).ToList();
+        var version = Version(request.Translation);
+        if (passages.Find(p => !p.IsIn(version)) is { } outside)
+        {
+            throw NotInBible(outside, version);
+        }
+
         var codes = string.Join(';', passages.Select(p => p.Code));
         var language = L.T("cs", "en");
         var focus = string.IsNullOrWhiteSpace(request.Focus) ? null : request.Focus.Trim();
@@ -123,11 +171,19 @@ internal sealed class BibleService(
         var parts = new List<(string, IEnumerable<BibleVerseDto>)>();
         foreach (var passage in passages)
         {
-            var verses = await texts.GetChapterAsync(request.Translation, passage.Chapter, cancellationToken);
-            parts.Add((passage.Label, passage.Verses.Count == 0 ? verses : verses.Where(v => passage.Verses.Contains(v.Number))));
+            var verses = await texts.GetChapterAsync(version, passage.Chapter, cancellationToken);
+            var chosen = passage.Verses.Count == 0 ? verses : [.. verses.Where(v => passage.Verses.Contains(v.Number))];
+
+            // Do AI smí jít jen přesně to, co člověk vybral – když verš v textu není, radši neposlat nic.
+            if (chosen.Count == 0 || chosen.Count < passage.Verses.Count)
+            {
+                throw NotInBible(passage, version);
+            }
+
+            parts.Add((passage.Label, chosen));
         }
 
-        var prompt = CommentPrompt.User(Label(passages), parts, request.Length, focus);
+        var prompt = CommentPrompt.User(version.Name, Label(passages), parts, request.Length, focus);
         var text = await ai.WriteAsync(key, CommentPrompt.System(L.IsEnglish), prompt, cancellationToken);
         var comment = BibleComment.Create(
             currentUser.UserId, codes, request.Translation, request.Length, language, focus, text, key.Provider, key.IsShared, clock.Now);
@@ -141,6 +197,13 @@ internal sealed class BibleService(
 
     private async Task<int> RemainingAsync(CancellationToken cancellationToken) =>
         Math.Max(0, BibleOptions.SharedKeyDailyLimit - await bible.CountSharedKeyCommentsAsync(currentUser.UserId, clock.Now.AddDays(-1), cancellationToken));
+
+    private static BibleVersion Version(string? translation) =>
+        BibleVersions.Find(translation ?? BibleVersions.Bible21.Id) ?? throw new NotFoundException(L.T("Bible", "Bible"), translation!);
+
+    private static DomainException NotInBible(BiblePassage passage, BibleVersion version) => new(L.T(
+        $"{passage.Label} v Bibli {version.Name} celé není. Nic se neodeslalo, vyber verše znovu.",
+        $"{passage.Label} is not fully present in {version.Name}. Nothing was sent, choose the verses again."));
 
     private static string Label(IEnumerable<BiblePassage> passages) => string.Join("; ", passages.Select(p => p.Label));
 

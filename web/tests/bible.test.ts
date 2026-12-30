@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type BibleBook, chapterFromPath, chapterPath, neighbours, passageCode, passageLabel } from '../src/lib/bible.ts'
+import { type BibleBook, chapterFromPath, chapterPath, neighbours, passageCode, passageLabel, versesOf } from '../src/lib/bible.ts'
 import { parseMarkdown } from '../src/lib/markdown.ts'
 
 const books: BibleBook[] = [
@@ -11,6 +11,7 @@ const books: BibleBook[] = [
 test('vybrané verše se složí do rozsahů bez ohledu na pořadí', () => {
   assert.equal(passageCode('JHN.3', [18, 16, 17, 20]), 'JHN.3:16-18,20')
   assert.equal(passageCode('JHN.3'), 'JHN.3')
+  assert.deepEqual(versesOf('16-18,20'), [16, 17, 18, 20])
   assert.equal(passageLabel('JHN.3:16-18,20', books, 'cs'), 'Jan 3,16–18.20')
   assert.equal(passageLabel('JHN.3:16-18,20', books, 'en'), 'Jan 3:16–18, 20')
 })

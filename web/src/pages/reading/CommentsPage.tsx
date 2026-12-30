@@ -1,12 +1,13 @@
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { ChevronDown, MessageSquareQuote, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { useApiMutation } from '../../api/hooks'
 import { Button, CopyButton, Empty, ErrorMessage, Spinner, cx } from '../../components/ui'
 import { formatDate } from '../../lib/labels'
-import { type BibleComment, useCommentKey, useComments } from './bibleApi'
+import { type BibleComment, translationName, useBookmark, useCommentKey, useComments, useTranslationChoice } from './bibleApi'
 import { CommentText } from './CommentDialog'
+import { CommentFlow } from './CommentFlow'
 import { KeyHelp } from './KeyHelp'
 
 export function CommentCard({ comment }: { comment: BibleComment }) {
@@ -19,7 +20,7 @@ export function CommentCard({ comment }: { comment: BibleComment }) {
         <span className="min-w-0 flex-1">
           <span className={cx('block font-semibold', !open && 'truncate')}>{comment.label}</span>
           <span className="block truncate text-xs text-slate-500">
-            {formatDate(comment.createdAt)} · {t(`bible.lengths.${comment.length}`)}
+            {formatDate(comment.createdAt)} · {translationName(comment.translation)} · {t(`bible.lengths.${comment.length}`)}
             {comment.focus && ` · ${comment.focus}`}
           </span>
         </span>
@@ -45,13 +46,20 @@ export function CommentsPage() {
   const { t } = useTranslation()
   const comments = useComments()
   const key = useCommentKey()
+  const [translation] = useTranslationChoice()
+  const last = useBookmark().data?.lastChapter
+  const [writing, setWriting] = useState(false)
   if (comments.error) return <ErrorMessage error={comments.error} />
   if (!comments.data) return <Spinner />
   return (
     <div className="space-y-3">
+      <Button className="min-h-12 w-full sm:w-auto" onClick={() => setWriting(true)}>
+        <MessageSquareQuote size={17} /> {t('bible.newComment')}
+      </Button>
       <p className="text-sm text-slate-600">{t('bible.commentsText')}</p>
       {key.data?.source === 'none' && <KeyHelp />}
       {comments.data.length === 0 ? <Empty>{t('bible.noComments')}</Empty> : comments.data.map((c) => <CommentCard key={c.id} comment={c} />)}
+      {writing && <CommentFlow suggested={last ? [last] : []} translation={translation} onClose={() => setWriting(false)} />}
     </div>
   )
 }

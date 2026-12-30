@@ -19,7 +19,7 @@ public sealed record BiblePassage(ChapterRef Chapter, IReadOnlyList<int> Verses)
             return new BiblePassage(chapter, []);
         }
 
-        var last = BibleBooks.Find(chapter.Book)!.Verses[chapter.Chapter - 1];
+        var last = BibleVersions.All.Max(v => v.LastVerse(chapter) ?? 0);
         var verses = new SortedSet<int>();
         foreach (var range in parts[1].Split(','))
         {
@@ -34,6 +34,9 @@ public sealed record BiblePassage(ChapterRef Chapter, IReadOnlyList<int> Verses)
 
         return new BiblePassage(chapter, [.. verses]);
     }
+
+    /// <summary>Je celý úsek v téhle Bibli? (Jóel 4 ani Žalm 51,21 v KJV nejsou.)</summary>
+    public bool IsIn(BibleVersion version) => version.LastVerse(Chapter) is { } last && Verses.All(v => v <= last);
 
     /// <summary>Zápis pro uložení a porovnávání – stejný výběr má vždy stejný text.</summary>
     public string Code => Verses.Count == 0 ? Chapter.ToString() : $"{Chapter}:{string.Join(',', Ranges("-"))}";

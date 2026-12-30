@@ -10,7 +10,36 @@ namespace ChRM.Infrastructure.Bible;
 /// <summary>Free Use Bible API (bible.helloao.org) – zdarma a bez klíče. Text se drží v paměti, ať se nestahuje pořád dokola.</summary>
 internal sealed partial class HelloAoBibleText(HttpClient http, IMemoryCache cache) : IBibleTextSource
 {
-    public async Task<IReadOnlyList<BibleVerseDto>> GetChapterAsync(string translation, ChapterRef chapter, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<BibleVerseDto>> GetChapterAsync(BibleVersion version, ChapterRef chapter, CancellationToken cancellationToken)
+    {
+        if (version != BibleVersions.Csp)
+        {
+            return await ReadAsync(version.Id, chapter, cancellationToken);
+        }
+
+        // ČSP: text je z Bible21, ale pod čísly, která má verš v ČSP.
+        var main = await ReadAsync(BibleVersions.Bible21.Id, chapter, cancellationToken);
+        var verses = new List<BibleVerseDto>();
+        for (var number = 1; number <= version.LastVerse(chapter); number++)
+        {
+            var (translation, sources) = CspText.SourceOf(chapter, number);
+            var texts = new List<string>();
+            foreach (var (from, verse) in sources)
+            {
+                var source = translation == BibleVersions.Bible21.Id && from == chapter ? main : await ReadAsync(translation, from, cancellationToken);
+                texts.AddRange(source.Where(v => v.Number == verse).Select(v => v.Text));
+            }
+
+            if (texts.Count > 0)
+            {
+                verses.Add(new BibleVerseDto(number, string.Join(' ', texts), translation == BibleVersions.Bible21.Id ? null : BibleVersions.Find(translation)!.Name));
+            }
+        }
+
+        return verses;
+    }
+
+    private async Task<IReadOnlyList<BibleVerseDto>> ReadAsync(string translation, ChapterRef chapter, CancellationToken cancellationToken)
     {
         var key = $"bible:{translation}:{chapter}";
         if (cache.TryGetValue(key, out IReadOnlyList<BibleVerseDto>? cached))
@@ -18,31 +47,10 @@ internal sealed partial class HelloAoBibleText(HttpClient http, IMemoryCache cac
             return cached!;
         }
 
-        var verses = new List<BibleVerseDto>();
-        foreach (var part in Locate(translation, chapter))
-        {
-            verses.AddRange((await DownloadAsync(translation, chapter.Book, part.Chapter, cancellationToken))
-                .Where(v => v.Number >= part.From && v.Number <= part.To)
-                .Select(v => v with { Number = v.Number + part.Shift }));
-        }
-
-        cache.Set<IReadOnlyList<BibleVerseDto>>(key, verses, TimeSpan.FromHours(6));
+        IReadOnlyList<BibleVerseDto> verses = await DownloadAsync(translation, chapter.Book, chapter.Chapter, cancellationToken);
+        cache.Set(key, verses, TimeSpan.FromHours(6));
         return verses;
     }
-
-    /// <summary>
-    /// Joel a Malachiáš mají kapitoly rozdělené jinak: český překlad 21. století má Joela 4 a Malachiáše 3 kapitoly,
-    /// Kralická a anglický překlad naopak. Appka počítá podle prvního, tady se to převede.
-    /// </summary>
-    internal static IReadOnlyList<(int Chapter, int From, int To, int Shift)> Locate(string translation, ChapterRef chapter) =>
-        (translation == "ces_bible", chapter.Book, chapter.Chapter) switch
-        {
-            (false, "JOL", 2) => [(2, 1, 27, 0)],
-            (false, "JOL", 3) => [(2, 28, 32, -27)],
-            (false, "JOL", 4) => [(3, 1, int.MaxValue, 0)],
-            (false, "MAL", 3) => [(3, 1, 18, 0), (4, 1, 6, 18)],
-            _ => [(chapter.Chapter, 1, int.MaxValue, 0)],
-        };
 
     private async Task<List<BibleVerseDto>> DownloadAsync(string translation, string book, int chapter, CancellationToken cancellationToken)
     {

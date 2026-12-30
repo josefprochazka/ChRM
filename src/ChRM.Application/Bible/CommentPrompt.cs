@@ -17,9 +17,10 @@ internal static class CommentPrompt
         "Format with Markdown only (### headings, bullet points, **bold**). No HTML, no tables.",
         "Do not start with phrases like \"Here is the commentary\"; go straight to the content.");
 
-    public static string User(string label, IEnumerable<(string Label, IEnumerable<BibleVerseDto> Verses)> parts, string length, string? focus)
+    public static string User(string bible, string label, IEnumerable<(string Label, IEnumerable<BibleVerseDto> Verses)> parts, string length, string? focus)
     {
-        var text = new StringBuilder().Append("Passage: ").AppendLine(label);
+        var text = new StringBuilder().Append("Passage: ").AppendLine(label)
+            .Append("Verse numbering: ").Append(bible).AppendLine(" (numbering differs between Bibles; use exactly the numbers given in the text below).");
         if (focus is not null)
         {
             text.Append("The reader asks you to focus especially on: ").AppendLine(focus);
@@ -27,11 +28,9 @@ internal static class CommentPrompt
 
         text.Append("Length: ").AppendLine(length switch
         {
-            "one" => "Answer in exactly one sentence. No headings or bullet points.",
-            "short" => "Answer in 2-3 sentences as one short paragraph. No headings.",
-            "para" => "Answer in one or two paragraphs (about 5-8 sentences). No headings.",
-            _ => "Write a detailed commentary: 1) brief context (who, when, to whom and why), 2) section-by-section explanation referencing verse numbers, "
-                + "3) key ideas, 4) what it can mean for a reader today. Use ### headings and bullet points. About 300-600 words.",
+            "para" => "Answer in 5-6 sentences, in one or two short paragraphs. No headings or bullet points.",
+            _ => "Write 20-30 sentences in total: 1) brief context (who, when, to whom and why), 2) explanation referencing verse numbers, "
+                + "3) key ideas, 4) what it can mean for a reader today. Use a few short ### headings.",
         });
         text.AppendLine().AppendLine("<bible_text>");
         foreach (var (partLabel, verses) in parts)

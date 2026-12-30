@@ -13,6 +13,7 @@ export interface PlanWeek {
 }
 
 export interface ReadingPlan {
+  translation: string
   year: number
   currentYear: number
   currentWeek: number
@@ -24,7 +25,9 @@ export interface BibleChapter {
   chapter: string
   label: string
   translation: string
-  verses: { number: number; text: string }[]
+  verses: { number: number; text: string; source: string | null }[]
+  /** Upozornění, že jiné Bible mají kapitolu očíslovanou jinak. */
+  notes: string[]
 }
 
 export interface CommentKey {
@@ -47,21 +50,29 @@ export interface BibleComment {
 }
 
 export const translations = [
-  { id: 'ces_bible', name: 'Bible21' },
-  { id: 'ces_bkr', name: 'Bible kralická' },
-  { id: 'BSB', name: 'Berean Standard Bible (EN)' },
+  { id: 'csp', name: 'Český studijní překlad (ČSP)', short: 'ČSP' },
+  { id: 'ces_bible', name: 'Bible21', short: 'Bible21' },
+  { id: 'ces_bkr', name: 'Bible kralická', short: 'Kralická' },
+  { id: 'eng_kjv', name: 'King James Version (EN)', short: 'KJV' },
+  { id: 'BSB', name: 'Berean Standard Bible (EN)', short: 'BSB' },
 ]
 
-export const lengths = ['one', 'short', 'para', 'detail'] as const
+export const translationName = (id: string) => translations.find((t) => t.id === id)?.short ?? id
+
+export const lengths = ['para', 'detail'] as const
 
 // Texty Bible se nemění, stačí je stáhnout jednou.
-export const useBooks = () =>
-  useQuery({ queryKey: ['bible', 'books', currentLanguage()], queryFn: () => api.get<BibleBook[]>('/api/bible/books'), staleTime: Infinity })
-
-export const usePlan = (year: number | null) =>
+export const useBooks = (translation: string) =>
   useQuery({
-    queryKey: ['bible', 'plan', year],
-    queryFn: () => api.get<ReadingPlan>(`/api/bible/plan${year ? `?year=${year}` : ''}`),
+    queryKey: ['bible', 'books', translation, currentLanguage()],
+    queryFn: () => api.get<BibleBook[]>(`/api/bible/books?translation=${translation}`),
+    staleTime: Infinity,
+  })
+
+export const usePlan = (year: number | null, translation: string) =>
+  useQuery({
+    queryKey: ['bible', 'plan', year, translation],
+    queryFn: () => api.get<ReadingPlan>(`/api/bible/plan?translation=${translation}${year ? `&year=${year}` : ''}`),
     placeholderData: (previous) => previous,
   })
 
@@ -77,14 +88,14 @@ export const useCommentKey = () => useQuery({ queryKey: ['bible', 'key'], queryF
 export const useComments = () => useQuery({ queryKey: ['bible', 'comments'], queryFn: () => api.get<BibleComment[]>('/api/bible/comments') })
 
 /** Odškrtnutí se ukáže hned, server se dožene na pozadí; když to nevyjde, vrátí se zpátky. */
-export function useMarkRead(year: number | undefined) {
+export function useMarkRead(year: number | undefined, translation: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ chapters, read }: { chapters: string[]; read: boolean }) => api.put('/api/bible/read', { year, chapters, read }),
+    mutationFn: ({ chapters, read }: { chapters: string[]; read: boolean }) => api.put('/api/bible/read', { year, chapters, read, translation }),
     onMutate: async ({ chapters, read }) => {
       await queryClient.cancelQueries({ queryKey: ['bible', 'plan'] })
       queryClient.setQueriesData<ReadingPlan>({ queryKey: ['bible', 'plan'] }, (plan) => {
-        if (!plan || plan.year !== year) return plan
+        if (!plan || plan.year !== year || plan.translation !== translation) return plan
         const others = plan.read.filter((c) => !chapters.includes(c))
         return { ...plan, read: read ? [...others, ...chapters] : others }
       })
@@ -93,7 +104,7 @@ export function useMarkRead(year: number | undefined) {
   })
 }
 
-/** Naposledy zvolená hodnota (překlad, délka komentáře) – pamatuje si ji tohle zařízení. */
+/** Naposledy zvolená hodnota (délka komentáře) – pamatuje si ji tohle zařízení. */
 export function useRemembered(key: string, fallback: string, allowed: readonly string[]): [string, (value: string) => void] {
   const [value, setValue] = useState(() => {
     const stored = localStorage.getItem(key)
@@ -108,4 +119,33 @@ export function useRemembered(key: string, fallback: string, allowed: readonly s
   ]
 }
 
-export const useTranslationChoice = () => useRemembered('chrm.bible.translation', currentLanguage() === 'en' ? 'BSB' : 'ces_bible', translations.map((t) => t.id))
+export interface Bookmark {
+  translation: string | null
+  lastChapter: string | null
+}
+
+const bookmarkKey = ['bible', 'bookmark']
+
+export const useBookmark = () => useQuery({ queryKey: bookmarkKey, queryFn: () => api.get<Bookmark>('/api/bible/bookmark') })
+
+/** Zvolená Bible a kde jsem skončil. Je to u účtu, takže to platí i na jiném zařízení a je to v záloze. */
+export function useMoveBookmark() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['bible-bookmark'],
+    // Postupně za sebou, ať poslední otevřená kapitola vyhraje.
+    scope: { id: 'bible-bookmark' },
+    mutationFn: (move: { translation: string; lastChapter?: string }) => api.put<Bookmark>('/api/bible/bookmark', move),
+    onMutate: (move) => queryClient.setQueryData<Bookmark>(bookmarkKey, (old) => ({ translation: move.translation, lastChapter: move.lastChapter ?? old?.lastChapter ?? null })),
+    onSuccess: (saved) => queryClient.isMutating({ mutationKey: ['bible-bookmark'] }) <= 1 && queryClient.setQueryData(bookmarkKey, saved),
+  })
+}
+
+export function useTranslationChoice(): [string, (translation: string) => void] {
+  const bookmark = useBookmark()
+  const move = useMoveBookmark()
+  // Kdo si Bibli vybral ještě před ukládáním k účtu, má ji jen v zařízení.
+  const before = localStorage.getItem('chrm.bible.translation')
+  const fallback = translations.some((t) => t.id === before) ? before! : currentLanguage() === 'en' ? 'BSB' : 'ces_bible'
+  return [bookmark.data?.translation ?? fallback, (translation) => move.mutate({ translation })]
+}

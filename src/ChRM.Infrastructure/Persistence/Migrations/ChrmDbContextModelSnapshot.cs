@@ -173,6 +173,30 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.ToTable("BandRotationChanges", (string)null);
                 });
 
+            modelBuilder.Entity("ChRM.Domain.Bible.BibleBookmark", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("LastChapter")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Translation")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("BibleBookmarks", (string)null);
+                });
+
             modelBuilder.Entity("ChRM.Domain.Bible.BibleComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1640,6 +1664,15 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChRM.Domain.Bible.BibleBookmark", b =>
+                {
+                    b.HasOne("ChRM.Infrastructure.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("ChRM.Domain.Bible.BibleBookmark", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

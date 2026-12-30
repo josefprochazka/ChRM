@@ -1,38 +1,51 @@
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, MessageSquareQuote } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
-import { chapterFromPath, chapterPath, neighbours, passageCode, passageLabel, splitChapter } from '../../lib/bible'
-import { translations, useBooks, useChapter, useComments, useMarkRead, usePlan, useTranslationChoice } from './bibleApi'
+import { chapterFromPath, chapterPath, neighbours, passageCode, passageLabel, splitChapter, toggleVerse } from '../../lib/bible'
+import { translations, useBooks, useChapter, useComments, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
+import { ChapterNotes } from './ChapterNotes'
 import { CommentCard } from './CommentsPage'
 import { CommentDialog } from './CommentDialog'
+import { VerseList } from './VerseList'
 
 export function ChapterPage() {
   const chapter = chapterFromPath(useParams().chapter ?? '')
-  // Nová kapitola = nový začátek, výběr veršů se nepřenáší.
-  return <Chapter key={chapter} chapter={chapter} />
+  const [translation, setTranslation] = useTranslationChoice()
+  // Nová kapitola nebo jiná Bible = nový začátek. Pod stejným číslem může být v jiné Bibli jiný verš, výběr se proto nepřenáší.
+  return <Chapter key={`${chapter} ${translation}`} chapter={chapter} translation={translation} setTranslation={setTranslation} />
 }
 
-function Chapter({ chapter }: { chapter: string }) {
+function Chapter({ chapter, translation, setTranslation }: { chapter: string; translation: string; setTranslation: (translation: string) => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [translation, setTranslation] = useTranslationChoice()
   const text = useChapter(translation, chapter)
-  const books = useBooks()
-  const plan = usePlan(null)
+  const books = useBooks(translation)
+  const plan = usePlan(null, translation)
   const comments = useComments()
-  const mark = useMarkRead(plan.data?.year)
+  const mark = useMarkRead(plan.data?.year, translation)
   const [selected, setSelected] = useState<number[]>([])
   const [comment, setComment] = useState<string | null>(null)
 
-  useEffect(() => window.scrollTo(0, 0), [])
+  const { mutate: moveBookmark } = useMoveBookmark()
+  const loaded = !!text.data
+
+  // Složené závorky jsou nutné: nové prohlížeče ze scrollTo něco vracejí a React by to při odchodu zkusil zavolat.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+  useEffect(() => {
+    if (loaded) moveBookmark({ translation, lastChapter: chapter })
+  }, [loaded, moveBookmark, translation, chapter])
 
   if (books.error) return <ErrorMessage error={books.error} />
   if (!books.data) return <Spinner />
   const [bookId, number] = splitChapter(chapter)
   const book = books.data.find((b) => b.id === bookId)
+  // Jóel 4 v KJV není, Malachiáš 4 v ČSP taky ne – otevře se poslední kapitola knihy.
+  if (book && number > book.chapters) return <Navigate to={chapterPath(`${bookId}.${book.chapters}`)} replace />
   const { previous, next } = neighbours(chapter, books.data)
   const label = (p: string) => passageLabel(p, books.data, currentLanguage())
   const isRead = plan.data?.read.includes(chapter) ?? false
@@ -72,23 +85,8 @@ function Chapter({ chapter }: { chapter: string }) {
         <p className="mb-4 text-sm text-slate-500">{t('bible.tapVerses')}</p>
         <ErrorMessage error={text.error} />
         {text.isLoading && <Spinner />}
-        <div className="space-y-0.5 text-[17px] leading-relaxed">
-          {text.data?.verses.map((verse) => {
-            const on = selected.includes(verse.number)
-            return (
-              <button
-                key={verse.number}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setSelected((all) => (all.includes(verse.number) ? all.filter((n) => n !== verse.number) : [...all, verse.number]))}
-                className={cx('block w-full rounded-lg px-2 py-1 text-left transition', on ? 'bg-indigo-100 text-indigo-950' : 'hover:bg-slate-50')}
-              >
-                <sup className={cx('mr-1.5 text-xs font-semibold', on ? 'text-indigo-700' : 'text-slate-400')}>{verse.number}</sup>
-                {verse.text}
-              </button>
-            )
-          })}
-        </div>
+        {text.data && <ChapterNotes chapter={text.data} />}
+        {text.data && <VerseList verses={text.data.verses} selected={selected} onToggle={(verse) => setSelected((all) => toggleVerse(all, verse))} />}
 
         {text.data && (
           <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">

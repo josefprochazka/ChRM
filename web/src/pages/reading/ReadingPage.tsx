@@ -1,8 +1,9 @@
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Route, Routes } from 'react-router'
-import { Empty, PageHeader, cx } from '../../components/ui'
+import { Empty, PageHeader, Spinner, cx } from '../../components/ui'
 import { viewAs } from '../../lib/viewAs'
+import { useBookmark } from './bibleApi'
 import { ChapterPage } from './ChapterPage'
 import { CommentsPage } from './CommentsPage'
 import { PlanPage } from './PlanPage'
@@ -30,6 +31,7 @@ function Tabs({ children }: { children: React.ReactNode }) {
 /** Čtení Bible: plán na rok, čtečka a komentáře v jednom. */
 export function ReadingPage() {
   const { t } = useTranslation()
+  const bookmark = useBookmark()
   if (viewAs) {
     return (
       <Empty>
@@ -38,6 +40,8 @@ export function ReadingPage() {
       </Empty>
     )
   }
+  // Nejdřív vědět, kterou Bibli člověk čte, ať se nenačítá plán pro jinou.
+  if (bookmark.isLoading) return <Spinner />
   return (
     <Routes>
       <Route index element={<Tabs><PlanPage /></Tabs>} />

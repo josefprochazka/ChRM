@@ -40,6 +40,16 @@ export function passageLabel(passage: string, books: BibleBook[], language: 'cs'
   return language === 'cs' ? `${label},${list.join('.')}` : `${label}:${list.join(', ')}`
 }
 
+/** „16-18,20“ → [16, 17, 18, 20] */
+export const versesOf = (list: string): number[] =>
+  list.split(',').flatMap((range) => {
+    const [from, to = from] = range.split('-').map(Number)
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  })
+
+/** Klepnutí na verš: přidat, nebo ubrat. */
+export const toggleVerse = (all: number[], verse: number) => (all.includes(verse) ? all.filter((n) => n !== verse) : [...all, verse])
+
 /** Kapitola před a po (i přes hranici knihy). */
 export function neighbours(chapter: string, books: BibleBook[]): { previous: string | null; next: string | null } {
   const [id, number] = splitChapter(chapter)

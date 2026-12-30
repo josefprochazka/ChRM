@@ -5,7 +5,7 @@ using System.Globalization;
 namespace ChRM.Domain.Bible;
 
 /// <param name="Id">Kód knihy podle USFM (GEN, MAT…) – stejný používá zdroj biblického textu.</param>
-/// <param name="Verses">Počet veršů v kapitolách; index 0 = 1. kapitola.</param>
+/// <param name="Verses">Číslo posledního verše v kapitolách; index 0 = 1. kapitola.</param>
 public sealed record BibleBook(string Id, string Abbreviation, string NameCs, string NameEn, bool IsNewTestament, IReadOnlyList<int> Verses)
 {
     public string Name => L.T(NameCs, NameEn);
@@ -57,12 +57,12 @@ public static class BibleBooks
         HAG|Ag|Ageus|Haggai|15,23
         ZEC|Za|Zacharjáš|Zechariah|17,17,10,14,11,15,14,23,17,12,17,14,9,21
         MAL|Mal|Malachiáš|Malachi|14,17,24
-        MAT|Mt|Matouš|Matthew|25,23,17,25,48,34,29,34,38,42,30,50,58,36,39,28,26,34,30,34,46,46,38,51,46,75,66,20
-        MRK|Mk|Marek|Mark|45,28,35,41,43,56,36,38,48,52,32,44,37,72,46,20
-        LUK|Lk|Lukáš|Luke|80,52,38,44,39,49,50,56,62,42,54,59,35,35,32,31,36,43,48,47,38,71,55,53
-        JHN|J|Jan|John|51,25,36,54,46,71,52,59,41,42,57,50,38,31,27,33,26,40,42,31,25
-        ACT|Sk|Skutky apoštolů|Acts|26,47,26,37,42,15,60,39,43,48,30,25,52,28,40,40,34,28,40,38,40,30,35,26,27,32,44,30
-        ROM|Ř|Římanům|Romans|32,29,31,25,21,23,25,39,33,21,36,21,14,23,33,26
+        MAT|Mt|Matouš|Matthew|25,23,17,25,48,34,29,34,38,42,30,50,58,36,39,28,27,35,30,34,46,46,39,51,46,75,66,20
+        MRK|Mk|Marek|Mark|45,28,35,41,43,56,37,38,50,52,33,44,37,72,47,20
+        LUK|Lk|Lukáš|Luke|80,52,38,44,39,49,50,56,62,42,54,59,35,35,32,31,37,43,48,47,38,71,56,53
+        JHN|J|Jan|John|51,25,36,54,47,71,52,59,41,42,57,50,38,31,27,33,26,40,42,31,25
+        ACT|Sk|Skutky apoštolů|Acts|26,47,26,37,42,15,60,40,43,48,30,25,52,28,41,40,34,28,40,38,40,30,35,27,27,32,44,31
+        ROM|Ř|Římanům|Romans|32,29,31,25,21,23,25,39,33,21,36,21,14,23,33,27
         1CO|1 K|1. Korintským|1 Corinthians|31,16,23,21,13,20,40,13,27,33,34,31,13,40,58,24
         2CO|2 K|2. Korintským|2 Corinthians|24,17,18,18,21,18,16,24,15,18,33,21,13
         GAL|Ga|Galatským|Galatians|24,21,29,31,26,18

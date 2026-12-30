@@ -9,26 +9,49 @@ namespace ChRM.Infrastructure.Bible;
 
 internal sealed class BibleRepository(ChrmDbContext db) : IBibleRepository
 {
-    public async Task<IReadOnlyList<ChapterRef>> ListReadAsync(Guid userId, int year, CancellationToken cancellationToken) =>
+    public Task<BibleBookmark?> FindBookmarkAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.BibleBookmarks.FirstOrDefaultAsync(b => b.UserId == userId, cancellationToken);
+
+    public async Task SaveBookmarkAsync(BibleBookmark bookmark, CancellationToken cancellationToken)
+    {
+        if (db.Entry(bookmark).State == EntityState.Detached)
+        {
+            db.BibleBookmarks.Add(bookmark);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (db.Entry(bookmark).State == EntityState.Added)
+        {
+            // Dvě okna najednou založila záložku současně – ta druhá stačí, příští otevření kapitoly ji posune.
+            db.Entry(bookmark).State = EntityState.Detached;
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> ListReadAsync(Guid userId, int year, CancellationToken cancellationToken) =>
         [.. (await db.BibleReadings.AsNoTracking()
             .Where(r => r.UserId == userId && r.Year == year)
             .Select(r => new { r.Book, r.Chapter })
-            .ToListAsync(cancellationToken)).Select(r => new ChapterRef(r.Book, r.Chapter))];
+            .ToListAsync(cancellationToken)).Select(r => new ChapterRef(r.Book, r.Chapter).ToString())];
 
-    public async Task MarkReadAsync(Guid userId, int year, IReadOnlyList<ChapterRef> chapters, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task MarkReadAsync(Guid userId, int year, IReadOnlyList<string> pieces, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var already = (await ListReadAsync(userId, year, cancellationToken)).ToHashSet();
-        db.BibleReadings.AddRange(chapters.Where(c => !already.Contains(c)).Select(c => BibleReading.Create(userId, year, c, now)));
+        db.BibleReadings.AddRange(pieces.Where(p => !already.Contains(p)).Select(p => BibleReading.Create(userId, year, ToRef(p), now)));
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task MarkUnreadAsync(Guid userId, int year, IReadOnlyList<ChapterRef> chapters, CancellationToken cancellationToken)
+    public async Task MarkUnreadAsync(Guid userId, int year, IReadOnlyList<string> pieces, CancellationToken cancellationToken)
     {
-        var remove = chapters.ToHashSet();
+        var remove = pieces.ToHashSet(StringComparer.Ordinal);
         var rows = await db.BibleReadings.Where(r => r.UserId == userId && r.Year == year).ToListAsync(cancellationToken);
-        db.BibleReadings.RemoveRange(rows.Where(r => remove.Contains(new ChapterRef(r.Book, r.Chapter))));
+        db.BibleReadings.RemoveRange(rows.Where(r => remove.Contains(new ChapterRef(r.Book, r.Chapter).ToString())));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private static ChapterRef ToRef(string piece) => ChapterRef.TryParse(piece, out var chapter) ? chapter : throw new ArgumentException(piece, nameof(piece));
 
     public async Task<IReadOnlyList<BibleComment>> ListCommentsAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.BibleComments.AsNoTracking().Where(c => c.UserId == userId && !c.IsDeleted).OrderByDescending(c => c.CreatedAt).Take(500).ToListAsync(cancellationToken);
@@ -67,6 +90,19 @@ internal sealed class BibleReadingConfiguration : IEntityTypeConfiguration<Bible
         builder.HasKey(r => new { r.UserId, r.Year, r.Book, r.Chapter });
         builder.Property(r => r.Book).HasMaxLength(3);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BibleBookmarkConfiguration : IEntityTypeConfiguration<BibleBookmark>
+{
+    public void Configure(EntityTypeBuilder<BibleBookmark> builder)
+    {
+        builder.ToTable("BibleBookmarks");
+        builder.HasKey(b => b.UserId);
+        builder.Property(b => b.UserId).ValueGeneratedNever();
+        builder.Property(b => b.Translation).HasMaxLength(20);
+        builder.Property(b => b.LastChapter).HasMaxLength(10);
+        builder.HasOne<AppUser>().WithOne().HasForeignKey<BibleBookmark>(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

@@ -12,11 +12,19 @@ namespace ChRM.Api.Controllers;
 public sealed class BibleController(IBibleService bible) : ControllerBase
 {
     [HttpGet("books")]
-    public IReadOnlyList<BibleBookDto> Books() => bible.ListBooks();
+    public IReadOnlyList<BibleBookDto> Books([FromQuery] string? translation) => bible.ListBooks(translation);
+
+    /// <summary>Kterou Bibli čtu a kde jsem skončil.</summary>
+    [HttpGet("bookmark")]
+    public Task<BibleBookmarkDto> Bookmark(CancellationToken cancellationToken) => bible.GetBookmarkAsync(cancellationToken);
+
+    [HttpPut("bookmark")]
+    public Task<BibleBookmarkDto> MoveBookmark(MoveBookmarkRequest request, CancellationToken cancellationToken) => bible.MoveBookmarkAsync(request, cancellationToken);
 
     /// <summary>Plán na rok (výchozí je letošní) a co už mám přečtené.</summary>
     [HttpGet("plan")]
-    public Task<ReadingPlanDto> Plan([FromQuery] int? year, CancellationToken cancellationToken) => bible.GetPlanAsync(year, cancellationToken);
+    public Task<ReadingPlanDto> Plan([FromQuery] int? year, [FromQuery] string? translation, CancellationToken cancellationToken) =>
+        bible.GetPlanAsync(year, translation, cancellationToken);
 
     [HttpPut("read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

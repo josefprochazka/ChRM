@@ -12,7 +12,7 @@ public sealed class BibleTests(ChrmApiFactory factory)
     private const string FakeGeminiKey = "AIza-falesny-klic-pro-testy";
 
     private static object Request(string passage, bool again = false) =>
-        new { passages = new[] { passage }, translation = "ces_bible", length = "short", focus = (string?)null, again };
+        new { passages = new[] { passage }, translation = "ces_bible", length = "para", focus = (string?)null, again };
 
     private static object Mark(bool read, params string[] chapters) => new { year = 2027, chapters, read };
 
@@ -73,6 +73,49 @@ public sealed class BibleTests(ChrmApiFactory factory)
         Assert.Equal(2, (await client.GetJsonAsync<List<BibleCommentDto>>("/api/bible/comments")).Count);
         await client.DeleteAsync($"/api/bible/comments/{first.Id}");
         Assert.Single(await client.GetJsonAsync<List<BibleCommentDto>>("/api/bible/comments"));
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_when_the_verse_is_not_in_the_chosen_Bible()
+    {
+        var (_, email) = await factory.CreateAccountAsync("Cislovani");
+        using var client = await factory.LoginAsAsync(email);
+        const string key = "sk-ant-falesny-klic-cislovani";
+        (await client.PutAsync("/api/account/ai-key", new { key })).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> Send(string translation, string passage) =>
+            client.PostAsync("/api/bible/comments", new { passages = new[] { passage }, translation, length = "para" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("eng_kjv", "PSA.51:21")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("eng_kjv", "JOL.4")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("ces_bible", "MAT.17:20-21")).StatusCode);
+        Assert.DoesNotContain(factory.Ai.Prompts, p => p.UserKey == key);
+
+        Assert.Equal(HttpStatusCode.OK, (await Send("csp", "PSA.51:21")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send("ces_bkr", "NEH.4:23")).StatusCode);
+        Assert.Contains(factory.Ai.Prompts, p => p.UserKey == key && p.Prompt.Contains("Verse numbering: ČSP", StringComparison.Ordinal) && p.Prompt.Contains("21 PSA.51 verš 21", StringComparison.Ordinal));
+
+        var psalm = await client.GetJsonAsync<BibleChapterDto>("/api/bible/text/csp/PSA.51");
+        Assert.Contains("KJV, BSB 19", Assert.Single(psalm.Notes), StringComparison.Ordinal);
+        Assert.Empty((await client.GetJsonAsync<BibleChapterDto>("/api/bible/text/csp/JHN.3")).Notes);
+    }
+
+    [Fact]
+    public async Task Reading_and_bookmark_survive_switching_the_Bible()
+    {
+        var (_, email) = await factory.CreateAccountAsync("Prepinac");
+        using var client = await factory.LoginAsAsync(email);
+        Task<ReadingPlanDto> Plan(string translation) => client.GetJsonAsync<ReadingPlanDto>($"/api/bible/plan?year=2027&translation={translation}");
+
+        // Jóel 2 v KJV je v ČSP Jóel 2 a 3; Malachiáš 3 v ČSP je v KJV 3 a 4.
+        (await client.PutAsync("/api/bible/read", new MarkReadRequest(2027, ["JOL.2", "MAL.3"], true, "eng_kjv"))).EnsureSuccessStatusCode();
+        Assert.Equal(["JOL.2", "MAL.3"], (await Plan("eng_kjv")).Read.Order());
+        Assert.Equal(["JOL.2", "JOL.3"], (await Plan("csp")).Read.Order());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsync("/api/bible/read", new MarkReadRequest(2027, ["MAL.4"], true, "csp"))).StatusCode);
+
+        Assert.Equal(new BibleBookmarkDto(null, null), await client.GetJsonAsync<BibleBookmarkDto>("/api/bible/bookmark"));
+        (await client.PutAsync("/api/bible/bookmark", new { translation = "csp", lastChapter = "JOL.4" })).EnsureSuccessStatusCode();
+        (await client.PutAsync("/api/bible/bookmark", new { translation = "eng_kjv" })).EnsureSuccessStatusCode();
+        Assert.Equal(new BibleBookmarkDto("eng_kjv", "JOL.3"), await client.GetJsonAsync<BibleBookmarkDto>("/api/bible/bookmark"));
     }
 
     [Fact]
