@@ -5,8 +5,8 @@ import { Link, useSearchParams } from 'react-router'
 import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
 import { chapterPath, passageLabel } from '../../lib/bible'
-import { formatDayMonth } from '../../lib/labels'
-import { translations, useBookmark, useBooks, useMarkRead, usePlan, useTranslationChoice } from './bibleApi'
+import { formatDayMonth, formatWeekday, todayIso } from '../../lib/labels'
+import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
 import { CommentFlow } from './CommentFlow'
 
 /** Hlavní je odškrtávání: klepnutí kamkoli na kapitolu ji odškrtne nebo vrátí. Číst se jde ikonou vpravo. */
@@ -34,7 +34,10 @@ export function PlanPage() {
   const plan = usePlan(Number(params.get('year')) || null, translation)
   const books = useBooks(translation)
   const mark = useMarkRead(plan.data?.year, translation)
-  const last = useBookmark().data?.lastChapter
+  const bookmark = useBookmark().data
+  const last = bookmark?.lastChapter
+  const byWeek = bookmark?.byWeek ?? false
+  const { mutate: moveBookmark } = useMoveBookmark()
   const [commenting, setCommenting] = useState(false)
   // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
   const [undo, setUndo] = useState<{ chapters: string[]; read: boolean } | null>(null)
@@ -43,23 +46,40 @@ export function PlanPage() {
   // Po přepnutí Bible počkat na její plán, ať se neodškrtává podle čísel té předchozí.
   if (!plan.data || !books.data || plan.data.translation !== translation) return <Spinner />
 
-  const { year, currentYear, currentWeek, weeks } = plan.data
+  const { year, currentYear, weeks } = plan.data
   const read = new Set(plan.data.read)
-  // Letos aktuální týden, v jiném roce začátek (loni konec).
-  const defaultWeek = year === currentYear ? currentWeek : year < currentYear ? weeks.length : 1
-  const number = Math.min(Math.max(Number(params.get('week')) || defaultWeek, 1), weeks.length)
-  const week = weeks[number - 1]
-  const go = (nextWeek: number | null, nextYear = year) =>
-    setParams({ ...(nextYear !== currentYear && { year: String(nextYear) }), ...(nextWeek && nextWeek !== defaultWeek && { week: String(nextWeek) }) }, { replace: true })
+  const today = todayIso()
+  // Den i týden se čtou úplně stejně, jen je díl jinak dlouhý.
+  const kind = byWeek ? 'byWeek' : 'byDay'
+  const parts = weeks.flatMap((w) =>
+    byWeek
+      ? [{ week: w, from: w.from, to: w.to, newTestament: w.days.flatMap((d) => d.newTestament), oldTestament: w.days.flatMap((d) => d.oldTestament) }]
+      : w.days.map((d) => ({ week: w, from: d.date, to: d.date, newTestament: d.newTestament, oldTestament: d.oldTestament })),
+  )
+  const chaptersOf = (part: (typeof parts)[number]) => [...part.newTestament, ...part.oldTestament]
+  const current = parts.findIndex((p) => p.from <= today && today <= p.to) + 1
+  // Letos aktuální díl, v jiném roce začátek (loni konec).
+  const defaultNumber = current || (year < currentYear ? parts.length : 1)
+  const param = byWeek ? 'week' : 'day'
+  const number = Math.min(Math.max(Number(params.get(param)) || defaultNumber, 1), parts.length)
+  const part = parts[number - 1]
+  const go = (next: number | null, nextYear = year) =>
+    setParams({ ...(nextYear !== currentYear && { year: String(nextYear) }), ...(next && next !== defaultNumber && { [param]: String(next) }) }, { replace: true })
+  const readBy = (week: boolean) => {
+    setUndo(null)
+    go(null)
+    moveBookmark({ translation, byWeek: week })
+  }
 
   const label = (c: string) => passageLabel(c, books.data, currentLanguage())
-  const chapters = [...week.newTestament, ...week.oldTestament]
-  const upToHere = weeks.slice(0, number).flatMap((w) => [...w.newTestament, ...w.oldTestament])
-  const total = weeks.reduce((sum, w) => sum + w.newTestament.length + w.oldTestament.length, 0)
+  const chapters = chaptersOf(part)
+  const upToHere = parts.slice(0, number).flatMap(chaptersOf)
+  const total = parts.reduce((sum, p) => sum + chaptersOf(p).length, 0)
   const percent = Math.floor((read.size / total) * 100)
-  const weekDone = chapters.every((c) => read.has(c))
-  const firstUnread = weeks.find((w) => [...w.newTestament, ...w.oldTestament].some((c) => !read.has(c)))
-  const showCatchUp = year === currentYear && read.size > 0 && firstUnread && firstUnread.number < currentWeek && firstUnread.number !== number
+  const done = chapters.every((c) => read.has(c))
+  const firstUnread = parts.findIndex((p) => chaptersOf(p).some((c) => !read.has(c))) + 1
+  const showCatchUp = current > 0 && read.size > 0 && firstUnread > 0 && firstUnread < current && firstUnread !== number
+  const catchUpFrom = firstUnread > 0 ? parts[firstUnread - 1] : null
 
   const markAll = (which: string[], nowRead: boolean) => {
     const changed = which.filter((c) => read.has(c) !== nowRead)
@@ -78,42 +98,40 @@ export function PlanPage() {
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === 1} onClick={() => go(number - 1)} aria-label={t('bible.previousWeek')}>
+          <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === 1} onClick={() => go(number - 1)} aria-label={t(`bible.${kind}.previous`)}>
             <ChevronLeft size={20} />
           </Button>
           <div className="text-center">
-            <p className="text-lg font-semibold">
-              {t('bible.week', { number, total: weeks.length })}
-            </p>
+            <p className="text-lg font-semibold">{byWeek ? t('bible.week', { number, total: weeks.length }) : `${formatWeekday(part.from)} ${formatDayMonth(part.from)}`}</p>
             <p className="text-sm text-slate-500">
-              {formatDayMonth(week.from)} – {formatDayMonth(week.to)}
-              {year === currentYear && number === currentWeek && <span className="ml-1.5 font-medium text-indigo-700">{t('bible.thisWeek')}</span>}
+              {byWeek ? `${formatDayMonth(part.from)} – ${formatDayMonth(part.to)}` : t('bible.week', { number: part.week.number, total: weeks.length })}
+              {number === current && <span className="ml-1.5 font-medium text-indigo-700">{t(`bible.${kind}.current`)}</span>}
             </p>
           </div>
-          <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === weeks.length} onClick={() => go(number + 1)} aria-label={t('bible.nextWeek')}>
+          <Button variant="ghost" className="min-h-11 min-w-11" disabled={number === parts.length} onClick={() => go(number + 1)} aria-label={t(`bible.${kind}.next`)}>
             <ChevronRight size={20} />
           </Button>
         </div>
 
-        {year === currentYear && number !== currentWeek && (
+        {current > 0 && number !== current && (
           <div className="mb-3 text-center">
             <Button variant="secondary" onClick={() => go(null)}>
-              {t('bible.toThisWeek')}
+              {t(`bible.${kind}.toCurrent`)}
             </Button>
           </div>
         )}
-        {showCatchUp && (
-          <button type="button" onClick={() => go(firstUnread.number)} className="mb-3 w-full rounded-xl bg-amber-50 px-3 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
-            {t('bible.catchUp', { week: firstUnread.number })}
+        {showCatchUp && catchUpFrom && (
+          <button type="button" onClick={() => go(firstUnread)} className="mb-3 w-full rounded-xl bg-amber-50 px-3 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
+            {t(`bible.${kind}.catchUp`, { week: catchUpFrom.week.number, date: formatDayMonth(catchUpFrom.from) })}
           </button>
         )}
 
         <ErrorMessage error={mark.error} />
         <div className="grid gap-5 md:grid-cols-2">
           {[
-            { title: t('bible.newTestament'), items: week.newTestament },
-            { title: t('bible.oldTestament'), items: week.oldTestament },
-          ].map(({ title, items }) => (
+            { title: t('bible.newTestament'), items: part.newTestament },
+            { title: t('bible.oldTestament'), items: part.oldTestament },
+          ].filter(({ items }) => items.length > 0).map(({ title, items }) => (
             <section key={title}>
               <h3 className="mb-2 flex justify-between text-sm font-semibold text-slate-700">
                 {title}
@@ -134,18 +152,21 @@ export function PlanPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-          <Button className="min-h-11" variant={weekDone ? 'secondary' : 'primary'} onClick={() => markAll(chapters, !weekDone)}>
-            {weekDone ? <Undo2 size={16} /> : <Check size={16} />} {t(weekDone ? 'bible.unmarkWeek' : 'bible.markWeek')}
+          <Button className="min-h-11" variant={done ? 'secondary' : 'primary'} onClick={() => markAll(chapters, !done)}>
+            {done ? <Undo2 size={16} /> : <Check size={16} />} {t(done ? `bible.${kind}.unmark` : `bible.${kind}.mark`)}
           </Button>
           <Button className="min-h-11" variant="secondary" onClick={() => setCommenting(true)}>
-            <MessageSquareQuote size={16} /> {t('bible.weekComment')}
+            <MessageSquareQuote size={16} /> {t(`bible.${kind}.comment`)}
           </Button>
           {number > 1 && upToHere.some((c) => !read.has(c)) && (
-            <Button className="min-h-11" variant="ghost" onClick={() => confirm(t('bible.upToHereConfirm', { week: number })) && markAll(upToHere, true)}>
+            <Button className="min-h-11" variant="ghost" onClick={() => confirm(t(`bible.${kind}.upToHereConfirm`, { week: number, date: formatDayMonth(part.to) })) && markAll(upToHere, true)}>
               <CheckCheck size={16} /> {t('bible.upToHere')}
             </Button>
           )}
         </div>
+        <button type="button" onClick={() => readBy(!byWeek)} className="mt-3 min-h-11 text-left text-sm text-slate-500">
+          {t(`bible.${kind}.other`)} <span className="font-medium text-indigo-700 underline underline-offset-2">{t('bible.switch')}</span>
+        </button>
       </Card>
 
       {last && (
@@ -162,6 +183,19 @@ export function PlanPage() {
         <h2 className="font-semibold">{t('bible.planTitle', { year })}</h2>
         <p className="mt-1 text-sm text-slate-600">{t('bible.planText')}</p>
         <p className="mt-1 text-sm text-slate-600">{t('bible.planOther')}</p>
+        <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label={t('bible.howToRead')}>
+          {[false, true].map((week) => (
+            <button
+              key={String(week)}
+              type="button"
+              aria-pressed={byWeek === week}
+              onClick={() => byWeek !== week && readBy(week)}
+              className={cx('min-h-11 rounded-lg text-sm font-medium', byWeek === week ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600')}
+            >
+              {t(week ? 'bible.byWeek.name' : 'bible.byDay.name')}
+            </button>
+          ))}
+        </div>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
           <label className="block text-sm text-slate-600">
             {t('bible.myBible')}

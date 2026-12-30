@@ -48,7 +48,7 @@ internal sealed class BibleService(
     public async Task<BibleBookmarkDto> GetBookmarkAsync(CancellationToken cancellationToken)
     {
         var bookmark = await bible.FindBookmarkAsync(currentUser.UserId, cancellationToken);
-        return new BibleBookmarkDto(bookmark?.Translation, bookmark?.LastChapter);
+        return new BibleBookmarkDto(bookmark?.Translation, bookmark?.LastChapter, bookmark?.ByWeek ?? false);
     }
 
     public async Task<BibleBookmarkDto> MoveBookmarkAsync(MoveBookmarkRequest request, CancellationToken cancellationToken)
@@ -65,8 +65,13 @@ internal sealed class BibleService(
 
         var bookmark = await bible.FindBookmarkAsync(currentUser.UserId, cancellationToken) ?? BibleBookmark.Create(currentUser.UserId);
         bookmark.Move(version, chapter, clock.Now);
+        if (request.ByWeek is { } byWeek)
+        {
+            bookmark.ReadByWeek(byWeek);
+        }
+
         await bible.SaveBookmarkAsync(bookmark, cancellationToken);
-        return new BibleBookmarkDto(bookmark.Translation, bookmark.LastChapter);
+        return new BibleBookmarkDto(bookmark.Translation, bookmark.LastChapter, bookmark.ByWeek);
     }
 
     public async Task<ReadingPlanDto> GetPlanAsync(int? year, string? translation, CancellationToken cancellationToken)
@@ -87,7 +92,8 @@ internal sealed class BibleService(
             currentYear,
             currentWeek,
             [.. weeks.Select(w => new PlanWeekDto(
-                w.Number, w.From, w.To, [.. w.NewTestament.Select(c => c.ToString())], [.. w.OldTestament.Select(c => c.ToString())]))],
+                w.Number, w.From, w.To, [.. w.Days.Select(d => new PlanDayDto(
+                    d.Date, [.. d.NewTestament.Select(c => c.ToString())], [.. d.OldTestament.Select(c => c.ToString())]))]))],
             [.. weeks.SelectMany(w => w.NewTestament.Concat(w.OldTestament)).Where(c => version.PiecesOf(c).All(read.Contains)).Select(c => c.ToString())]);
     }
 

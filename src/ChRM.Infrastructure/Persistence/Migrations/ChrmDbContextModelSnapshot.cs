@@ -178,6 +178,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("ByWeek")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("LastChapter")
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)")

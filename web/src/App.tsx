@@ -4,6 +4,7 @@ import { RequireChurch, RequireSignedIn } from './auth/guards'
 import { Layout } from './components/Layout'
 import { AdminPage } from './pages/admin/AdminPage'
 import { ConfirmEmailPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
+import { AboutPage } from './pages/AboutPage'
 import { AskRolePage } from './pages/AskRolePage'
 import { ChurchSettingsPage, ColumnsPage, JoinRequestsPage } from './pages/church/ChurchAdminPages'
 import { ScheduleImportPage } from './pages/church/ScheduleImportPage'
@@ -49,6 +50,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="welcome" element={<WelcomePage />} />
+          <Route path="about" element={<AboutPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="platform" element={<PlatformPage />} />
           <Route

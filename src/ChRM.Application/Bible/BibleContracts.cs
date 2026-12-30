@@ -5,7 +5,9 @@ namespace ChRM.Application.Bible;
 
 public sealed record BibleBookDto(string Id, string Name, string Abbreviation, bool IsNewTestament, int Chapters);
 
-public sealed record PlanWeekDto(int Number, DateOnly From, DateOnly To, IReadOnlyList<string> NewTestament, IReadOnlyList<string> OldTestament);
+public sealed record PlanWeekDto(int Number, DateOnly From, DateOnly To, IReadOnlyList<PlanDayDto> Days);
+
+public sealed record PlanDayDto(DateOnly Date, IReadOnlyList<string> NewTestament, IReadOnlyList<string> OldTestament);
 
 /// <summary>Plán na rok i s tím, co už mám přečtené (kapitoly jako „MAT.5“).</summary>
 public sealed record ReadingPlanDto(string Translation, int Year, int CurrentYear, int CurrentWeek, IReadOnlyList<PlanWeekDto> Weeks, IReadOnlyList<string> Read);
@@ -14,10 +16,10 @@ public sealed record ReadingPlanDto(string Translation, int Year, int CurrentYea
 public sealed record MarkReadRequest(int Year, IReadOnlyList<string> Chapters, bool Read, string? Translation = null);
 
 /// <summary>Zvolená Bible a naposledy otevřená kapitola; prázdné, dokud si člověk nic nevybral.</summary>
-public sealed record BibleBookmarkDto(string? Translation, string? LastChapter);
+public sealed record BibleBookmarkDto(string? Translation, string? LastChapter, bool ByWeek = false);
 
 /// <param name="LastChapter">Prázdné = nechat, kde byl (mění se jen Bible).</param>
-public sealed record MoveBookmarkRequest(string Translation, string? LastChapter = null);
+public sealed record MoveBookmarkRequest(string Translation, string? LastChapter = null, bool? ByWeek = null);
 
 /// <param name="Source">Verš je výjimečně z jiného překladu než zbytek kapitoly.</param>
 public sealed record BibleVerseDto(int Number, string Text, string? Source = null);

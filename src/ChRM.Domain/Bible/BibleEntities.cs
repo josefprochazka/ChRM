@@ -39,6 +39,11 @@ public sealed class BibleBookmark
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Plán po týdnech; výchozí je po dnech.</summary>
+    public bool ByWeek { get; private set; }
+
+    public void ReadByWeek(bool byWeek) => ByWeek = byWeek;
+
     public static BibleBookmark Create(Guid userId) => new() { UserId = userId };
 
     public void Move(BibleVersion version, ChapterRef? chapter, DateTimeOffset now)

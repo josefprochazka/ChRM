@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAppAbility, useAuth } from '../auth/authContext'
 import { currentLanguage, setLanguage } from '../i18n'
 import { api } from '../api/client'
@@ -156,6 +156,7 @@ function SideLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
 }
 
 function NavTree({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useTranslation()
   const { home, groups } = useNavigation()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem('chrm.nav') ?? '{}'))
 
@@ -187,6 +188,9 @@ function NavTree({ onNavigate }: { onNavigate?: () => void }) {
           )}
         </div>
       ))}
+      <Link to="/about" onClick={onNavigate} className="block px-2.5 py-2 text-xs text-slate-400 hover:text-slate-600">
+        {t('about.title')}
+      </Link>
     </nav>
   )
 }

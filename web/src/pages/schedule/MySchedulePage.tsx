@@ -94,16 +94,11 @@ function CalendarLink() {
 export function MySchedulePage() {
   const { t } = useTranslation()
   const mine = useMySchedule()
-  const unavailable = useApiMutation(
-    ({ date, value }: { date: string; value: boolean }) => api.put('/api/schedule/my/unavailable', { date, unavailable: value, note: null }),
-    invalidate,
-  )
   if (mine.isLoading) return <Spinner />
   if (!mine.data) return <ErrorMessage error={mine.error} />
 
   const today = todayIso()
   const upcoming = mine.data.duties.filter((d) => d.date >= today)
-  const away = new Set(mine.data.unavailableDates)
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -111,30 +106,6 @@ export function MySchedulePage() {
 
       <Card title={t('my.upcoming')}>
         {upcoming.length === 0 ? <Empty>{t('my.noDuties')}</Empty> : <ul className="divide-y divide-slate-100">{upcoming.map((d) => <DutyRow key={`${d.date}-${d.columnId}`} duty={d} />)}</ul>}
-      </Card>
-
-      <Card title={t('my.awayTitle')}>
-        <p className="mb-3 text-sm text-slate-600">{t('my.awayText')}</p>
-        <div className="flex flex-wrap gap-2">
-          {mine.data.upcomingSundays.map((date) => {
-            const off = away.has(date)
-            return (
-              <button
-                key={date}
-                type="button"
-                onClick={() => unavailable.mutate({ date, value: !off })}
-                className={cx(
-                  'flex flex-col items-center rounded-xl border px-3 py-1.5 text-sm transition',
-                  off ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white hover:border-indigo-300',
-                )}
-              >
-                <span className="font-semibold">{formatDayMonth(date)}</span>
-                <span className="text-[11px]">{off ? t('my.away') : t('my.here')}</span>
-              </button>
-            )
-          })}
-        </div>
-        <ErrorMessage error={unavailable.error} />
       </Card>
 
       <CalendarLink />

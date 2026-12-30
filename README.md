@@ -17,7 +17,7 @@ technologii nebo princip, jsou v kódu označená komentářem **`Ukázka: …`*
 | Oblast | Funkce |
 |---|---|
 | Rozpis služeb | tabulka jako ve sheetu (barevné sloupce, na mobilu karty), klik do buňky = výběr lidí (nejdřív ti se službou, upozornění „ten den nemůže“ / „už slouží jinde“), text (písně, příběh), nadpis a poznámka dne, mimořádné dny, text pro WhatsApp |
-| Moje služby | nejbližší služby, „nemůžu“ jedním klikem, „kdy nebudu“, odkaz do kalendáře v telefonu (iCal) |
+| Moje služby | nejbližší služby, „nemůžu“ jedním klikem, odkaz do kalendáře v telefonu (iCal) |
 | Kostely | založení kostela (výchozí sloupce rozpisu a služby), pozvánkový odkaz, žádosti o vstup se spárováním na člověka z rozpisu, přepínání mezi kostely |
 | Přenos ze sheetu | vložit tabulku z Google Sheets (Ctrl+V) nebo CSV → náhled → import; pozná jména, sloupce i zkratky, nic nepřepíše |
 | Lidé | seznam s hledáním bez diakritiky, člen/nečlen, telefon, služby, noví příchozí, import lidí z CSV |

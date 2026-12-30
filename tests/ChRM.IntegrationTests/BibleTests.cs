@@ -116,6 +116,11 @@ public sealed class BibleTests(ChrmApiFactory factory)
         (await client.PutAsync("/api/bible/bookmark", new { translation = "csp", lastChapter = "JOL.4" })).EnsureSuccessStatusCode();
         (await client.PutAsync("/api/bible/bookmark", new { translation = "eng_kjv" })).EnsureSuccessStatusCode();
         Assert.Equal(new BibleBookmarkDto("eng_kjv", "JOL.3"), await client.GetJsonAsync<BibleBookmarkDto>("/api/bible/bookmark"));
+
+        // Volba „po týdnech“ vydrží i po otevření další kapitoly.
+        (await client.PutAsync("/api/bible/bookmark", new { translation = "eng_kjv", byWeek = true })).EnsureSuccessStatusCode();
+        (await client.PutAsync("/api/bible/bookmark", new { translation = "eng_kjv", lastChapter = "JHN.3" })).EnsureSuccessStatusCode();
+        Assert.Equal(new BibleBookmarkDto("eng_kjv", "JHN.3", true), await client.GetJsonAsync<BibleBookmarkDto>("/api/bible/bookmark"));
     }
 
     [Fact]

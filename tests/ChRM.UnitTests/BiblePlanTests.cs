@@ -37,6 +37,20 @@ public sealed class BiblePlanTests
     [Theory]
     [InlineData(2026)]
     [InlineData(2027)]
+    public void Every_day_has_something_to_read(int year)
+    {
+        var days = ReadingPlan.For(year).SelectMany(w => w.Days).ToList();
+        var first = ReadingPlan.For(year)[0].From;
+
+        Assert.Equal(Enumerable.Range(0, days.Count).Select(first.AddDays), days.Select(d => d.Date));
+        var lengths = days.Select(d => (d.Date, Verses: d.NewTestament.Concat(d.OldTestament).Sum(Verses))).ToList();
+        Assert.True(lengths.TrueForAll(d => d.Verses > 0), "Prázdné dny: " + string.Join(", ", lengths.Where(d => d.Verses == 0).Select(d => d.Date)));
+        Assert.True(lengths.Max(d => d.Verses) < 260, $"Nejdelší den: {lengths.MaxBy(d => d.Verses)}, průměr {lengths.Average(d => d.Verses)}");
+    }
+
+    [Theory]
+    [InlineData(2026)]
+    [InlineData(2027)]
     public void Weeks_are_similarly_long(int year)
     {
         var lengths = ReadingPlan.For(year).Select(w => w.NewTestament.Concat(w.OldTestament).Sum(Verses)).ToList();

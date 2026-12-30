@@ -8,6 +8,11 @@ export interface PlanWeek {
   number: number
   from: string
   to: string
+  days: PlanDay[]
+}
+
+export interface PlanDay {
+  date: string
   newTestament: string[]
   oldTestament: string[]
 }
@@ -122,6 +127,8 @@ export function useRemembered(key: string, fallback: string, allowed: readonly s
 export interface Bookmark {
   translation: string | null
   lastChapter: string | null
+  /** Plán po týdnech; výchozí je po dnech. */
+  byWeek: boolean
 }
 
 const bookmarkKey = ['bible', 'bookmark']
@@ -135,8 +142,12 @@ export function useMoveBookmark() {
     mutationKey: ['bible-bookmark'],
     // Postupně za sebou, ať poslední otevřená kapitola vyhraje.
     scope: { id: 'bible-bookmark' },
-    mutationFn: (move: { translation: string; lastChapter?: string }) => api.put<Bookmark>('/api/bible/bookmark', move),
-    onMutate: (move) => queryClient.setQueryData<Bookmark>(bookmarkKey, (old) => ({ translation: move.translation, lastChapter: move.lastChapter ?? old?.lastChapter ?? null })),
+    mutationFn: (move: { translation: string; lastChapter?: string; byWeek?: boolean }) => api.put<Bookmark>('/api/bible/bookmark', move),
+    onMutate: (move) => queryClient.setQueryData<Bookmark>(bookmarkKey, (old) => ({
+        translation: move.translation,
+        lastChapter: move.lastChapter ?? old?.lastChapter ?? null,
+        byWeek: move.byWeek ?? old?.byWeek ?? false,
+      })),
     onSuccess: (saved) => queryClient.isMutating({ mutationKey: ['bible-bookmark'] }) <= 1 && queryClient.setQueryData(bookmarkKey, saved),
   })
 }
