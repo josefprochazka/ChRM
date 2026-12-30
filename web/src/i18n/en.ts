@@ -195,6 +195,11 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     sendCount: 'Send request ({{count}})',
     waiting: 'Sent. It is waiting for approval; tap a request to cancel it.',
     cancelConfirm: 'Cancel the request: {{name}}?',
+    checkTitle: 'Is everything you do here?',
+    checkText: 'Are you an elder, a musician or a greeter and it is not listed? Then you cannot see the pages that go with it either. Ask for it.',
+    checkNone: 'You have no role yet.',
+    checkOk: 'Looks right',
+    checkMissing: 'Something is missing',
   },
   teams: {
     auto: {
@@ -215,7 +220,9 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
   },
   guide: {
     install: 'Get the app on your phone',
-    askText: 'Do you play or serve? After signing in you can ask for a role right here.',
+    askText: 'After signing in you can ask for it right here.',
+    selfTitle: 'Something missing? Ask for it.',
+    selfText: 'You know best what you do in church. Tap your roles and services, an admin just confirms. Until you have them, you cannot see the pages that go with them either.',
     link: 'Guide: how it works',
     offerTitle: 'First time here?',
     offerText: 'Take a look at the short guide. Four steps and done.',

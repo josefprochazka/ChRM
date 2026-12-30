@@ -193,6 +193,11 @@ export const cs = {
     sendCount: 'Poslat žádost ({{count}})',
     waiting: 'Odesláno. Čeká to na schválení, klepnutím žádost zrušíš.',
     cancelConfirm: 'Zrušit žádost: {{name}}?',
+    checkTitle: 'Máš tu všechno, co děláš?',
+    checkText: 'Jsi třeba starší, hudebník nebo vítač a tady to není? Pak nevidíš ani stránky, které k tomu patří. Řekni si o to.',
+    checkNone: 'Zatím žádnou roli nemáš.',
+    checkOk: 'Sedí',
+    checkMissing: 'Něco chybí',
   },
   teams: {
     auto: {
@@ -213,7 +218,9 @@ export const cs = {
   },
   guide: {
     install: 'Dej si appku do mobilu',
-    askText: 'Hraješ nebo sloužíš? Po přihlášení si tu o roli rovnou řekneš.',
+    askText: 'Po přihlášení si tu o ni rovnou řekneš.',
+    selfTitle: 'Něco ti chybí? Řekni si o to.',
+    selfText: 'Nejlíp víš, co v kostele děláš. Naťukej svoje role a služby, správce to jen potvrdí. Dokud je nemáš, nevidíš ani stránky, které k nim patří.',
     link: 'Návod: jak na to',
     offerTitle: 'Jsi tu poprvé?',
     offerText: 'Mrkni na krátký návod. Čtyři kroky a hotovo.',

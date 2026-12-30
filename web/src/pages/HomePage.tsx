@@ -7,6 +7,7 @@ import { useAppAbility, useAuth } from '../auth/authContext'
 import { GuideLink } from '../components/GuideLink'
 import { InstallAppCard } from '../components/InstallApp'
 import { MyElderTasks } from '../components/MyElderTasks'
+import { RoleCheckCard } from '../components/RoleCheckCard'
 import { Button, Card, Toggle, cx } from '../components/ui'
 import { addDaysIso, cellAsText, formatLongDate, fullName, myNickname, relativeDay, rosterName, todayIso } from '../lib/labels'
 import { paletteFor } from '../lib/palette'
@@ -272,6 +273,8 @@ export function ChurchHomePage() {
           </div>
         </Card>
       )}
+
+      {!waiting && !ability.can('manage', 'Access') && <RoleCheckCard key={church.personId} church={church} />}
 
       {waiting && <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />}
 

@@ -123,6 +123,33 @@ internal sealed partial class AccountService(
         }
     }
 
+    public async Task NotifyRolesDecidedAsync(Person requester, IReadOnlyList<string> roleNames, bool approved, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(requester);
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == requester.UserId, cancellationToken);
+        if (user?.Email is null)
+        {
+            return;
+        }
+
+        var churchName = await CurrentChurchNameAsync(cancellationToken);
+        var english = user.Language == "en";
+        try
+        {
+            await emailSender.SendAsync(
+                approved
+                    ? EmailTemplates.RolesApproved(user.Email, requester.FirstName, churchName, roleNames, $"{BaseUrl}/church", english)
+                    : EmailTemplates.RolesRejected(user.Email, requester.FirstName, churchName, roleNames, $"{BaseUrl}/ask", english),
+                cancellationToken);
+        }
+#pragma warning disable CA1031 // Rozhodnutí už je uložené; nedoručené oznámení ho nesmí shodit.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogNotificationFailed(logger, ex);
+        }
+    }
+
     public async Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();

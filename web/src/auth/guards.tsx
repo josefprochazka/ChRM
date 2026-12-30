@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { Spinner } from '../components/ui'
 import { useAuth } from './authContext'
 
@@ -24,8 +24,18 @@ export function RequireChurch() {
 /** Stránka jen pro uživatele s danou schopností – jinak informace místo obsahu. */
 export function RequireAbility({ allowed, children }: { allowed: boolean; children: ReactNode }) {
   const { t } = useTranslation()
+  const { church } = useAuth()
   if (!allowed) {
-    return <p className="rounded-xl bg-amber-50 p-4 text-amber-900">{t('common.noPermission')}</p>
+    return (
+      <div className="rounded-xl bg-amber-50 p-4 text-amber-900">
+        <p>{t('common.noPermission')}</p>
+        {church && !church.permissions.includes('access.manage') && (
+          <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-white px-4 font-semibold shadow-sm hover:shadow">
+            {t('ask.cta')}
+          </Link>
+        )}
+      </div>
+    )
   }
   return <>{children}</>
 }

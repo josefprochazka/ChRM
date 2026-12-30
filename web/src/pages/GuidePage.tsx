@@ -86,12 +86,14 @@ export function GuidePage() {
           ) : (
             <p>{t('guide.roleText')}</p>
           )}
+          <p className="mt-4 font-bold">{t('guide.selfTitle')}</p>
+          <p className="mt-1 text-sm">{t('guide.selfText')}</p>
           {church ? (
             <Link to="/ask" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-amber-900 shadow-sm hover:shadow">
               <Hand size={18} /> {t('ask.cta')}
             </Link>
           ) : (
-            <p className="mt-2">{t('guide.askText')}</p>
+            <p className="mt-2 text-sm">{t('guide.askText')}</p>
           )}
         </Step>
 

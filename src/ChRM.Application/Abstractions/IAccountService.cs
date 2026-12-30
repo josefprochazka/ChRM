@@ -23,6 +23,9 @@ public interface IAccountService
     /// <summary>Dá správcům kostela vědět e-mailem, že někdo žádá o role nebo štítky (když e-mail nejde odeslat, žádost platí dál).</summary>
     Task NotifyRolesRequestedAsync(Person requester, IReadOnlyList<string> roleNames, CancellationToken cancellationToken);
 
+    /// <summary>Dá žadateli vědět e-mailem, jak správce rozhodl (když e-mail nejde odeslat, rozhodnutí platí dál).</summary>
+    Task NotifyRolesDecidedAsync(Person requester, IReadOnlyList<string> roleNames, bool approved, CancellationToken cancellationToken);
+
     /// <summary>Stav účtů propojených s lidmi aktuálního kostela (klíč = Id osoby).</summary>
     Task<IReadOnlyDictionary<Guid, AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken);
 

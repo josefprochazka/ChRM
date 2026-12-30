@@ -55,6 +55,10 @@ internal sealed class RoleRequestService(
     ICurrentUser currentUser,
     IAppClock clock) : IRoleRequestService
 {
+    private static string MemberName => L.T("Člen", "Member");
+
+    private static string AdminName => L.T("Správce", "Admin");
+
     public async Task<IReadOnlyList<RoleOptionDto>> ListMyOptionsAsync(CancellationToken cancellationToken)
     {
         var person = await LoadMeAsync(cancellationToken);
@@ -65,8 +69,8 @@ internal sealed class RoleRequestService(
 
         return
         [
-            new RoleOptionDto(Roles.Member, L.T("Člen", "Member"), ServiceKind.Role, "indigo", State(Roles.Member, person.HasRole(Roles.Member))),
-            new RoleOptionDto(Roles.Admin, L.T("Správce", "Admin"), ServiceKind.Role, "rose", State(Roles.Admin, person.HasRole(Roles.Admin))),
+            new RoleOptionDto(Roles.Member, MemberName, ServiceKind.Role, "indigo", State(Roles.Member, person.HasRole(Roles.Member))),
+            new RoleOptionDto(Roles.Admin, AdminName, ServiceKind.Role, "rose", State(Roles.Admin, person.HasRole(Roles.Admin))),
             .. (await serviceTypes.ListAsync(includeInactive: false, cancellationToken))
                 .Select(s => new RoleOptionDto(s.Code, s.Name, s.Kind, s.Color, State(s.Code, person.HasService(s.Id)))),
         ];
@@ -124,6 +128,8 @@ internal sealed class RoleRequestService(
         currentUser.EnsurePermission(Permissions.AccessManage);
         ArgumentNullException.ThrowIfNull(request);
 
+        Dictionary<Guid, List<string>> decided = [];
+
         // Mezitím vyřízené (druhé okno, druhý správce) nebo zrušené žádosti se přeskočí.
         foreach (var item in await requests.GetPendingAsync(request.Ids ?? [], cancellationToken))
         {
@@ -133,10 +139,32 @@ internal sealed class RoleRequestService(
             }
 
             item.Decide(request.Approve, currentUser.PersonId, clock.Now);
+            if (!decided.TryGetValue(item.PersonId, out var names))
+            {
+                decided[item.PersonId] = names = [];
+            }
+
+            names.Add(await NameOfAsync(item.Code, cancellationToken));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Každý žadatel dostane jeden e-mail za celé rozhodnutí.
+        foreach (var (personId, names) in decided)
+        {
+            if (await people.GetAsync(personId, cancellationToken) is { } person)
+            {
+                await accounts.NotifyRolesDecidedAsync(person, names, request.Approve, cancellationToken);
+            }
+        }
     }
+
+    private async Task<string> NameOfAsync(string code, CancellationToken cancellationToken) => code switch
+    {
+        Roles.Member => MemberName,
+        Roles.Admin => AdminName,
+        _ => (await serviceTypes.GetByCodeAsync(code, cancellationToken))?.Name ?? code,
+    };
 
     private async Task GrantAsync(RoleRequest request, CancellationToken cancellationToken)
     {

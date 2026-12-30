@@ -79,6 +79,34 @@ public static class EmailTemplates
             link,
             null);
 
+    public static EmailMessage RolesApproved(
+        string to, string firstName, string churchName, IReadOnlyList<string> roleNames, string link, bool english) =>
+        Build(
+            to,
+            english ? $"Your request in {churchName} has been approved" : $"Tvoje žádost v {churchName} je schválená",
+            firstName,
+            english,
+            english
+                ? $"you now have: {string.Join(", ", roleNames)}. See what is new for you in ChRM:"
+                : $"teď máš navíc: {string.Join(", ", roleNames)}. Podívej se, co ti v ChRM přibylo:",
+            english ? "Open ChRM" : "Otevřít ChRM",
+            link,
+            null);
+
+    public static EmailMessage RolesRejected(
+        string to, string firstName, string churchName, IReadOnlyList<string> roleNames, string link, bool english) =>
+        Build(
+            to,
+            english ? $"Your request in {churchName}" : $"Tvoje žádost v {churchName}",
+            firstName,
+            english,
+            english
+                ? $"your church admin did not approve: {string.Join(", ", roleNames)}. You can see your roles and services here:"
+                : $"správce kostela neschválil: {string.Join(", ", roleNames)}. Svoje role a služby uvidíš tady:",
+            english ? "My roles and services" : "Moje role a služby",
+            link,
+            english ? "If you think it is a mistake, talk to your church admin." : "Jestli je to omyl, domluv se se správcem kostela.");
+
     public static EmailMessage PasswordReset(string to, string firstName, string link, bool english) =>
         Build(
             to,

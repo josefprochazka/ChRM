@@ -436,6 +436,16 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
         var all = pending.Select(r => r.Id).ToList();
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/role-requests/decide", new { ids = all, approve = true })).StatusCode);
 
+        // Žadatel dostane jeden e-mail za každé rozhodnutí; už zamítnutá žádost se do schválení nepočítá.
+        var answers = factory.Emails.Sent.Where(m => m.To == email).ToList();
+        Assert.Equal(2, answers.Count);
+        var rejected = Assert.Single(answers, m => m.TextBody.Contains("/ask", StringComparison.Ordinal));
+        var approved = Assert.Single(answers, m => m.TextBody.Contains("/church", StringComparison.Ordinal));
+        var soundName = options.Single(o => o.Code == "technika").Name;
+        Assert.Contains(soundName, rejected.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain(soundName, approved.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Starší", approved.TextBody, StringComparison.Ordinal);
+
         Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/songs")).StatusCode);
         var after = (await person.GetJsonAsync<List<RoleOptionDto>>("/api/role-requests/my")).ToDictionary(o => o.Code, o => o.State);
         Assert.Equal((RoleOptionState.Owned, RoleOptionState.Owned, RoleOptionState.Free), (after["Clen"], after["hudebnik"], after["technika"]));
