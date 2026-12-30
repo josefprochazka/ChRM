@@ -27,6 +27,9 @@ public sealed partial class ChatMessage : OrganizationScopedEntity
     public static IReadOnlyList<Guid> MentionedIn(string? body) =>
         [.. MentionPattern().Matches(body ?? string.Empty).Select(m => Guid.Parse(m.Groups[1].Value)).Distinct()];
 
+    public static string ReplaceMentions(string body, Func<Guid, string> name) =>
+        MentionPattern().Replace(body, m => name(Guid.Parse(m.Groups[1].Value)));
+
     public void Mention(IReadOnlyCollection<Guid> people)
     {
         ArgumentNullException.ThrowIfNull(people);

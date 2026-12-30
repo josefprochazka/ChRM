@@ -7,6 +7,7 @@ import type { ChurchMe } from '../api/types'
 import { useAuth } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
 import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, PasswordInput, Spinner, Toggle, cx } from '../components/ui'
+import { PushCard } from '../components/PushCard'
 import { setLanguage, type Language } from '../i18n'
 import { formatDate, fullName } from '../lib/labels'
 import { viewAs } from '../lib/viewAs'
@@ -110,6 +111,8 @@ export function SettingsPage() {
       </Card>
 
       {me.church && <NicknameCard key={me.church.churchId} church={me.church} />}
+
+      <PushCard />
 
       <Card title={t('settings.language')}>
         <div className="flex gap-2">

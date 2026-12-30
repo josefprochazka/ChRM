@@ -1177,6 +1177,18 @@ export const cs = {
     note: 'Poznámka',
   },
   sections: { music: 'Hudební sekce' },
+  push: {
+    title: 'Oznámení na tomhle zařízení',
+    hint: 'Chceš o nových zprávách vědět hned?',
+    enable: 'Zapnout oznámení',
+    enableShort: 'Zapnout',
+    disable: 'Vypnout oznámení',
+    off: 'O nových zprávách v chatu ti telefon dá vědět, i když appku nemáš otevřenou, a na ikoně uvidíš jejich počet.',
+    on: 'Zapnuto. O nových zprávách v chatu ti dá zařízení vědět a na ikoně uvidíš jejich počet.',
+    install: 'Na iPhonu jdou oznámení zapnout, až když máš appku na ploše: Sdílet → Přidat na plochu. Pak ji otevři z plochy.',
+    denied: 'Oznámení máš pro tuhle appku zakázaná. Povol je v nastavení telefonu nebo prohlížeče a vrať se sem.',
+    unsupported: 'Tenhle prohlížeč oznámení neumí.',
+  },
   about: {
     title: 'O aplikaci',
     what: 'ChRM pomáhá lidem v kostele vědět, kdo kdy slouží, co se zpívá a co se chystá.',

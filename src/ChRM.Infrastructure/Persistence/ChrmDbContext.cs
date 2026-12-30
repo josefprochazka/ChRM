@@ -62,6 +62,10 @@ public sealed class ChrmDbContext(DbContextOptions<ChrmDbContext> options, ITena
 
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
+    public DbSet<Push.PushDevice> PushDevices => Set<Push.PushDevice>();
+
+    public DbSet<Push.PushKey> PushKeys => Set<Push.PushKey>();
+
     public DbSet<Song> Songs => Set<Song>();
 
     public DbSet<SongPlay> SongPlays => Set<SongPlay>();

@@ -1177,6 +1177,18 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     result: 'Result',
     note: 'Note',
   },
+  push: {
+    title: 'Notifications on this device',
+    hint: 'Want to know about new messages right away?',
+    enable: 'Turn on notifications',
+    enableShort: 'Turn on',
+    disable: 'Turn off notifications',
+    off: 'Your phone will tell you about new chat messages even when the app is closed, and the icon will show how many there are.',
+    on: 'On. Your device will tell you about new chat messages and the icon will show how many there are.',
+    install: 'On an iPhone, notifications work only when the app is on your home screen: Share → Add to Home Screen. Then open it from there.',
+    denied: 'Notifications are blocked for this app. Allow them in your phone or browser settings and come back.',
+    unsupported: 'This browser does not support notifications.',
+  },
   about: {
     title: 'About',
     what: 'ChRM helps people in a church know who serves when, what is being sung and what is coming up.',

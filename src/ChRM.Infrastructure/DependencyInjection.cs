@@ -5,12 +5,14 @@ using ChRM.Application.Elders;
 using ChRM.Application.Chat;
 using ChRM.Application.Platform;
 using ChRM.Application.Profile;
+using ChRM.Application.Push;
 using ChRM.Infrastructure.Bible;
 using ChRM.Infrastructure.Email;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Import;
 using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Persistence.Repositories;
+using ChRM.Infrastructure.Push;
 using ChRM.Infrastructure.Seeding;
 using ChRM.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -74,6 +76,15 @@ public static class DependencyInjection
         {
             client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
         });
+
+        services.Configure<PushOptions>(configuration.GetSection("Push"));
+        services.AddScoped<PushKeys>();
+        services.AddScoped<IPushSubscriptions, PushSubscriptions>();
+        services.AddHttpClient<IPushTransport, WebPushTransport>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton<ChatPushSender>();
+        services.AddSingleton<IChatNotifier>(sp => sp.GetRequiredService<ChatPushSender>());
+        services.AddHostedService(sp => sp.GetRequiredService<ChatPushSender>());
 
         services.AddChrmIdentity();
         services.AddEmail(configuration);

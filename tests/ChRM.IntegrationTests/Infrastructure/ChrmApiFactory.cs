@@ -5,6 +5,7 @@ using ChRM.Application.Bible;
 using ChRM.Domain.People;
 using ChRM.Infrastructure.Identity;
 using ChRM.Infrastructure.Persistence;
+using ChRM.Infrastructure.Push;
 using ChRM.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,8 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     public FakeEmailSender Emails { get; } = new();
 
     public FakeAi Ai { get; } = new();
+
+    public FakePush Push { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -66,6 +69,7 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Bootstrap:DevelopmentPassword", Password);
         builder.UseSetting("Bootstrap:DevelopmentDemoData", "true");
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+        builder.UseSetting("Push:Delay", "00:00:00.5");
         builder.UseSetting("Authentication:Google:ClientId", "");
 
         builder.ConfigureServices(services =>
@@ -76,6 +80,8 @@ public sealed class ChrmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IBibleTextSource, FakeBibleText>();
             services.RemoveAll<IAiCommentator>();
             services.AddSingleton<IAiCommentator>(Ai);
+            services.RemoveAll<IPushTransport>();
+            services.AddSingleton<IPushTransport>(Push);
         });
     }
 

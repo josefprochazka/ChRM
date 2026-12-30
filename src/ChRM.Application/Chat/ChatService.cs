@@ -2,6 +2,7 @@ using ChRM.Application.Abstractions;
 using ChRM.Application.Authorization;
 using ChRM.Application.Common;
 using ChRM.Application.People;
+using ChRM.Application.Push;
 using ChRM.Domain.Bible;
 using ChRM.Domain.Chat;
 using FluentValidation;
@@ -93,6 +94,7 @@ internal sealed class ChatService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
+    IChatNotifier notifier,
     IValidator<SendChatMessageRequest> validator,
     IValidator<SendBibleMessageRequest> bibleValidator) : IChatService
 {
@@ -124,6 +126,7 @@ internal sealed class ChatService(
         await MentionAsync(message, cancellationToken);
         chat.Add(message);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        notifier.MessageSent(currentUser.OrganizationId, message.Id);
         return message.Id;
     }
 
@@ -139,6 +142,7 @@ internal sealed class ChatService(
         await MentionAsync(message, cancellationToken);
         chat.Add(message);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        notifier.MessageSent(currentUser.OrganizationId, message.Id);
         return message.Id;
     }
 

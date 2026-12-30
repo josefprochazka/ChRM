@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { ApiError, api, refreshCsrfToken } from '../api/client'
 import type { Me } from '../api/types'
 import { currentLanguage, setLanguage } from '../i18n'
+import { disablePush, showUnread } from '../lib/push'
 import { viewAs } from '../lib/viewAs'
 import { defineAbilityFor } from './ability'
 import { AuthContext, type AuthState } from './authContext'
@@ -46,6 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
+    // Na odhlášený telefon už zprávy nechodí. Když se to nepovede, odhlášení to nezastaví.
+    await disablePush().catch(() => undefined)
+    await showUnread(0, 0).catch(() => undefined)
     await api.post('/api/auth/logout')
     await refreshCsrfToken()
     queryClient.clear()

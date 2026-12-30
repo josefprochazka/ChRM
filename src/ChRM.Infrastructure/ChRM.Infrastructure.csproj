@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Anthropic" />
     <PackageReference Include="CsvHelper" />
+    <PackageReference Include="Lib.Net.Http.WebPush" />
     <PackageReference Include="Azure.Communication.Email" />
     <PackageReference Include="MailKit" />
   </ItemGroup>

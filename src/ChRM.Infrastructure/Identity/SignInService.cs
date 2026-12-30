@@ -5,11 +5,13 @@ using ChRM.Application.Churches;
 using ChRM.Application.Common;
 using ChRM.Application.Profile;
 using ChRM.Domain.Access;
+using ChRM.Infrastructure.Persistence;
 using ChRM.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -57,6 +59,7 @@ public interface ISignInService
 internal sealed partial class SignInService(
     SignInManager<AppUser> signInManager,
     UserManager<AppUser> userManager,
+    ChrmDbContext db,
     IChurchDirectory churches,
     IHttpContextAccessor httpContextAccessor,
     IEmailSender emailSender,
@@ -285,6 +288,9 @@ internal sealed partial class SignInService(
 
             await userManager.SetLockoutEndDateAsync(user, null);
             await userManager.ResetAccessFailedCountAsync(user);
+
+            // Ostatní zařízení se odhlásila, tak ať na ně nechodí ani oznámení.
+            await db.PushDevices.Where(d => d.UserId == user.Id).ExecuteDeleteAsync();
         }
 
         return result;

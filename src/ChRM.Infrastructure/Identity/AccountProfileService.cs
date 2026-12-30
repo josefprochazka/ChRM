@@ -106,6 +106,9 @@ internal sealed class AccountProfileService(
             : await userManager.ChangePasswordAsync(user, request.CurrentPassword ?? string.Empty, request.NewPassword);
         EnsureSucceeded(result);
 
+        // Oznámení na ostatních (třeba ztracených) zařízeních skončí taky; tohle si je při dalším otevření zapne samo.
+        await db.PushDevices.Where(d => d.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+
         // Změna hesla mění security stamp → odhlásí ostatní zařízení; tohle necháme přihlášené.
         await signInManager.RefreshSignInAsync(user);
     }

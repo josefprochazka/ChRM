@@ -7,6 +7,7 @@ import { api } from '../../api/client'
 import type { ChatMessage, ChatPage } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
 import { Bubble, ChatRoom } from '../../components/ChatRoom'
+import { PushHint } from '../../components/PushCard'
 import { Button } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
 import { chapterPath, passageLabel } from '../../lib/bible'
@@ -44,6 +45,7 @@ export function BibleChatPage() {
   return (
     <div className="flex h-[calc(100dvh-17rem)] flex-col lg:h-[calc(100dvh-15rem)]">
       <p className="mb-2 text-sm text-slate-600">{t('bible.chatText')}</p>
+      <PushHint />
       <ChatRoom
         path="/api/chat/bible"
         aboutBible

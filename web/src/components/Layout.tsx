@@ -41,6 +41,7 @@ import type { Unread } from '../api/types'
 import { useChatUnread } from '../api/hooks'
 import { UnreadBadge } from './UnreadBadge'
 import { PrivacyNotice } from './PrivacyNotice'
+import { PushSync } from './PushCard'
 import { Avatar, cx } from './ui'
 import { ViewAsBanner } from './ViewAsBanner'
 
@@ -415,6 +416,7 @@ export function Layout() {
 
       {church?.privacyNoticePending && !viewAs && <PrivacyNotice />}
       <ViewAsBanner />
+      <PushSync />
     </div>
   )
 }
