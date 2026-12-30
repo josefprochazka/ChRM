@@ -154,6 +154,40 @@ public sealed class ChurchAndScheduleTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Bible_chat_is_shared_in_the_church_and_separate_from_the_common_one()
+    {
+        var (_, authorEmail) = await factory.CreateUserAsync("Ctenar");
+        var (_, otherEmail) = await factory.CreateUserAsync("Spoluctenar");
+        using var author = await factory.LoginAsAsync(authorEmail);
+        using var other = await factory.LoginAsAsync(otherEmail);
+        Task<HttpResponseMessage> Send(string body, string translation, params string[] passages) =>
+            author.PostAsync("/api/chat/bible", new { body, passages, translation });
+        Task<ChatPageDto> Read(string query = "") => other.GetJsonAsync<ChatPageDto>("/api/chat/bible" + query);
+
+        Assert.Equal(HttpStatusCode.Created, (await Send("K verši", "csp", "PSA.51:21")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Send("K desítce", "ces_bible", "PSA.5", "JHN.3:16")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Send("Jen tak", "ces_bible")).StatusCode);
+        // Verš, který ve zvolené Bibli není, a moc míst najednou.
+        Assert.Equal(HttpStatusCode.NotFound, (await Send("Mimo", "eng_kjv", "PSA.51:21")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send("Moc", "csp", "PSA.1", "PSA.2", "PSA.3", "PSA.4", "PSA.5", "PSA.6")).StatusCode);
+
+        var messages = (await Read()).Messages;
+        Assert.Equal(["K verši", "K desítce", "Jen tak"], messages.Select(m => m.Body));
+        Assert.Equal(("csp", "PSA.51:21"), (messages[0].Translation, Assert.Single(messages[0].Passages)));
+        Assert.Empty(messages[2].Passages);
+        Assert.Equal("K verši", Assert.Single((await Read("?chapter=PSA.51")).Messages).Body);
+        Assert.Equal("K desítce", Assert.Single((await Read("?chapter=PSA.5")).Messages).Body);
+        Assert.DoesNotContain((await other.GetJsonAsync<ChatPageDto>("/api/chat")).Messages, m => m.Body == "Jen tak");
+
+        // Jiný kostel nic nevidí.
+        var (_, founderEmail) = await factory.CreateAccountAsync("Odjinud");
+        using var founder = await factory.LoginAsAsync(founderEmail);
+        await founder.PostJsonAsync<MyChurchDto>("/api/churches", new { name = "Jiný sbor", city = "Brno" });
+        Assert.Empty((await founder.GetJsonAsync<ChatPageDto>("/api/chat/bible")).Messages);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync($"/api/chat/{messages[0].Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Wrong_invite_code_is_not_found()
     {
         using var anonymous = factory.CreateApiClient();

@@ -1,27 +1,45 @@
 using ChRM.Application.Abstractions;
 using ChRM.Application.Common;
 using ChRM.Application.People;
+using ChRM.Domain.Bible;
 using ChRM.Domain.Chat;
 using FluentValidation;
 
 namespace ChRM.Application.Chat;
 
-public sealed record ChatMessageDto(Guid Id, string Body, PersonRefDto Author, DateTimeOffset CreatedAt);
+public sealed record ChatMessageDto(Guid Id, string Body, PersonRefDto Author, DateTimeOffset CreatedAt, IReadOnlyList<string> Passages, string? Translation);
 
 /// <summary>Část chatu, od nejstarší zprávy po nejnovější. <paramref name="HasOlder"/> = před ní jsou ještě další.</summary>
 public sealed record ChatPageDto(IReadOnlyList<ChatMessageDto> Messages, bool HasOlder);
 
 public sealed record SendChatMessageRequest(string Body);
 
+/// <param name="Passages">K čemu zpráva je („JHN.3“, „JHN.3:16-18“); prázdné = jen tak.</param>
+/// <param name="Translation">V číslování které Bible.</param>
+public sealed record SendBibleMessageRequest(string Body, IReadOnlyList<string>? Passages = null, string? Translation = null);
+
 internal sealed class SendChatMessageRequestValidator : AbstractValidator<SendChatMessageRequest>
 {
     public SendChatMessageRequestValidator() => RuleFor(x => x.Body).NotEmpty().MaximumLength(ChatMessage.BodyMaxLength);
 }
 
+internal sealed class SendBibleMessageRequestValidator : AbstractValidator<SendBibleMessageRequest>
+{
+    public const int MaxPassages = 5;
+
+    public SendBibleMessageRequestValidator()
+    {
+        RuleFor(x => x.Body).NotEmpty().MaximumLength(ChatMessage.BodyMaxLength);
+        RuleFor(x => x.Passages).Must(p => p!.Count <= MaxPassages).When(x => x.Passages is not null)
+            .WithMessage(_ => L.T("K jedné zprávě jde připojit nejvýš 5 míst.", "You can attach at most 5 passages to one message."));
+    }
+}
+
 public interface IChatRepository
 {
     /// <summary>Nejnovější zprávy (nebo ty starší než <paramref name="before"/>), od nejnovější.</summary>
-    Task<IReadOnlyList<ChatMessageDto>> ListAsync(DateTimeOffset? before, int count, CancellationToken cancellationToken);
+    /// <param name="chapter">Jen zprávy k téhle kapitole nebo k jejím veršům.</param>
+    Task<IReadOnlyList<ChatMessageDto>> ListAsync(bool aboutBible, string? chapter, DateTimeOffset? before, int count, CancellationToken cancellationToken);
 
     Task<ChatMessage?> GetAsync(Guid id, CancellationToken cancellationToken);
 
@@ -33,6 +51,10 @@ public interface IChatRepository
 public interface IChatService
 {
     Task<ChatPageDto> ListAsync(DateTimeOffset? before, CancellationToken cancellationToken);
+
+    Task<ChatPageDto> ListBibleAsync(string? chapter, DateTimeOffset? before, CancellationToken cancellationToken);
+
+    Task<Guid> SendBibleAsync(SendBibleMessageRequest request, CancellationToken cancellationToken);
 
     Task<Guid> SendAsync(SendChatMessageRequest request, CancellationToken cancellationToken);
 
@@ -48,14 +70,27 @@ internal sealed class ChatService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IAppClock clock,
-    IValidator<SendChatMessageRequest> validator) : IChatService
+    IValidator<SendChatMessageRequest> validator,
+    IValidator<SendBibleMessageRequest> bibleValidator) : IChatService
 {
     private const int PageSize = 100;
 
-    public async Task<ChatPageDto> ListAsync(DateTimeOffset? before, CancellationToken cancellationToken)
+    public Task<ChatPageDto> ListAsync(DateTimeOffset? before, CancellationToken cancellationToken) => PageAsync(false, null, before, cancellationToken);
+
+    public Task<ChatPageDto> ListBibleAsync(string? chapter, DateTimeOffset? before, CancellationToken cancellationToken)
+    {
+        if (chapter is not null && !ChapterRef.TryParse(chapter, out _))
+        {
+            throw new NotFoundException(L.T("Kapitola", "Chapter"), chapter);
+        }
+
+        return PageAsync(true, chapter, before, cancellationToken);
+    }
+
+    private async Task<ChatPageDto> PageAsync(bool aboutBible, string? chapter, DateTimeOffset? before, CancellationToken cancellationToken)
     {
         // O jednu navíc – podle ní se pozná, že existují starší zprávy.
-        var newestFirst = await chat.ListAsync(before, PageSize + 1, cancellationToken);
+        var newestFirst = await chat.ListAsync(aboutBible, chapter, before, PageSize + 1, cancellationToken);
         return new ChatPageDto([.. newestFirst.Take(PageSize).Reverse()], newestFirst.Count > PageSize);
     }
 
@@ -63,6 +98,20 @@ internal sealed class ChatService(
     {
         await validator.ValidateAndThrowAsync(request, cancellationToken);
         var message = ChatMessage.Create(request.Body, currentUser.PersonId, clock.Now);
+        chat.Add(message);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return message.Id;
+    }
+
+    public async Task<Guid> SendBibleAsync(SendBibleMessageRequest request, CancellationToken cancellationToken)
+    {
+        await bibleValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var version = BibleVersions.Find(request.Translation);
+        var passages = (request.Passages ?? []).Select(p =>
+            BiblePassage.Parse(p) is { } passage && version is not null && passage.IsIn(version)
+                ? passage.Code
+                : throw new NotFoundException(L.T("Místo v Bibli", "Bible passage"), p)).Distinct().ToList();
+        var message = ChatMessage.CreateAboutBible(request.Body, passages, version?.Id, currentUser.PersonId, clock.Now);
         chat.Add(message);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return message.Id;

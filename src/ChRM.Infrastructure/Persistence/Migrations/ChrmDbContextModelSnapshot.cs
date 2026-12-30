@@ -293,6 +293,9 @@ namespace ChRM.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("AboutBible")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<Guid>("AuthorPersonId")
                         .HasColumnType("char(36)");
 
@@ -307,6 +310,16 @@ namespace ChRM.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("Passages")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Translation")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("utf8mb4_0900_bin");
 
                     b.HasKey("Id");
 

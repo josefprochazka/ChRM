@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, MessageSquareQuote } from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, MessageSquareQuote, MessagesSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
@@ -6,6 +6,8 @@ import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../component
 import { currentLanguage } from '../../i18n'
 import { chapterFromPath, chapterPath, neighbours, passageCode, passageLabel, splitChapter, toggleVerse } from '../../lib/bible'
 import { translations, useBooks, useChapter, useComments, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
+import { useAuth } from '../../auth/authContext'
+import { ChapterChat } from './BibleChatPage'
 import { ChapterNotes } from './ChapterNotes'
 import { CommentCard } from './CommentsPage'
 import { CommentDialog } from './CommentDialog'
@@ -20,6 +22,7 @@ export function ChapterPage() {
 
 function Chapter({ chapter, translation, setTranslation }: { chapter: string; translation: string; setTranslation: (translation: string) => void }) {
   const { t } = useTranslation()
+  const { church } = useAuth()
   const navigate = useNavigate()
   const text = useChapter(translation, chapter)
   const books = useBooks(translation)
@@ -51,9 +54,10 @@ function Chapter({ chapter, translation, setTranslation }: { chapter: string; tr
   const isRead = plan.data?.read.includes(chapter) ?? false
   const mine = (comments.data ?? []).filter((c) => c.passages.some((p) => p.split(':')[0] === chapter))
   const selection = passageCode(chapter, selected)
+  const toChat = (passage: string) => navigate('/reading/chat', { state: { passages: [passage] } })
 
   return (
-    <div className={cx('mx-auto max-w-2xl space-y-4', selected.length > 0 && 'pb-20')}>
+    <div className={cx('mx-auto max-w-2xl space-y-4', selected.length > 0 && 'pb-32')}>
       <Link to="/reading" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-indigo-700">
         <ArrowLeft size={17} /> {t('bible.toPlan')}
       </Link>
@@ -96,6 +100,11 @@ function Chapter({ chapter, translation, setTranslation }: { chapter: string; tr
             <Button variant="secondary" className="min-h-11" onClick={() => setComment(chapter)}>
               <MessageSquareQuote size={17} /> {t('bible.chapterComment')}
             </Button>
+            {church && (
+              <Button variant="secondary" className="min-h-11" onClick={() => toChat(chapter)}>
+                <MessagesSquare size={17} /> {t('bible.toChat')}
+              </Button>
+            )}
           </div>
         )}
         <ErrorMessage error={mark.error} />
@@ -125,14 +134,21 @@ function Chapter({ chapter, translation, setTranslation }: { chapter: string; tr
         </section>
       )}
 
+      <ChapterChat chapter={chapter} />
+
       <p className="text-xs text-slate-500">{t(`bible.source.${translation}`)}</p>
 
       {selected.length > 0 && !comment && (
-        <div className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-xl lg:bottom-4">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{label(selection)}</span>
+        <div className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl flex-wrap items-center justify-end gap-2 rounded-2xl bg-slate-900 p-2 pl-4 text-white shadow-xl lg:bottom-4">
+          <span className="min-w-[50%] flex-1 truncate text-sm font-medium">{label(selection)}</span>
           <button type="button" onClick={() => setSelected([])} className="min-h-11 rounded-xl px-3 text-sm text-slate-300 hover:text-white">
             {t('bible.clear')}
           </button>
+          {church && (
+            <Button variant="secondary" className="min-h-11" onClick={() => toChat(selection)}>
+              <MessagesSquare size={16} /> {t('bible.toChat')}
+            </Button>
+          )}
           <Button className="min-h-11" onClick={() => setComment(selection)}>
             <MessageSquareQuote size={16} /> {t('bible.comment')}
           </Button>

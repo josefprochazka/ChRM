@@ -7,24 +7,32 @@ namespace ChRM.Infrastructure.Persistence.Repositories;
 
 internal sealed class ChatRepository(ChrmDbContext db) : IChatRepository
 {
-    public async Task<IReadOnlyList<ChatMessageDto>> ListAsync(DateTimeOffset? before, int count, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChatMessageDto>> ListAsync(bool aboutBible, string? chapter, DateTimeOffset? before, int count, CancellationToken cancellationToken)
     {
-        var messages = db.ChatMessages.AsNoTracking();
+        var messages = db.ChatMessages.AsNoTracking().Where(m => m.AboutBible == aboutBible);
+        if (chapter is not null)
+        {
+            var (whole, verses) = ($";{chapter};", $";{chapter}:");
+            messages = messages.Where(m => m.Passages != null && (m.Passages.Contains(whole) || m.Passages.Contains(verses)));
+        }
+
         if (before is { } limit)
         {
             messages = messages.Where(m => m.CreatedAt < limit);
         }
 
-        return await messages
+        var found = await messages
             .Join(db.People, m => m.AuthorPersonId, a => a.Id, (m, a) => new { m, a })
             .OrderByDescending(x => x.m.CreatedAt).ThenByDescending(x => x.m.Id)
             .Take(count)
-            .Select(x => new ChatMessageDto(
-                x.m.Id,
-                x.m.Body,
-                new PersonRefDto(x.a.Id, x.a.FirstName, x.a.LastName, x.a.ShowNickname ? x.a.Nickname : null),
-                x.m.CreatedAt))
+            .Select(x => new
+            {
+                x.m,
+                Author = new PersonRefDto(x.a.Id, x.a.FirstName, x.a.LastName, x.a.ShowNickname ? x.a.Nickname : null),
+            })
             .ToListAsync(cancellationToken);
+        return [.. found.Select(x => new ChatMessageDto(
+            x.m.Id, x.m.Body, x.Author, x.m.CreatedAt, x.m.Passages?.Split(';', StringSplitOptions.RemoveEmptyEntries) ?? [], x.m.Translation))];
     }
 
     public Task<ChatMessage?> GetAsync(Guid id, CancellationToken cancellationToken) =>

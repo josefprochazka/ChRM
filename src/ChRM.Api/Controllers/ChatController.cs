@@ -21,6 +21,19 @@ public sealed class ChatController(IChatService chat) : ControllerBase
         return Created("/api/chat", new { id });
     }
 
+    /// <summary>Chat u čtení Bible; s <paramref name="chapter"/> jen to, co se týká jedné kapitoly.</summary>
+    [HttpGet("bible")]
+    public Task<ChatPageDto> ListBible([FromQuery] string? chapter, [FromQuery] DateTimeOffset? before, CancellationToken cancellationToken) =>
+        chat.ListBibleAsync(chapter, before, cancellationToken);
+
+    [HttpPost("bible")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public async Task<IActionResult> SendBible(SendBibleMessageRequest request, CancellationToken cancellationToken)
+    {
+        var id = await chat.SendBibleAsync(request, cancellationToken);
+        return Created("/api/chat/bible", new { id });
+    }
+
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)

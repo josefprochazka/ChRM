@@ -321,6 +321,9 @@ export interface ChatMessage {
   body: string
   author: PersonRef
   createdAt: string
+  /** Jen v chatu u čtení Bible: k čemu zpráva je a v číslování které Bible. */
+  passages: string[]
+  translation: string | null
 }
 
 /** Od nejstarší zprávy po nejnovější. */

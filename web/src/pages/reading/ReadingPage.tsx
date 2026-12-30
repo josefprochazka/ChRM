@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Route, Routes } from 'react-router'
 import { Empty, PageHeader, Spinner, cx } from '../../components/ui'
 import { viewAs } from '../../lib/viewAs'
+import { useAuth } from '../../auth/authContext'
+import { BibleChatPage } from './BibleChatPage'
 import { useBookmark } from './bibleApi'
 import { ChapterPage } from './ChapterPage'
 import { CommentsPage } from './CommentsPage'
@@ -10,6 +12,7 @@ import { PlanPage } from './PlanPage'
 
 function Tabs({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
+  const { church } = useAuth()
   const tab = ({ isActive }: { isActive: boolean }) =>
     cx('flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm font-medium', isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600')
   return (
@@ -22,6 +25,11 @@ function Tabs({ children }: { children: React.ReactNode }) {
         <NavLink to="/reading/comments" className={tab}>
           {t('bible.tabComments')}
         </NavLink>
+        {church && (
+          <NavLink to="/reading/chat" className={tab}>
+            {t('bible.tabChat')}
+          </NavLink>
+        )}
       </nav>
       {children}
     </div>
@@ -30,6 +38,7 @@ function Tabs({ children }: { children: React.ReactNode }) {
 
 /** Čtení Bible: plán na rok, čtečka a komentáře v jednom. */
 export function ReadingPage() {
+  const { church } = useAuth()
   const { t } = useTranslation()
   const bookmark = useBookmark()
   if (viewAs) {
@@ -46,6 +55,7 @@ export function ReadingPage() {
     <Routes>
       <Route index element={<Tabs><PlanPage /></Tabs>} />
       <Route path="comments" element={<Tabs><CommentsPage /></Tabs>} />
+      {church && <Route path="chat" element={<Tabs><BibleChatPage /></Tabs>} />}
       <Route path=":chapter" element={<ChapterPage />} />
     </Routes>
   )

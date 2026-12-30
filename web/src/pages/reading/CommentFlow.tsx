@@ -60,7 +60,15 @@ function OtherChapter({ books, onAdd }: { books: BibleBook[]; onAdd: (chapter: s
 }
 
 /** Výběr, k čemu komentář bude: kapitoly celé, nebo jen verše. Na začátku není vybrané nic, ať se neposílá, co člověk nechtěl. */
-function ChoosePassages({ suggested, translation, onChoose, onClose }: { suggested: string[]; translation: string; onChoose: (passages: string[]) => void; onClose: () => void }) {
+export function ChoosePassages({ suggested, translation, title, intro, max = 20, onChoose, onClose }: {
+  suggested: string[]
+  translation: string
+  title: string
+  intro: string
+  max?: number
+  onChoose: (passages: string[]) => void
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const books = useBooks(translation)
   const [chapters, setChapters] = useState(suggested)
@@ -80,16 +88,16 @@ function ChoosePassages({ suggested, translation, onChoose, onClose }: { suggest
   return (
     <Modal
       wide
-      title={t('bible.chooseTitle')}
+      title={title}
       onClose={onClose}
       footer={
-        <Button className="min-h-11 w-full sm:w-auto" disabled={passages.length === 0 || passages.length > 20} onClick={() => onChoose(passages)}>
+        <Button className="min-h-11 w-full sm:w-auto" disabled={passages.length === 0 || passages.length > max} onClick={() => onChoose(passages)}>
           {t('bible.chooseNext', { count: passages.length })}
         </Button>
       }
     >
       <p className="mb-3 text-sm text-slate-600">
-        {t('bible.chooseText')} {t('bible.numberingOf', { name: translationName(translation) })}
+        {intro} {t('bible.numberingOf', { name: translationName(translation) })}
       </p>
       {!books.data ? (
         <Spinner />
@@ -135,10 +143,11 @@ function ChoosePassages({ suggested, translation, onChoose, onClose }: { suggest
 
 /** Vybrat → zkontrolovat → napsat. Po zavření se výběr zahodí, další komentář začíná od nuly. */
 export function CommentFlow({ suggested, translation, onClose }: { suggested: string[]; translation: string; onClose: () => void }) {
+  const { t } = useTranslation()
   const [passages, setPassages] = useState<string[] | null>(null)
   return passages ? (
     <CommentDialog passages={passages} translation={translation} onClose={onClose} />
   ) : (
-    <ChoosePassages suggested={suggested} translation={translation} onChoose={setPassages} onClose={onClose} />
+    <ChoosePassages title={t('bible.chooseTitle')} intro={t('bible.chooseText')} suggested={suggested} translation={translation} onChoose={setPassages} onClose={onClose} />
   )
 }

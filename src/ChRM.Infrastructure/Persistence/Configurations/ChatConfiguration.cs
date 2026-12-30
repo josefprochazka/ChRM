@@ -12,6 +12,8 @@ internal sealed class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMe
         builder.ToTable("ChatMessages");
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Body).HasMaxLength(ChatMessage.BodyMaxLength);
+        builder.Property(m => m.Passages).HasMaxLength(ChatMessage.PassagesMaxLength);
+        builder.Property(m => m.Translation).HasMaxLength(20);
         builder.HasOne<Person>().WithMany().HasForeignKey(m => m.AuthorPersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.OrganizationId, m.CreatedAt });
     }
