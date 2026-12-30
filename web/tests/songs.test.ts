@@ -25,6 +25,12 @@ test('transpozice tam a zpět vrátí stejné akordy a o oktávu se nic nemění
   }
 })
 
+test('s capem se hrají akordy o tolik půltónů níž, i po transpozici', () => {
+  assert.equal(all('D A Hmi G/H', 0 - 2, 'D'), 'C G Ami F/A')
+  assert.equal(all('D A Hmi G', 2 - 4, 'D'), 'C G Ami F')
+  assert.equal(all('C G Ami F', 0 - 3, 'C'), 'A E F#mi D')
+})
+
 test('poznámky v závorkách se netransponují', () => {
   assert.equal(transposeChord('jen poprvé', 2, 'G'), 'jen poprvé')
   assert.equal(parseSong('Jse[*jen poprvé]m')[0].lines[0].words[0][1].isNote, true)

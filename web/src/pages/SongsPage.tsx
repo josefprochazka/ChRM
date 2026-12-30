@@ -53,7 +53,7 @@ export function SongsPage() {
   // Záložka je v adrese – po návratu z písně je člověk tam, kde byl.
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
-  const open = (id: string) => navigate(`/songs/${id}`)
+  const open = (id: string) => navigate(`/songs/${id}`, { state: { back: 'songs' } })
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: t('songs.tabOverview') },
@@ -339,7 +339,7 @@ function RecordDay({ songs, initialDate }: { songs: SongListItem[]; initialDate:
               {current.map((id, index) => (
                 <li key={id} className="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm">
                   <span className="w-5 text-indigo-400 tabular-nums">{index + 1}.</span>
-                  <Link to={`/songs/${id}`} className="flex-1 font-medium text-indigo-900 hover:underline">{byId.get(id)?.name ?? '…'}</Link>
+                  <Link to={`/songs/${id}`} state={{ back: 'songs' }} className="flex-1 font-medium text-indigo-900 hover:underline">{byId.get(id)?.name ?? '…'}</Link>
                   {byId.get(id)?.isBanned && <Badge color="red">{t('songs.banned')}</Badge>}
                   <button type="button" onClick={() => commit(current.filter((x) => x !== id))} className="rounded p-1 text-indigo-400 hover:bg-white hover:text-rose-600" aria-label={t('common.remove')}>
                     <X size={16} />

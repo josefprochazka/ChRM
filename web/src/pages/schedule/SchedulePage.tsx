@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeftRight, CalendarPlus, ClipboardPaste, ChevronLeft, ChevronRight, LayoutGrid, MessageCircle, Repeat, StickyNote, Table2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useSchedule, useSongs } from '../../api/hooks'
 import type { Schedule, ScheduleCell, ScheduleColumn, ScheduleDay } from '../../api/types'
 import { useAppAbility, useAuth } from '../../auth/authContext'
@@ -37,7 +37,10 @@ export function SchedulePage() {
   const { t } = useTranslation()
   const { church } = useAuth()
   const ability = useAppAbility()
-  const [from, setFrom] = useState<string | undefined>()
+  // Období je v adrese – po návratu z písně je člověk tam, kde byl.
+  const [params, setParams] = useSearchParams()
+  const from = /^\d{4}-\d{2}-\d{2}$/.exec(params.get('from') ?? '')?.[0]
+  const setFrom = (date: string | undefined) => setParams(date ? { from: date } : {}, { replace: true })
   const to = from ? addDaysIso(from, WINDOW_DAYS) : undefined
   const schedule = useSchedule(from, to)
   const [view, setView] = useState<'table' | 'cards' | null>(() => (localStorage.getItem('chrm.scheduleView') as 'table' | 'cards' | null) ?? null)
@@ -202,7 +205,7 @@ function CellText({ text, column }: { text: string; column: ScheduleColumn }) {
     <span className="text-[13px] leading-snug text-slate-900">
       {parts.map((part, i) =>
         part.songId ? (
-          <Link key={i} to={`/songs/${part.songId}`} onClick={(e) => e.stopPropagation()} className="font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700">
+          <Link key={i} to={`/songs/${part.songId}`} state={{ back: 'schedule' }} onClick={(e) => e.stopPropagation()} className="font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700">
             {part.text}
           </Link>
         ) : (
