@@ -45,10 +45,10 @@ export function PlanPage() {
   const { mutate: moveBookmark } = useMoveBookmark()
   const [commenting, setCommenting] = useState(false)
   const [jumping, setJumping] = useState(false)
-  // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
-  const [undo, setUndo] = useState<{ chapters: string[]; read: boolean; before?: boolean } | null>(null)
+  // Co přesně změnilo „Mám přečteno až sem“ – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
+  // Jinde se hláška schválně neukazuje: kapitola, den i týden jdou odznačit stejným klepnutím.
+  const [undo, setUndo] = useState<string[] | null>(null)
   const [fill, setFill] = useRemembered('chrm.bible.fill', 'on', ['on', 'off'])
-  // Nic se nepotvrzuje a hláška s „Vrátit zpět“ zmizí vždycky sama.
   useEffect(() => {
     if (!undo) return
     const timer = setTimeout(() => setUndo(null), 5000)
@@ -98,14 +98,15 @@ export function PlanPage() {
   const markAll = (which: string[], nowRead: boolean) => {
     const changed = which.filter((c) => read.has(c) !== nowRead)
     mark.mutate({ chapters: changed, read: nowRead })
-    setUndo({ chapters: changed, read: nowRead })
+    setUndo(null)
+    return changed
   }
 
   // Odškrtnutí vezme i neoznačené kapitoly před ní, ať se nemusí klepat na každou (jde vypnout dole na stránce).
   const toggle = (chapter: string, track: string[]) => {
     const before = fill === 'off' || read.has(chapter) ? [] : unreadBefore(track, chapter, read)
     mark.mutate({ chapters: [...before, chapter], read: !read.has(chapter) })
-    setUndo(before.length > 0 ? { chapters: before, read: true, before: true } : null)
+    setUndo(null)
   }
 
   return (
@@ -179,7 +180,7 @@ export function PlanPage() {
             <MessageSquareQuote size={16} /> {t(`bible.${kind}.comment`)}
           </Button>
           {number > 1 && upToHere.some((c) => !read.has(c)) && (
-            <Button className="min-h-11" variant="ghost" onClick={() => markAll(upToHere, true)}>
+            <Button className="min-h-11" variant="ghost" onClick={() => setUndo(markAll(upToHere, true))}>
               <CheckCheck size={16} /> {t('bible.upToHere')}
             </Button>
           )}
@@ -250,11 +251,11 @@ export function PlanPage() {
 
       {undo && (
         <div role="status" className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-xl lg:bottom-4">
-          <span className="min-w-0 flex-1 text-sm">{t(undo.before ? 'bible.markedBefore' : undo.read ? 'bible.markedCount' : 'bible.unmarkedCount', { count: undo.chapters.length })}</span>
+          <span className="min-w-0 flex-1 text-sm">{t('bible.markedCount', { count: undo.length })}</span>
           <Button
             className="min-h-11"
             onClick={() => {
-              mark.mutate({ chapters: undo.chapters, read: !undo.read })
+              mark.mutate({ chapters: undo, read: false })
               setUndo(null)
             }}
           >
