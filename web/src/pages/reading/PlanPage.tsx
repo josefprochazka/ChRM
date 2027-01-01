@@ -1,14 +1,14 @@
 import { BookOpen, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, MessageSquareQuote, Undo2, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../components/ui'
+import { Button, Card, ErrorMessage, Select, Spinner, Toggle, cx } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
 import { chapterPath, passageLabel } from '../../lib/bible'
 import { formatDayMonth, formatWeekday, todayIso } from '../../lib/labels'
 import { unreadBefore } from '../../lib/planRead'
 import { yearChoices } from '../../lib/planYear'
-import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, usePlanYear, useTranslationChoice } from './bibleApi'
+import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, usePlanYear, useRemembered, useTranslationChoice } from './bibleApi'
 import { CommentFlow } from './CommentFlow'
 import { PlanJump } from './PlanJump'
 
@@ -47,6 +47,13 @@ export function PlanPage() {
   const [jumping, setJumping] = useState(false)
   // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
   const [undo, setUndo] = useState<{ chapters: string[]; read: boolean; before?: boolean } | null>(null)
+  const [fill, setFill] = useRemembered('chrm.bible.fill', 'on', ['on', 'off'])
+  // Doplněné předchozí kapitoly jsou běžná věc: hláška zmizí sama, nic se nepotvrzuje.
+  useEffect(() => {
+    if (!undo?.before) return
+    const timer = setTimeout(() => setUndo(null), 5000)
+    return () => clearTimeout(timer)
+  }, [undo])
 
   if (plan.error ?? books.error) return <ErrorMessage error={plan.error ?? books.error} />
   // Po přepnutí Bible počkat na její plán, ať se neodškrtává podle čísel té předchozí.
@@ -94,9 +101,9 @@ export function PlanPage() {
     setUndo({ chapters: changed, read: nowRead })
   }
 
-  // Odškrtnutí vezme i neoznačené kapitoly před ní, ať se nemusí klepat na každou; „Jen tuhle“ je zase vrátí.
+  // Odškrtnutí vezme i neoznačené kapitoly před ní, ať se nemusí klepat na každou (jde vypnout dole na stránce).
   const toggle = (chapter: string, track: string[]) => {
-    const before = read.has(chapter) ? [] : unreadBefore(track, chapter, read)
+    const before = fill === 'off' || read.has(chapter) ? [] : unreadBefore(track, chapter, read)
     mark.mutate({ chapters: [...before, chapter], read: !read.has(chapter) })
     setUndo(before.length > 0 ? { chapters: before, read: true, before: true } : null)
   }
@@ -236,6 +243,9 @@ export function PlanPage() {
             </Select>
           </label>
         </div>
+        <div className="mt-3">
+          <Toggle checked={fill === 'on'} onChange={(on) => setFill(on ? 'on' : 'off')} label={t('bible.fillBefore')} />
+        </div>
       </Card>
 
       {undo && (
@@ -248,7 +258,7 @@ export function PlanPage() {
               setUndo(null)
             }}
           >
-            <Undo2 size={16} /> {t(undo.before ? 'bible.onlyThis' : 'bible.undo')}
+            <Undo2 size={16} /> {t('bible.undo')}
           </Button>
           <button type="button" onClick={() => setUndo(null)} className="flex h-11 w-9 items-center justify-center text-slate-300 hover:text-white" aria-label={t('common.close')}>
             <X size={18} />

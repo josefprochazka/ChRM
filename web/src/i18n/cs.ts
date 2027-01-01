@@ -330,7 +330,7 @@ export const cs = {
     myBible: 'Kterou Bibli čteš',
     undo: 'Vrátit zpět',
     markedBefore: 'Označeno i předchozích kapitol: {{count}}',
-    onlyThis: 'Jen tuhle',
+    fillBefore: 'Při odškrtnutí označit i kapitoly předtím',
     markedCount: 'Označeno kapitol: {{count}}',
     unmarkedCount: 'Odznačeno kapitol: {{count}}',
     newComment: 'Nový komentář',

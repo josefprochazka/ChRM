@@ -332,7 +332,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     myBible: 'Which Bible do you read',
     undo: 'Undo',
     markedBefore: 'Earlier chapters marked too: {{count}}',
-    onlyThis: 'Only this one',
+    fillBefore: 'Ticking a chapter also marks the ones before it',
     markedCount: 'Chapters marked: {{count}}',
     unmarkedCount: 'Chapters unmarked: {{count}}',
     newComment: 'New commentary',
