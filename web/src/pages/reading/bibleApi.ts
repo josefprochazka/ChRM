@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../../api/client'
+import { todayIso } from '../../lib/labels'
+import { planYearOf, storedYear, storeYear } from '../../lib/planYear'
 import { currentLanguage } from '../../i18n'
 import type { BibleBook } from '../../lib/bible'
 
@@ -74,10 +76,25 @@ export const useBooks = (translation: string) =>
     staleTime: Infinity,
   })
 
-export const usePlan = (year: number | null, translation: string) =>
+const yearKey = 'chrm.bible.year'
+
+/** Rok plánu, který má člověk otevřený: zůstane i po zavření appky a zapisuje se do něj i přečtené ze čtečky. */
+export function usePlanYear(): [number, (year: number) => void] {
+  const today = todayIso()
+  const [year, setYear] = useState(() => storedYear(localStorage.getItem(yearKey), today) ?? planYearOf(today))
+  return [
+    year,
+    (next) => {
+      localStorage.setItem(yearKey, storeYear(today, next))
+      setYear(next)
+    },
+  ]
+}
+
+export const usePlan = (year: number, translation: string) =>
   useQuery({
     queryKey: ['bible', 'plan', year, translation],
-    queryFn: () => api.get<ReadingPlan>(`/api/bible/plan?translation=${translation}${year ? `&year=${year}` : ''}`),
+    queryFn: () => api.get<ReadingPlan>(`/api/bible/plan?translation=${translation}&year=${year}`),
     placeholderData: (previous) => previous,
   })
 

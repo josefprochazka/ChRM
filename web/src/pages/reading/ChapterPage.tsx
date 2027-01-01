@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
 import { chapterFromPath, chapterPath, neighbours, passageCode, passageLabel, splitChapter, toggleVerse } from '../../lib/bible'
-import { translations, useBooks, useChapter, useComments, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
+import { translations, useBooks, useChapter, useComments, useMarkRead, useMoveBookmark, usePlan, usePlanYear, useTranslationChoice } from './bibleApi'
 import { useAuth } from '../../auth/authContext'
 import { ChapterChat } from './BibleChatPage'
 import { ChapterNotes } from './ChapterNotes'
@@ -26,7 +26,8 @@ function Chapter({ chapter, translation, setTranslation }: { chapter: string; tr
   const navigate = useNavigate()
   const text = useChapter(translation, chapter)
   const books = useBooks(translation)
-  const plan = usePlan(null, translation)
+  const [planYear] = usePlanYear()
+  const plan = usePlan(planYear, translation)
   const comments = useComments()
   const mark = useMarkRead(plan.data?.year, translation)
   const [selected, setSelected] = useState<number[]>([])

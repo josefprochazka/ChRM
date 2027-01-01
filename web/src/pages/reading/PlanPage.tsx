@@ -6,7 +6,8 @@ import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../component
 import { currentLanguage } from '../../i18n'
 import { chapterPath, passageLabel } from '../../lib/bible'
 import { formatDayMonth, formatWeekday, todayIso } from '../../lib/labels'
-import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, useTranslationChoice } from './bibleApi'
+import { yearChoices } from '../../lib/planYear'
+import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, usePlanYear, useTranslationChoice } from './bibleApi'
 import { CommentFlow } from './CommentFlow'
 import { PlanJump } from './PlanJump'
 
@@ -32,7 +33,9 @@ export function PlanPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [translation, setTranslation] = useTranslationChoice()
-  const plan = usePlan(Number(params.get('year')) || null, translation)
+  const today = todayIso()
+  const [planYear, setPlanYear] = usePlanYear()
+  const plan = usePlan(planYear, translation)
   const books = useBooks(translation)
   const mark = useMarkRead(plan.data?.year, translation)
   const bookmark = useBookmark().data
@@ -50,7 +53,6 @@ export function PlanPage() {
 
   const { year, currentYear, weeks } = plan.data
   const read = new Set(plan.data.read)
-  const today = todayIso()
   // Den i týden se čtou úplně stejně, jen je díl jinak dlouhý.
   const kind = byWeek ? 'byWeek' : 'byDay'
   const parts = weeks.flatMap((w) =>
@@ -65,8 +67,10 @@ export function PlanPage() {
   const param = byWeek ? 'week' : 'day'
   const number = Math.min(Math.max(Number(params.get(param)) || defaultNumber, 1), parts.length)
   const part = parts[number - 1]
-  const go = (next: number | null, nextYear = year) =>
-    setParams({ ...(nextYear !== currentYear && { year: String(nextYear) }), ...(next && next !== defaultNumber && { [param]: String(next) }) }, { replace: true })
+  const go = (next: number | null, nextYear = year) => {
+    if (nextYear !== year) setPlanYear(nextYear)
+    setParams(next && next !== defaultNumber ? { [param]: String(next) } : {}, { replace: true })
+  }
   const readBy = (week: boolean) => {
     setUndo(null)
     go(null)
@@ -221,7 +225,7 @@ export function PlanPage() {
                 go(null, Number(e.target.value))
               }}
             >
-              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+              {yearChoices(today).map((y) => (
                 <option key={y}>{y}</option>
               ))}
             </Select>
