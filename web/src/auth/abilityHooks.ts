@@ -1,6 +1,5 @@
 import { subject } from '@casl/ability'
 import { useAppAbility, useAuth } from './authContext'
-import { songBanRoles } from '../lib/roles'
 
 /** Sekce podle služby (např. „music“ jen pro hudebníky). */
 export function useCanViewSection(key: string): boolean {
@@ -15,8 +14,7 @@ export function useCanEditGroupMembers(): boolean {
   return ability.can('manage', 'Group') || !!church?.ledGroupIds.length
 }
 
-/** Štítek „Nehrát“ u písní vidí a mění jen hudebník, starší, vikář a správce (hlídá i server). */
+/** Štítek „Nezpíváme“ (vidět i měnit) a přepínače na nezpívané a vyřazené písně; nastavuje se v „Co kdo smí“, hlídá i server. */
 export function useCanSeeSongBans(): boolean {
-  const { church } = useAuth()
-  return !!church?.roles.some((r) => songBanRoles.some((allowed) => allowed === r))
+  return useAppAbility().can('readHidden', 'Song')
 }

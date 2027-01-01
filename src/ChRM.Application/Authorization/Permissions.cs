@@ -63,6 +63,9 @@ public static class Permissions
     /// <summary>Písně – přidávání písní a zapisování, co se v neděli zpívalo, import.</summary>
     public const string SongsEdit = "songs.edit";
 
+    /// <summary>Štítek „Nezpíváme“ (vidět i měnit) a přepínače na nezpívané a vyřazené písně.</summary>
+    public const string SongsHidden = "songs.hidden";
+
     /// <summary>Kapely a jejich vedoucí (čtení).</summary>
     public const string BandsRead = "bands.read";
 
@@ -75,7 +78,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } =
     [
         ScheduleRead, ScheduleEdit, ScheduleSetup,
-        SongsRead, SongsEdit,
+        SongsRead, SongsHidden, SongsEdit,
         BandsRead, BandsManage,
         PeopleDirectory, PeopleDetails, NotesReadAll, CareManage,
         GroupsRead, GroupsLead, GroupsManage,
@@ -103,6 +106,7 @@ public static class Permissions
         AuditRead => L.T("Vidí záznam změn (audit)", "See the audit log"),
         EldersNotes => L.T("Má přístup do Staršovstva (agenda, lidé, úkoly, zápisy)", "Has access to Elders (agenda, people, tasks, notes)"),
         SongsRead => L.T("Vidí písně a co se kdy hrálo", "See songs and when they were sung"),
+        SongsHidden => L.T("Vidí a označuje písně, které nezpíváme, a může si ukázat vyřazené", "See and mark songs we do not sing, and show retired ones"),
         SongsEdit => L.T("Upravuje písně a co se hrálo", "Edit songs and what was sung"),
         BandsRead => L.T("Vidí kapely", "See bands"),
         BandsManage => L.T("Spravuje kapely", "Manage bands"),

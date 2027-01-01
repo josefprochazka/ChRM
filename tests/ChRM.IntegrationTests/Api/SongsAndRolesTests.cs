@@ -51,6 +51,22 @@ public sealed class SongsAndRolesTests(ChrmApiFactory factory)
             Assert.Equal(sees, (await person.GetJsonAsync<List<SongListItemDto>>("/api/songs")).Single(s => s.Id == song.Id).IsBanned);
             Assert.Equal(sees ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, (await person.PutAsync($"{url}/banned", new { banned = true })).StatusCode);
         }
+
+        // V „Co kdo smí“ to jde roli vzít i dát.
+        const string permissions = "/api/admin/roles/Vikar/permissions";
+        var (_, vicarEmail) = await factory.CreateUserAsync("ZakazBezPrava", Roles.Vicar);
+        using var vicar = await factory.LoginAsAsync(vicarEmail);
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync(permissions, new { permissions = List("songs.read") })).StatusCode);
+            Assert.False((await vicar.GetJsonAsync<SongDetailDto>(url)).IsBanned);
+        }
+        finally
+        {
+            await admin.PutAsync(permissions, new { permissions = (string[]?)null });
+        }
+
+        Assert.True((await vicar.GetJsonAsync<SongDetailDto>(url)).IsBanned);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { builtInRoles, songBanRoles } from '../src/lib/roles.ts'
+import { builtInRoles } from '../src/lib/roles.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const server = read('../../src/ChRM.Domain/Access/Roles.cs')
@@ -19,11 +19,6 @@ test('role plynoucí ze štítku sedí se serverem', () => {
   const tags = constants(wellKnown)
   const pairs = [...server.matchAll(/(\w+) => WellKnownServices\.(\w+),/g)].map((m) => [roleCodes.get(m[1]), tags.get(m[2])])
   assert.deepEqual(builtInRoles.filter((r) => r.tag).map((r) => [r.role, r.tag]), pairs)
-})
-
-test('štítek Nehrát vidí ve webu stejné role jako na serveru', () => {
-  const rule = read('../../src/ChRM.Application/Songs/SongService.cs').match(/r is (.+?)\);/)![1]
-  assert.deepEqual([...rule.matchAll(/Roles\.(\w+)/g)].map((m) => roleCodes.get(m[1])), songBanRoles)
 })
 
 test('každá role má název a popis v obou jazycích', () => {

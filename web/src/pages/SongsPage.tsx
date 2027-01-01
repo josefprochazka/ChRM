@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApiMutation, useSongs } from '../api/hooks'
 import type { ChordProImportResult, SongImportResult, SongListItem } from '../api/types'
+import { useCanSeeSongBans } from '../auth/abilityHooks'
 import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
 import { SongForm } from '../components/SongForm'
@@ -190,25 +191,22 @@ function SongList({ songs, onOpen }: { songs: SongListItem[]; onOpen: (id: strin
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [onlyBanned, setOnlyBanned] = useState(false)
-  // Štítek „Nezpíváme“ server pošle jen tomu, kdo ho smí vidět – ostatním se přepínač vůbec neukáže.
-  const hasBanned = songs.some((s) => s.isBanned)
-  const visible = songs.filter((s) => (showArchived || !s.isArchived) && (!onlyBanned || !hasBanned || s.isBanned) && normalize(s.name).includes(normalize(search)))
+  const canSeeHidden = useCanSeeSongBans()
+  const visible = songs.filter((s) => (showArchived || !s.isArchived) && (!onlyBanned || s.isBanned) && normalize(s.name).includes(normalize(search)))
 
   return (
     <Card>
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-48 flex-1">
+      <div className="mb-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="relative min-w-60 flex-1">
           <Search size={16} className="absolute top-2.5 left-3 text-slate-400" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('songs.search')} className="pl-9" />
         </div>
-        {hasBanned && (
-          <div className="w-56">
+        {canSeeHidden && (
+          <>
             <Toggle checked={onlyBanned} onChange={setOnlyBanned} label={t('songs.onlyBanned')} />
-          </div>
+            <Toggle checked={showArchived} onChange={setShowArchived} label={t('songs.showArchived')} />
+          </>
         )}
-        <div className="w-48">
-          <Toggle checked={showArchived} onChange={setShowArchived} label={t('songs.showArchived')} />
-        </div>
       </div>
       {visible.length === 0 ? (
         <Empty>{t('songs.none')}</Empty>

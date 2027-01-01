@@ -18,6 +18,7 @@ public sealed class MusicianRulesTests
         Assert.Contains(Permissions.ScheduleEdit, permissions);
         Assert.DoesNotContain(Permissions.ScheduleSetup, permissions);
         Assert.Contains(Permissions.SongsEdit, permissions);
+        Assert.Contains(Permissions.SongsHidden, permissions);
         Assert.DoesNotContain(Permissions.BandsManage, permissions);
         Assert.DoesNotContain(Permissions.PeopleDirectory, permissions);
     }

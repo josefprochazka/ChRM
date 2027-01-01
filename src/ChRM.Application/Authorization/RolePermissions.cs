@@ -16,18 +16,18 @@ public static class RolePermissions
         [Roles.Member] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.GroupsRead),
 
         // Hudebník čte i opravuje písně (texty, akordy), vidí kapely (kdo je vede) a upravuje celý rozpis.
-        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.ScheduleEdit),
+        [Roles.Musician] = FrozenSet.Create(Permissions.SongsRead, Permissions.SongsHidden, Permissions.SongsEdit, Permissions.BandsRead, Permissions.ScheduleRead, Permissions.ScheduleEdit),
 
         // Vedoucí kapely je i Hudebník a navíc zakládá a upravuje kapely (k tomu potřebuje vybírat ze seznamu lidí).
         [Roles.BandLeader] = FrozenSet.Create(
-            Permissions.SongsRead, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsManage, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.ScheduleEdit),
+            Permissions.SongsRead, Permissions.SongsHidden, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsManage, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.ScheduleEdit),
 
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
         [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
-        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.GroupsRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead),
 
         // Vikář má zatím totéž co starší; až se to změní, stačí upravit tady (nebo v „Co kdo smí“).
-        [Roles.Vicar] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.EldersNotes, Permissions.GroupsRead),
+        [Roles.Vicar] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -54,6 +54,7 @@ public static class PermissionRules
         [Permissions.ScheduleEdit] = [Permissions.ScheduleRead, Permissions.BandsRead],
         [Permissions.ScheduleSetup] = [Permissions.ScheduleRead, Permissions.ScheduleEdit, Permissions.BandsRead],
         [Permissions.SongsEdit] = [Permissions.SongsRead],
+        [Permissions.SongsHidden] = [Permissions.SongsRead],
         [Permissions.BandsManage] = [Permissions.BandsRead, Permissions.PeopleDirectory],
         [Permissions.PeopleDetails] = [Permissions.PeopleDirectory],
         [Permissions.PeopleManage] = [Permissions.PeopleDirectory, Permissions.PeopleDetails],
@@ -95,7 +96,7 @@ public static class PermissionAreas
     public static string? For(string permission) => permission switch
     {
         Permissions.ScheduleRead or Permissions.ScheduleEdit or Permissions.ScheduleSetup => "schedule",
-        Permissions.SongsRead or Permissions.SongsEdit => "songs",
+        Permissions.SongsRead or Permissions.SongsHidden or Permissions.SongsEdit => "songs",
         Permissions.BandsRead or Permissions.BandsManage => "bands",
         Permissions.PeopleDirectory or Permissions.PeopleDetails or Permissions.NotesReadAll or Permissions.CareManage => "people",
         Permissions.GroupsRead or Permissions.GroupsLead or Permissions.GroupsManage => "groups",

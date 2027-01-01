@@ -34,6 +34,3 @@ export const tagGivesRole = (tag: { kind: string; code: string }) => tag.kind ==
  * Hudebník je zároveň služba, ten se přidat dá.
  */
 export const tagComesFromRole = (tag: { kind: string; code: string }) => tag.kind !== 'Service' && tagGivesRole(tag)
-
-/** Kdo vidí a mění štítek „Nehrát“ u písní (stejně jako SongBan na serveru). */
-export const songBanRoles: BuiltInRole[] = ['Hudebnik', 'Starsi', 'Vikar', 'Admin']

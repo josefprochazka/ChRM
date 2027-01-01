@@ -39,11 +39,10 @@ public sealed record UpsertSongRequest(string Name, string? Author, string? Key,
 
 public sealed record SetSongBannedRequest(bool Banned);
 
-/// <summary>Štítek „Nehrát“ u písně: vidí ho a mění jen Hudebník, Starší, Vikář a Správce (ne Člen, Nečlen ani samotný Služebník).</summary>
+/// <summary>Štítek „Nezpíváme“ u písně: kdo ho vidí, smí ho i měnit. Komu, nastavuje správce v „Co kdo smí“.</summary>
 internal static class SongBan
 {
-    public static bool CanSeeSongBans(this ICurrentUser user) =>
-        user.Roles.Any(r => r is Domain.Access.Roles.Musician or Domain.Access.Roles.Elder or Domain.Access.Roles.Vicar or Domain.Access.Roles.Admin);
+    public static bool CanSeeSongBans(this ICurrentUser user) => user.HasPermission(Permissions.SongsHidden);
 }
 
 /// <summary>Co se v daný den zpívalo – nahradí dosavadní seznam pro ten den. Pořadí SongIds = pořadí písní.</summary>
