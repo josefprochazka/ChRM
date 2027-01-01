@@ -307,7 +307,6 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
       mark: 'Whole day read',
       unmark: 'Unmark the whole day',
       comment: 'Commentary on this day',
-      upToHereConfirm: 'Mark everything from the start of the year up to and including {{date}} as read?',
       other: 'You read day by day. You can also read by week.',
     },
     byWeek: {
@@ -321,7 +320,6 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
       mark: 'Whole week read',
       unmark: 'Unmark the whole week',
       comment: 'Commentary on this week',
-      upToHereConfirm: 'Mark everything from the start of the year up to week {{week}} as read?',
       other: 'You read week by week. You can also read by day.',
     },
     newTestament: 'New Testament',

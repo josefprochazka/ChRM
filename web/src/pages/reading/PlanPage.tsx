@@ -179,7 +179,7 @@ export function PlanPage() {
             <MessageSquareQuote size={16} /> {t(`bible.${kind}.comment`)}
           </Button>
           {number > 1 && upToHere.some((c) => !read.has(c)) && (
-            <Button className="min-h-11" variant="ghost" onClick={() => confirm(t(`bible.${kind}.upToHereConfirm`, { week: number, date: formatDayMonth(part.to) })) && markAll(upToHere, true)}>
+            <Button className="min-h-11" variant="ghost" onClick={() => markAll(upToHere, true)}>
               <CheckCheck size={16} /> {t('bible.upToHere')}
             </Button>
           )}

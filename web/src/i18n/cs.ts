@@ -305,7 +305,6 @@ export const cs = {
       mark: 'Celý den přečtený',
       unmark: 'Odznačit celý den',
       comment: 'Komentář k tomuto dni',
-      upToHereConfirm: 'Označit jako přečtené všechno od začátku roku až po {{date}} včetně?',
       other: 'Čteš po dnech. Jde to i po týdnech.',
     },
     byWeek: {
@@ -319,7 +318,6 @@ export const cs = {
       mark: 'Celý týden přečtený',
       unmark: 'Odznačit celý týden',
       comment: 'Komentář k týdnu',
-      upToHereConfirm: 'Označit jako přečtené všechno od začátku roku až po týden {{week}}?',
       other: 'Čteš po týdnech. Jde to i po dnech.',
     },
     newTestament: 'Nový zákon',
