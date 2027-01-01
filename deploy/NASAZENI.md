@@ -22,6 +22,7 @@ Soubory v této složce:
 | [chrm.env.example](chrm.env.example) | šablona `/etc/chrm/chrm.env` |
 | [deploy.ps1](deploy.ps1) | build na PC → nahrání → přepnutí verze → restart → kontrola `/health` |
 | [chrm-backup.sh](chrm-backup.sh) | noční šifrovaná záloha (cron) |
+| [chrm-alarm.sh](chrm-alarm.sh) | denní kontrola místa na disku a paměti, mail jen při překročení (cron) |
 | [chrm-restore.sh](chrm-restore.sh) | nahrání dat do DB (první přenos i obnova) |
 | [chrm-db.sh](chrm-db.sh) | sdílené: připojení k DB z `chrm.env` |
 
@@ -77,6 +78,7 @@ Pozn.: příkaz `mysql` bez parametrů na serveru padá (chybný řádek v `/etc
    BACKUP_FROM=<odesílací adresa sboru>
    ```
    Cron uživatele chrm (`crontab -e`): `30 2 * * * /opt/chrm/current/deploy/chrm-backup.sh`
+   a `0 7 * * * /opt/chrm/current/deploy/chrm-alarm.sh` (zkušební mail: `chrm-alarm.sh --test`)
    Jednou spustit ručně a zkontrolovat, že mail přišel a jde rozšifrovat (viz bod 5).
 4. Otevřít `https://<doména>`, přihlásit se, zkontrolovat písně, lidi, rozpis.
 

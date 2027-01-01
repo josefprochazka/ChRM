@@ -42,10 +42,10 @@ export function CommentCard({ comment }: { comment: BibleComment }) {
   )
 }
 
-const aboutPoints = ['text', 'context', 'fair', 'plain', 'detail'] as const
+const aboutPoints = ['reformed', 'honest', 'context', 'fair', 'plain', 'detail'] as const
 
 /** V čem je komentář víc než holý dotaz na AI. Popisuje skutečné zadání (CommentPrompt.cs) – při jeho změně upravit i texty. */
-function AboutComments() {
+function AboutComments({ translation }: { translation: string }) {
   const { t } = useTranslation()
   return (
     <section className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-slate-700">
@@ -54,6 +54,7 @@ function AboutComments() {
       <details className="mt-1">
         <summary className="cursor-pointer py-2 font-medium text-indigo-700">{t('bible.about.more')}</summary>
         <ul className="list-disc space-y-1.5 pl-5">
+          <li>{translation === 'csp' ? t('bible.about.points.textCsp') : t('bible.about.points.text', { bible: translationName(translation) })}</li>
           {aboutPoints.map((point) => <li key={point}>{t(`bible.about.points.${point}`)}</li>)}
         </ul>
         <p className="mt-2">{t('bible.about.caution')}</p>
@@ -77,7 +78,7 @@ export function CommentsPage() {
         <MessageSquareQuote size={17} /> {t('bible.newComment')}
       </Button>
       <p className="text-sm text-slate-600">{t('bible.commentsText')}</p>
-      <AboutComments />
+      <AboutComments translation={translation} />
       {key.data?.source === 'none' && <KeyHelp />}
       {comments.data.length === 0 ? <Empty>{t('bible.noComments')}</Empty> : comments.data.map((c) => <CommentCard key={c.id} comment={c} />)}
       {writing && <CommentFlow suggested={last ? [last] : []} translation={translation} onClose={() => setWriting(false)} />}
