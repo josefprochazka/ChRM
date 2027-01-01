@@ -48,9 +48,9 @@ export function PlanPage() {
   // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
   const [undo, setUndo] = useState<{ chapters: string[]; read: boolean; before?: boolean } | null>(null)
   const [fill, setFill] = useRemembered('chrm.bible.fill', 'on', ['on', 'off'])
-  // Doplněné předchozí kapitoly jsou běžná věc: hláška zmizí sama, nic se nepotvrzuje.
+  // Nic se nepotvrzuje a hláška s „Vrátit zpět“ zmizí vždycky sama.
   useEffect(() => {
-    if (!undo?.before) return
+    if (!undo) return
     const timer = setTimeout(() => setUndo(null), 5000)
     return () => clearTimeout(timer)
   }, [undo])
