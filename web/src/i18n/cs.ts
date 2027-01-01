@@ -277,7 +277,7 @@ export const cs = {
   bible: {
     title: 'Čtení Bible',
     tabPlan: 'Čtecí plán',
-    tabComments: 'Moje komentáře',
+    tabComments: 'Komentáře k veršům',
     tabChat: 'Chat',
     chatText: 'Co tě při čtení zaujalo? Zprávy vidí všichni z tvého kostela.',
     chatNone: 'Zatím je tu ticho. Napiš první, co tě při čtení oslovilo!',
@@ -374,7 +374,7 @@ export const cs = {
     done: 'Hotovo',
     existing: 'Tenhle komentář už máš uložený, takže nic nestál.',
     again: 'Napsat znovu',
-    aiNote: 'Napsala umělá inteligence, může se mýlit. Komentář máš uložený v Moje komentáře.',
+    aiNote: 'Napsala umělá inteligence, může se mýlit. Komentář máš uložený v záložce Komentáře k veršům.',
     ownClaude: 'Píše se tvým klíčem Claude. Komentář k jedné kapitole vyjde většinou do 1 Kč.',
     ownGemini: 'Píše se tvým klíčem Gemini.',
     shared: 'Zdarma, společným klíčem. Dnes ti zbývá: {{count}}. Nepiš do dotazu nic osobního.',

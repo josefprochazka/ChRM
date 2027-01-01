@@ -17,7 +17,7 @@ function Tabs({ children }: { children: React.ReactNode }) {
   const { church } = useAuth()
   const unread = useChatUnread()
   const tab = ({ isActive }: { isActive: boolean }) =>
-    cx('flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm font-medium', isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600')
+    cx('flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-center text-sm leading-tight font-medium', isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600')
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader title={t('bible.title')} />

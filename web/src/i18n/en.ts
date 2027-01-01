@@ -279,7 +279,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
   bible: {
     title: 'Bible reading',
     tabPlan: 'Reading plan',
-    tabComments: 'My comments',
+    tabComments: 'Comments on verses',
     tabChat: 'Chat',
     chatText: 'What struck you while reading? Everyone in your church can see the messages.',
     chatNone: 'It is quiet here. Be the first to write what spoke to you!',
@@ -376,7 +376,7 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     done: 'Done',
     existing: 'You already had this commentary saved, so it cost nothing.',
     again: 'Write again',
-    aiNote: 'Written by AI, it can be wrong. The commentary is saved in My comments.',
+    aiNote: 'Written by AI, it can be wrong. The commentary is saved in Comments on verses.',
     ownClaude: 'Written with your Claude key. Commentary on one chapter usually costs up to 5 cents.',
     ownGemini: 'Written with your Gemini key.',
     shared: 'Free, with a shared key. Left today: {{count}}. Do not write anything personal in your question.',
