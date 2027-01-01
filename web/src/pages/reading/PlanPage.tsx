@@ -6,6 +6,7 @@ import { Button, Card, ErrorMessage, Select, Spinner, cx } from '../../component
 import { currentLanguage } from '../../i18n'
 import { chapterPath, passageLabel } from '../../lib/bible'
 import { formatDayMonth, formatWeekday, todayIso } from '../../lib/labels'
+import { unreadBefore } from '../../lib/planRead'
 import { yearChoices } from '../../lib/planYear'
 import { translations, useBookmark, useBooks, useMarkRead, useMoveBookmark, usePlan, usePlanYear, useTranslationChoice } from './bibleApi'
 import { CommentFlow } from './CommentFlow'
@@ -45,7 +46,7 @@ export function PlanPage() {
   const [commenting, setCommenting] = useState(false)
   const [jumping, setJumping] = useState(false)
   // Co přesně poslední hromadné odškrtnutí změnilo – „Vrátit zpět“ nesáhne na nic, co bylo odškrtnuté už předtím.
-  const [undo, setUndo] = useState<{ chapters: string[]; read: boolean } | null>(null)
+  const [undo, setUndo] = useState<{ chapters: string[]; read: boolean; before?: boolean } | null>(null)
 
   if (plan.error ?? books.error) return <ErrorMessage error={plan.error ?? books.error} />
   // Po přepnutí Bible počkat na její plán, ať se neodškrtává podle čísel té předchozí.
@@ -93,6 +94,13 @@ export function PlanPage() {
     setUndo({ chapters: changed, read: nowRead })
   }
 
+  // Odškrtnutí vezme i neoznačené kapitoly před ní, ať se nemusí klepat na každou; „Jen tuhle“ je zase vrátí.
+  const toggle = (chapter: string, track: string[]) => {
+    const before = read.has(chapter) ? [] : unreadBefore(track, chapter, read)
+    mark.mutate({ chapters: [...before, chapter], read: !read.has(chapter) })
+    setUndo(before.length > 0 ? { chapters: before, read: true, before: true } : null)
+  }
+
   return (
     <div className={cx('space-y-4', undo && 'pb-20')}>
       <div className="flex items-center gap-3">
@@ -137,9 +145,9 @@ export function PlanPage() {
         <ErrorMessage error={mark.error} />
         <div className="grid gap-5 md:grid-cols-2">
           {[
-            { title: t('bible.newTestament'), items: part.newTestament },
-            { title: t('bible.oldTestament'), items: part.oldTestament },
-          ].filter(({ items }) => items.length > 0).map(({ title, items }) => (
+            { title: t('bible.newTestament'), items: part.newTestament, track: parts.flatMap((p) => p.newTestament) },
+            { title: t('bible.oldTestament'), items: part.oldTestament, track: parts.flatMap((p) => p.oldTestament) },
+          ].filter(({ items }) => items.length > 0).map(({ title, items, track }) => (
             <section key={title}>
               <h3 className="mb-2 flex justify-between text-sm font-semibold text-slate-700">
                 {title}
@@ -149,10 +157,7 @@ export function PlanPage() {
               </h3>
               <ul className="grid grid-cols-2 gap-2 md:grid-cols-1 xl:grid-cols-2">
                 {items.map((c) => (
-                  <ChapterRow key={c} chapter={c} label={label(c)} read={read.has(c)} onToggle={() => {
-                    setUndo(null)
-                    mark.mutate({ chapters: [c], read: !read.has(c) })
-                  }} />
+                  <ChapterRow key={c} chapter={c} label={label(c)} read={read.has(c)} onToggle={() => toggle(c, track)} />
                 ))}
               </ul>
             </section>
@@ -235,7 +240,7 @@ export function PlanPage() {
 
       {undo && (
         <div role="status" className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-xl lg:bottom-4">
-          <span className="min-w-0 flex-1 text-sm">{t(undo.read ? 'bible.markedCount' : 'bible.unmarkedCount', { count: undo.chapters.length })}</span>
+          <span className="min-w-0 flex-1 text-sm">{t(undo.before ? 'bible.markedBefore' : undo.read ? 'bible.markedCount' : 'bible.unmarkedCount', { count: undo.chapters.length })}</span>
           <Button
             className="min-h-11"
             onClick={() => {
@@ -243,7 +248,7 @@ export function PlanPage() {
               setUndo(null)
             }}
           >
-            <Undo2 size={16} /> {t('bible.undo')}
+            <Undo2 size={16} /> {t(undo.before ? 'bible.onlyThis' : 'bible.undo')}
           </Button>
           <button type="button" onClick={() => setUndo(null)} className="flex h-11 w-9 items-center justify-center text-slate-300 hover:text-white" aria-label={t('common.close')}>
             <X size={18} />

@@ -329,6 +329,8 @@ export const cs = {
     resume: 'Pokračovat ve čtení:',
     myBible: 'Kterou Bibli čteš',
     undo: 'Vrátit zpět',
+    markedBefore: 'Označeno i předchozích kapitol: {{count}}',
+    onlyThis: 'Jen tuhle',
     markedCount: 'Označeno kapitol: {{count}}',
     unmarkedCount: 'Odznačeno kapitol: {{count}}',
     newComment: 'Nový komentář',

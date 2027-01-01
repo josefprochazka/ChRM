@@ -331,6 +331,8 @@ export const en: Shape<Dictionary> & Record<string, unknown> = {
     resume: 'Continue reading:',
     myBible: 'Which Bible do you read',
     undo: 'Undo',
+    markedBefore: 'Earlier chapters marked too: {{count}}',
+    onlyThis: 'Only this one',
     markedCount: 'Chapters marked: {{count}}',
     unmarkedCount: 'Chapters unmarked: {{count}}',
     newComment: 'New commentary',
