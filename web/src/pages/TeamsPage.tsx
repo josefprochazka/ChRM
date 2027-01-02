@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, X } from 'lucide-react'
+import { ChevronDown, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -7,6 +7,7 @@ import { useApiMutation, useTeams } from '../api/hooks'
 import type { PersonRef, Team } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
 import { RequireAbility } from '../auth/guards'
+import { PeopleTabs } from '../components/PeopleTabs'
 import { PersonPicker } from '../components/PersonPicker'
 import { TagForm } from '../components/TagForm'
 import { Button, ErrorMessage, PageHeader, Spinner, cx } from '../components/ui'
@@ -17,13 +18,16 @@ import { builtInRoles, tagComesFromRole, tagGivesRole } from '../lib/roles'
 /** Skupina role má jako kód štítek, ze kterého role plyne, jinak název role. */
 const roleOrder: string[] = builtInRoles.map((r) => r.tag ?? r.role)
 
-/** „Kdo je kdo“: role a štítky. Klik rozbalí lidi, správce tu může někoho přidat nebo odebrat. */
+/** „Kdo je kdo“: role a štítky. Klik rozbalí lidi. Přidat nebo odebrat jde jen v režimu úprav, ať se někdo neodebere omylem. */
 export function TeamsPage() {
   const { t } = useTranslation()
   const ability = useAppAbility()
   const teams = useTeams()
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const canAddTag = ability.can('manage', 'ServiceType')
+  const canEdit = canAddTag || ability.can('manage', 'Person')
   const all = teams.data ?? []
   // Role stejně a ve stejném pořadí jako v „Co kdo smí“; Hudebník, Starší a Vikář jsou role, i když jsou uložené jako štítky.
   const order = (team: Team) => (roleOrder.includes(team.code) ? roleOrder.indexOf(team.code) : roleOrder.length)
@@ -35,15 +39,24 @@ export function TeamsPage() {
   return (
     <RequireAbility allowed={ability.can('read', 'Team')}>
       <PageHeader
-        title={t('teams.title')} subtitle={t('teams.subtitle')}
+        title={t('people.title')}
+        subtitle={t('teams.subtitle')}
         actions={
-          ability.can('manage', 'ServiceType') && (
-            <Button onClick={() => setAdding(true)}>
-              <Plus size={16} /> {t('tags.newTag')}
-            </Button>
+          canEdit && (
+            <>
+              {editing && canAddTag && (
+                <Button variant="secondary" onClick={() => setAdding(true)}>
+                  <Plus size={16} /> {t('tags.newTag')}
+                </Button>
+              )}
+              <Button variant={editing ? 'primary' : 'secondary'} onClick={() => setEditing(!editing)}>
+                <Pencil size={16} /> {t(editing ? 'schedule.editOff' : 'schedule.editOn')}
+              </Button>
+            </>
           )
         }
       />
+      <PeopleTabs />
       {teams.isLoading && <Spinner />}
       <ErrorMessage error={teams.error} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -52,7 +65,7 @@ export function TeamsPage() {
             <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{section.title}</h2>
             <div className="space-y-2">
               {section.items.map((team) => (
-                <TeamRow key={team.code} team={team} open={open === team.code} onToggle={() => setOpen(open === team.code ? null : team.code)} />
+                <TeamRow key={team.code} team={team} editing={editing} open={open === team.code} onToggle={() => setOpen(open === team.code ? null : team.code)} />
               ))}
             </div>
           </section>
@@ -70,11 +83,11 @@ export function TeamsPage() {
   )
 }
 
-function TeamRow({ team, open, onToggle }: { team: Team; open: boolean; onToggle: () => void }) {
+function TeamRow({ team, editing, open, onToggle }: { team: Team; editing: boolean; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
   const ability = useAppAbility()
   // Starší, vikář a vlastní role dávají práva, proto je určuje jen správce.
-  const canManage = team.id !== null && ability.can('manage', 'Person') && (!tagComesFromRole(team) || ability.can('manage', 'Access'))
+  const canManage = editing && team.id !== null && ability.can('manage', 'Person') && (!tagComesFromRole(team) || ability.can('manage', 'Access'))
   const invalidate = [['teams'], ['people'], ['person'], ['service-types'], ['admin-users'], ['me']]
   const add = useApiMutation((personId: string) => api.post(`/api/people/${personId}/services`, { serviceTypeId: team.id }), invalidate)
   const remove = useApiMutation((personId: string) => api.delete(`/api/people/${personId}/services/${team.id}`), invalidate)

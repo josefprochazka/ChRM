@@ -42,7 +42,7 @@ export function CommentCard({ comment }: { comment: BibleComment }) {
   )
 }
 
-const aboutPoints = ['reformed', 'honest', 'context', 'fair', 'plain', 'detail'] as const
+const aboutPoints = ['reformed', 'honest', 'context', 'fair', 'plain', 'detail', 'book'] as const
 
 /** V čem je komentář víc než holý dotaz na AI. Popisuje skutečné zadání (CommentPrompt.cs) – při jeho změně upravit i texty. */
 function AboutComments({ translation }: { translation: string }) {

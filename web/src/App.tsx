@@ -67,9 +67,10 @@ export function App() {
             <Route path="schedule" element={<SchedulePage />} />
             <Route path="my" element={<MySchedulePage />} />
             <Route path="ask" element={<AskRolePage />} />
-            <Route path="who" element={<TeamsPage />} />
+            <Route path="who" element={<Navigate to="/people/who" replace />} />
             <Route path="forum" element={<ChatPage />} />
             <Route path="people" element={<PeoplePage />} />
+            <Route path="people/who" element={<TeamsPage />} />
             <Route path="people/:id" element={<PersonDetailPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:id" element={<GroupDetailPage />} />

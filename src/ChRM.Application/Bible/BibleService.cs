@@ -144,14 +144,15 @@ internal sealed class BibleService(
     public async Task<BibleCommentDto> WriteCommentAsync(WriteCommentRequest request, CancellationToken cancellationToken)
     {
         await commentValidator.ValidateAndThrowAsync(request, cancellationToken);
-        var passages = request.Passages.Select(p => BiblePassage.Parse(p)!).DistinctBy(p => p.Code).ToList();
+        var book = request.Passages.Count == 1 ? BibleBooks.Find(request.Passages[0]) : null;
+        var passages = book is null ? request.Passages.Select(p => BiblePassage.Parse(p)!).DistinctBy(p => p.Code).ToList() : [];
         var version = Version(request.Translation);
         if (passages.Find(p => !p.IsIn(version)) is { } outside)
         {
             throw NotInBible(outside, version);
         }
 
-        var codes = string.Join(';', passages.Select(p => p.Code));
+        var codes = book?.Id ?? string.Join(';', passages.Select(p => p.Code));
         var language = L.T("cs", "en");
         var focus = string.IsNullOrWhiteSpace(request.Focus) ? null : request.Focus.Trim();
         if (codes.Length > BibleComment.PassagesMaxLength)
@@ -189,7 +190,9 @@ internal sealed class BibleService(
             parts.Add((passage.Label, chosen));
         }
 
-        var prompt = CommentPrompt.User(version.Name, Label(passages), parts, request.Length, focus);
+        var prompt = book is null
+            ? CommentPrompt.User(version.Name, BiblePassage.LabelOf(passages), parts, request.Length, focus)
+            : CommentPrompt.Book(book.Name, version.Name, request.Length, focus);
         var text = await ai.WriteAsync(key, CommentPrompt.System(L.IsEnglish), prompt, cancellationToken);
         var comment = BibleComment.Create(
             currentUser.UserId, codes, request.Translation, request.Length, language, focus, text, key.Provider, key.IsShared, clock.Now);
@@ -211,13 +214,11 @@ internal sealed class BibleService(
         $"{passage.Label} v Bibli {version.Name} celé není. Nic se neodeslalo, vyber verše znovu.",
         $"{passage.Label} is not fully present in {version.Name}. Nothing was sent, choose the verses again."));
 
-    private static string Label(IEnumerable<BiblePassage> passages) => string.Join("; ", passages.Select(p => p.Label));
-
     private static BibleCommentDto ToDto(BibleComment comment, bool existing = false)
     {
         var codes = comment.Passages.Split(';');
         return new BibleCommentDto(
-            comment.Id, Label(codes.Select(c => BiblePassage.Parse(c)).OfType<BiblePassage>()), codes, comment.Translation, comment.Length,
+            comment.Id, BibleBooks.Find(comment.Passages)?.Name ?? BiblePassage.LabelOf([.. codes.Select(c => BiblePassage.Parse(c)).OfType<BiblePassage>()]), codes, comment.Translation, comment.Length,
             comment.Focus, comment.Text, comment.Provider, comment.CreatedAt, existing);
     }
 }

@@ -292,16 +292,18 @@ export function ChurchHomePage() {
       {!waiting && (
         <section className={cx('space-y-3', canSchedule && 'lg:hidden')}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ability.can('read', 'Schedule') && <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />}
+            {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
             {ability.can('read', 'Song') && <Tile to="/songs" icon={Music} title={t('nav.songs')} text={t('home.songsText')} tone="violet" />}
             {ability.can('read', 'Band') && <Tile to="/bands" icon={Guitar} title={t('nav.bands')} text={t('home.bandsText')} tone="amber" />}
             {ability.can('read', 'Group') && <Tile to="/groups" icon={UsersRound} title={t('nav.groups')} text={t('home.groupsText')} tone="emerald" />}
-            {ability.can('read', 'Schedule') && <Tile to="/schedule" icon={CalendarDays} title={t('nav.schedule')} text={t('home.scheduleText')} />}
+            {(ability.can('read', 'Person') || ability.can('read', 'Team')) && (
+              <Tile to={ability.can('read', 'Person') ? '/people' : '/people/who'} icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />
+            )}
             {!ability.can('manage', 'Access') && <Tile to="/ask" icon={Hand} title={t('nav.ask')} text={t('home.askText')} tone="emerald" />}
-            {ability.can('read', 'Schedule') && <Tile to="/my" icon={CalendarHeart} title={t('nav.myDuties')} text={t('home.myText')} tone="violet" />}
-            <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />
-            {ability.can('read', 'Person') && <Tile to="/people" icon={Users} title={t('nav.people')} text={t('home.peopleText')} tone="sky" />}
             {ability.can('read', 'Elders') && <Tile to="/elders" icon={NotebookPen} title={t('nav.elders')} text={t('home.eldersText')} tone="emerald" />}
             {requestsTile}
+            <Tile to="/forum" icon={MessagesSquare} title={t('nav.forum')} text={t('home.forumText')} tone="sky" />
           </div>
         </section>
       )}

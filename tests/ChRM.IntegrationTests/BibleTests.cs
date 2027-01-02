@@ -100,6 +100,29 @@ public sealed class BibleTests(ChrmApiFactory factory)
     }
 
     [Fact]
+    public async Task Comment_can_be_about_a_whole_book_or_more_chapters()
+    {
+        var (_, email) = await factory.CreateAccountAsync("Kniha");
+        using var client = await factory.LoginAsAsync(email);
+        const string key = "sk-ant-falesny-klic-cela-kniha";
+        (await client.PutAsync("/api/account/ai-key", new { key })).EnsureSuccessStatusCode();
+        static object Many(params string[] passages) => new { passages, translation = "ces_bible", length = "detail" };
+
+        var book = await client.PostJsonAsync<BibleCommentDto>("/api/bible/comments", Many("JHN"));
+        Assert.Equal("Jan", book.Label);
+        Assert.Equal(["JHN"], book.Passages);
+        Assert.DoesNotContain("<bible_text>", factory.Ai.Prompts.Single(p => p.UserKey == key).Prompt, StringComparison.Ordinal);
+        Assert.True((await client.PostJsonAsync<BibleCommentDto>("/api/bible/comments", Many("JHN"))).Existing);
+
+        Assert.Equal("Jan 1–3", (await client.PostJsonAsync<BibleCommentDto>("/api/bible/comments", Many("JHN.1", "JHN.2", "JHN.3"))).Label);
+        Assert.Equal(["Jan", "Jan 1–3"], (await client.GetJsonAsync<List<BibleCommentDto>>("/api/bible/comments")).Select(c => c.Label).Order());
+
+        // Kniha jen samostatně, ne mezi kapitolami.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/bible/comments", Many("JHN", "LUK.1"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/bible/comments", Many("XXX"))).StatusCode);
+    }
+
+    [Fact]
     public async Task Reading_and_bookmark_survive_switching_the_Bible()
     {
         var (_, email) = await factory.CreateAccountAsync("Prepinac");

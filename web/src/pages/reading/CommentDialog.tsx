@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { Button, CopyButton, ErrorMessage, Input, Modal, Spinner, Success, cx } from '../../components/ui'
 import { currentLanguage } from '../../i18n'
-import { passageLabel, versesOf } from '../../lib/bible'
+import { isWholeBook, passageLabel, versesOf } from '../../lib/bible'
 import { type Inline, parseMarkdown } from '../../lib/markdown'
 import { type BibleComment, lengths, translationName, useBooks, useChapter, useCommentKey, useRemembered } from './bibleApi'
 import { KeyHelp } from './KeyHelp'
@@ -130,13 +130,13 @@ export function CommentDialog({ passages: initial, translation, onClose }: { pas
         <div className="space-y-5">
           <section>
             <h3 className="mb-2 text-sm font-semibold text-slate-700">{t('bible.selected', { count: passages.length })} · {translationName(translation)}</h3>
-            {translation === 'csp' && <p className="mb-2 text-sm text-amber-900">{t('bible.cspText')}</p>}
+            {translation === 'csp' && !passages.some(isWholeBook) && <p className="mb-2 text-sm text-amber-900">{t('bible.cspText')}</p>}
             <ul className="space-y-2">
               {passages.map((p) => (
                 <li key={p} className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-indigo-900">{label(p)}</p>
-                    <Preview passage={p} translation={translation} />
+                    {isWholeBook(p) ? <p className="text-sm text-slate-600">{t('bible.bookText')}</p> : <Preview passage={p} translation={translation} />}
                   </div>
                   {passages.length > 1 && (
                     <button type="button" onClick={() => setPassages(passages.filter((x) => x !== p))} className="rounded-lg p-2 text-slate-500 hover:bg-white" aria-label={`${t('common.remove')}: ${label(p)}`}>

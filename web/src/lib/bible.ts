@@ -11,6 +11,12 @@ export const splitChapter = (chapter: string): [string, number] => {
   return [book, Number(number)]
 }
 
+/** „JHN“ = celá kniha, „JHN.3“ = kapitola. */
+export const isWholeBook = (passage: string) => !passage.includes('.')
+
+/** Kapitoly knihy od–do včetně. */
+export const chapterRange = (book: string, from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => `${book}.${from + i}`)
+
 /** Adresa čtečky. Bez tečky – cestu s tečkou server bere jako soubor a po obnovení stránky by ji nenašel. */
 export const chapterPath = (chapter: string) => `/reading/${chapter.replace('.', '-')}`
 export const chapterFromPath = (path: string) => path.replace('-', '.')
@@ -33,6 +39,7 @@ export const passageCode = (chapter: string, verses: number[] = []) => (verses.l
 /** „Jan 3,16–18.20“, anglicky „John 3:16–18, 20“. */
 export function passageLabel(passage: string, books: BibleBook[], language: 'cs' | 'en'): string {
   const [chapter, verses] = passage.split(':')
+  if (isWholeBook(chapter)) return books.find((b) => b.id === chapter)?.name ?? chapter
   const [id, number] = splitChapter(chapter)
   const label = `${books.find((b) => b.id === id)?.name ?? id} ${number}`
   if (!verses) return label

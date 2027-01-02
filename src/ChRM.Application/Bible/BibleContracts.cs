@@ -30,7 +30,7 @@ public sealed record BibleChapterDto(string Chapter, string Label, string Transl
 /// <param name="RemainingToday">Kolik komentářů dnes zbývá se společným klíčem.</param>
 public sealed record CommentKeyDto(string Source, string? Provider, int? RemainingToday);
 
-/// <param name="Passages">Úseky „JHN.3“ nebo „JHN.3:16-18“.</param>
+/// <param name="Passages">Úseky „JHN.3“ nebo „JHN.3:16-18“, anebo jediná celá kniha „JHN“ (úvod do knihy).</param>
 /// <param name="Again">Napsat znovu, i když stejný komentář už mám.</param>
 public sealed record WriteCommentRequest(IReadOnlyList<string> Passages, string Translation, string Length, string? Focus, bool Again = false);
 
@@ -40,7 +40,8 @@ public sealed record BibleCommentDto(
 
 public static class BibleOptions
 {
-    public const int MaxPassages = 20;
+    /// <summary>Vejde se i celý týden čtecího plánu (kolem 23 kapitol).</summary>
+    public const int MaxPassages = 30;
 
     /// <summary>Kolik komentářů denně si člověk napíše se společným klíčem.</summary>
     public const int SharedKeyDailyLimit = 10;
@@ -67,7 +68,7 @@ internal sealed class WriteCommentRequestValidator : AbstractValidator<WriteComm
         RuleFor(x => x.Passages).NotEmpty().WithMessage(_ => L.T("Vyber, k čemu chceš komentář.", "Choose what to comment on."))
             .Must(p => p is null || p.Count <= BibleOptions.MaxPassages)
             .WithMessage(_ => L.T($"Najednou jde nejvýš {BibleOptions.MaxPassages} kapitol.", $"At most {BibleOptions.MaxPassages} chapters at once."));
-        RuleForEach(x => x.Passages).Must(p => BiblePassage.Parse(p) is not null).WithMessage(_ => L.T("Neznámé místo v Bibli.", "Unknown Bible passage."));
+        RuleForEach(x => x.Passages).Must((request, p) => BiblePassage.Parse(p) is not null || (request.Passages.Count == 1 && p is not null && BibleBooks.Find(p) is not null)).WithMessage(_ => L.T("Neznámé místo v Bibli.", "Unknown Bible passage."));
         RuleFor(x => x.Translation).Must(t => BibleVersions.Find(t) is not null);
         RuleFor(x => x.Length).Must(l => BibleOptions.Lengths.Contains(l));
         RuleFor(x => x.Focus).MaximumLength(BibleComment.FocusMaxLength);

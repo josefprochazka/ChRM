@@ -81,7 +81,18 @@ public sealed class BiblePlanTests
     }
 
     [Theory]
+    [InlineData("JHN.1;JHN.2;JHN.3;JHN.4", "Jan 1–4")]
+    [InlineData("JHN.1;JHN.2;JHN.3:16;JHN.4", "Jan 1–2; Jan 3,16; Jan 4")]
+    [InlineData("LUK.24;JHN.1;JHN.3", "Lukáš 24; Jan 1; Jan 3")]
+    public void Whole_chapters_in_a_row_are_joined_in_the_label(string codes, string label)
+    {
+        System.Globalization.CultureInfo.CurrentUICulture = new("cs");
+        Assert.Equal(label, BiblePassage.LabelOf([.. codes.Split(';').Select(c => BiblePassage.Parse(c)!)]));
+    }
+
+    [Theory]
     [InlineData("")]
+    [InlineData("JHN")]
     [InlineData("XXX.1")]
     [InlineData("JHN.22")]
     [InlineData("JHN.3:0")]

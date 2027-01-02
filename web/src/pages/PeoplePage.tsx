@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { useApiMutation, useGroups, usePeople, useServiceTypes } from '../api/hooks'
 import type { PersonDetail, PersonFilter } from '../api/types'
 import { useAppAbility } from '../auth/authContext'
+import { PeopleTabs } from '../components/PeopleTabs'
 import { Tag } from '../components/Tag'
 import { Badge, Button, Card, Empty, ErrorMessage, Field, Input, PageHeader, Select, Spinner } from '../components/ui'
 import { formatDate, membershipLabel } from '../lib/labels'
@@ -33,6 +34,8 @@ export function PeoplePage() {
         subtitle={people.data ? t('people.count', { count: people.data.totalCount }) : undefined}
         actions={canManage && <Button onClick={() => setShowCreate((v) => !v)}>{showCreate ? t('common.close') : t('people.add')}</Button>}
       />
+
+      <PeopleTabs />
 
       {showCreate && <CreatePersonForm onDone={() => setShowCreate(false)} />}
 

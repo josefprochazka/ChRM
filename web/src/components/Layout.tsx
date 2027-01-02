@@ -75,19 +75,20 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   if (church) {
     // Co člověk nesmí, to v menu nevidí. Bez role a služby zbude jen přehled.
     const items: NavItem[] = [{ to: '/church', label: t('nav.overview'), icon: Church, end: true }]
-    if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
-    if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
-    if (ability.can('read', 'Group')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
     if (ability.can('read', 'Schedule')) {
       items.push({ to: '/schedule', label: t('nav.schedule'), icon: CalendarDays })
       items.push({ to: '/my', label: t('nav.myDuties'), icon: CalendarHeart })
     }
-    if (ability.can('read', 'Team')) items.push({ to: '/who', label: t('nav.who'), icon: Tags })
-    // Fórum je pro všechny v kostele, i pro nečleny bez role.
-    items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare, unread: unread?.common })
+    if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
+    if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
+    if (ability.can('read', 'Group')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
+    // Kdo je kdo je záložka v Lidech; kdo smí jen ji, jde rovnou na ni.
     if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
+    else if (ability.can('read', 'Team')) items.push({ to: '/people/who', label: t('nav.people'), icon: Users })
     if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
     if (ability.can('read', 'Elders')) items.push({ to: '/elders', label: t('nav.elders'), icon: NotebookPen })
+    // Šalomounovo sloupoví vždy poslední (Josef 2027-01-02). Je pro všechny v kostele, i pro nečleny bez role.
+    items.push({ to: '/forum', label: t('nav.forum'), icon: MessagesSquare, unread: unread?.common })
     groups.push({ key: 'church', label: church.churchName, icon: Church, items })
 
     const admin: NavItem[] = []
@@ -124,13 +125,13 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
   const bottom: NavItem[] = church
     ? [
         home,
-        ...(ability.can('read', 'Song') ? [{ to: '/songs', label: t('nav.songs'), icon: Music }] : []),
         ...(ability.can('read', 'Schedule')
           ? [
               { to: '/schedule', label: t('nav.scheduleShort'), icon: CalendarDays },
               { to: '/my', label: t('nav.myShort'), icon: CalendarHeart },
             ]
           : []),
+        ...(ability.can('read', 'Song') ? [{ to: '/songs', label: t('nav.songs'), icon: Music }] : []),
         ...(ability.can('read', 'Band') ? [{ to: '/bands', label: t('nav.bands'), icon: Guitar }] : []),
         ...(ability.can('read', 'Elders') ? [{ to: '/elders', label: t('nav.elders'), icon: NotebookPen }] : []),
       ].slice(0, 4)

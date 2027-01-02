@@ -51,6 +51,28 @@ public sealed record BiblePassage(ChapterRef Chapter, IReadOnlyList<int> Verses)
         }
     }
 
+    /// <summary>Popis celého výběru; celé kapitoly jdoucí po sobě se spojí: „Jan 1–4; Jan 6,1–3“.</summary>
+    public static string LabelOf(IReadOnlyList<BiblePassage> passages)
+    {
+        ArgumentNullException.ThrowIfNull(passages);
+        var labels = new List<string>();
+        for (var i = 0; i < passages.Count; i++)
+        {
+            var first = passages[i];
+            var last = first.Chapter;
+            while (first.Verses.Count == 0 && i + 1 < passages.Count && passages[i + 1] is { Verses.Count: 0 } next
+                && next.Chapter.Book == last.Book && next.Chapter.Chapter == last.Chapter + 1)
+            {
+                last = next.Chapter;
+                i++;
+            }
+
+            labels.Add(last == first.Chapter ? first.Label : string.Create(CultureInfo.InvariantCulture, $"{first.Label}–{last.Chapter}"));
+        }
+
+        return string.Join("; ", labels);
+    }
+
     private static bool TryVerse(string text, out int verse) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out verse);
 
     private IEnumerable<string> Ranges(string dash)
