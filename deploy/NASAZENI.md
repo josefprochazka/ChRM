@@ -75,6 +75,7 @@ Pozn.: příkaz `mysql` bez parametrů na serveru padá (chybný řádek v `/etc
    a `/var/lib/chrm/backup.conf`:
    ```
    BACKUP_EMAIL=<adresa pro zálohy>
+   ALERT_EMAIL=<adresa pro upozornění: alarm serveru a selhání zálohy; bez ní chodí na BACKUP_EMAIL>
    BACKUP_FROM=<odesílací adresa sboru>
    ```
    Cron uživatele chrm (`crontab -e`): `30 2 * * * /opt/chrm/current/deploy/chrm-backup.sh`

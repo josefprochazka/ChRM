@@ -2,7 +2,7 @@
 # Denní kontrola serveru (cron uživatele chrm): 0 7 * * * /opt/chrm/current/deploy/chrm-alarm.sh
 # Mail pošle, jen když dochází místo na disku nebo operační paměť appky (nebo když kontrola selže).
 #   chrm-alarm.sh --test   → pošle zkušební mail se současným stavem
-# Adresy bere z /var/lib/chrm/backup.conf (BACKUP_EMAIL, BACKUP_FROM).
+# Adresy bere z /var/lib/chrm/backup.conf (ALERT_EMAIL, jinak BACKUP_EMAIL; BACKUP_FROM).
 
 set -euo pipefail
 
@@ -11,16 +11,18 @@ DISK_LIMIT=${DISK_LIMIT:-85}   # % zaplnění
 MEM_LIMIT=${MEM_LIMIT:-250}    # MB; službu systemd zastaví při 300 MB (MemoryMax)
 
 BACKUP_EMAIL=""
+ALERT_EMAIL=""
 BACKUP_FROM=""
 # shellcheck disable=SC1090
 source "$CONF_FILE"
+ALERT_EMAIL=${ALERT_EMAIL:-$BACKUP_EMAIL}
 
 log() { logger -t chrm-alarm -- "$*"; echo "$*"; }
 
 send_mail() { # $1 = předmět (bez diakritiky), $2 = text
   {
     echo "From: ${BACKUP_FROM:-chrm@localhost}"
-    echo "To: $BACKUP_EMAIL"
+    echo "To: $ALERT_EMAIL"
     echo "Subject: $1"
     echo "MIME-Version: 1.0"
     echo "Content-Type: text/plain; charset=utf-8"

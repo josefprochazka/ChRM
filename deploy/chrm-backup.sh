@@ -12,7 +12,7 @@
 # Potřebuje (nic se neinstaluje – vše je na Ubuntu se serverem MySQL):
 #   /etc/chrm/chrm.env            – odtud se čte connection string (skupina chrm má čtení)
 #   /var/lib/chrm/backup.pass     – heslo k zálohám (chmod 600; Josef ho má i u sebe)
-#   /var/lib/chrm/backup.conf     – BACKUP_EMAIL=..., BACKUP_FROM=... (volitelné)
+#   /var/lib/chrm/backup.conf     – BACKUP_EMAIL=... (kam zálohy), ALERT_EMAIL=... (kam zpráva o selhání; jinak BACKUP_EMAIL), BACKUP_FROM=... (volitelné)
 #
 # Obnova: gpg --decrypt chrm-….tar.gz.gpg (zeptá se na heslo) | tar -xz   →  chrm.sql + keys/  (postup v deploy/NASAZENI.md)
 
@@ -28,9 +28,11 @@ KEEP=7
 MAX_MAIL_BYTES=$((10 * 1024 * 1024))
 
 BACKUP_EMAIL=""
+ALERT_EMAIL=""
 BACKUP_FROM=""
 # shellcheck disable=SC1090
 [[ -f "$CONF_FILE" ]] && source "$CONF_FILE"
+ALERT_EMAIL=${ALERT_EMAIL:-$BACKUP_EMAIL}
 
 log() { logger -t chrm-backup -- "$*"; echo "$*"; }
 
@@ -40,12 +42,13 @@ export GNUPGHOME
 cleanup() { rm -rf "$WORK" "$GNUPGHOME"; }
 trap cleanup EXIT
 
-send_mail() { # $1 = předmět, $2 = text, $3 = příloha (volitelně)
-  [[ -n "$BACKUP_EMAIL" ]] || return 0
+send_mail() { # $1 = předmět, $2 = text, $3 = příloha (volitelně), $4 = komu (jinak BACKUP_EMAIL)
+  local to="${4:-$BACKUP_EMAIL}"
+  [[ -n "$to" ]] || return 0
   local boundary="chrm-$(date +%s)-$$"
   {
     echo "From: ${BACKUP_FROM:-chrm@localhost}"
-    echo "To: $BACKUP_EMAIL"
+    echo "To: $to"
     echo "Subject: $1"
     echo "MIME-Version: 1.0"
     echo "Content-Type: multipart/mixed; boundary=\"$boundary\""
@@ -68,7 +71,7 @@ send_mail() { # $1 = předmět, $2 = text, $3 = příloha (volitelně)
 
 on_error() {
   log "Záloha SELHALA (řádek $1)"
-  send_mail "ChRM: záloha SELHALA $(date +%F)" "Noční záloha ChRM selhala na řádku $1. Podrobnosti: journalctl -t chrm-backup" || true
+  send_mail "ChRM: záloha SELHALA $(date +%F)" "Noční záloha ChRM selhala na řádku $1. Podrobnosti: journalctl -t chrm-backup" "" "$ALERT_EMAIL" || true
 }
 trap 'on_error $LINENO' ERR
 
