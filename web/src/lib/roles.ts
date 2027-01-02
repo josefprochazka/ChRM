@@ -8,7 +8,7 @@ interface RoleInfo {
 
 /**
  * JEDINÝ seznam vestavěných rolí ve webu, v pořadí, v jakém se všude ukazují (protějšek Roles.cs na serveru).
- * Pozvánka, Lidé a přístupy, Kdo je kdo i Moje role berou odsud. Nová role se přidá sem, do typu BuiltInRole
+ * Pozvánka, Lidé a přístupy, Role a štítky i Moje role berou odsud. Nová role se přidá sem, do typu BuiltInRole
  * a do textů `roles` a `admin.roleHint`; na zapomenuté místo upozorní tests/roles.test.ts.
  * Vlastní role kostela a štítky jsou v databázi a chodí ze serveru.
  */

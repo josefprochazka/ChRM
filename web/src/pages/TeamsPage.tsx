@@ -18,7 +18,7 @@ import { builtInRoles, tagComesFromRole, tagGivesRole } from '../lib/roles'
 /** Skupina role má jako kód štítek, ze kterého role plyne, jinak název role. */
 const roleOrder: string[] = builtInRoles.map((r) => r.tag ?? r.role)
 
-/** „Kdo je kdo“: role a štítky. Klik rozbalí lidi. Přidat nebo odebrat jde jen v režimu úprav, ať se někdo neodebere omylem. */
+/** „Role a štítky“: role a štítky. Klik rozbalí lidi. Přidat nebo odebrat jde jen v režimu úprav, ať se někdo neodebere omylem. */
 export function TeamsPage() {
   const { t } = useTranslation()
   const ability = useAppAbility()

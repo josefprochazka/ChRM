@@ -88,8 +88,8 @@ export interface ServiceTag {
   color: string
 }
 
-/** Skupina na stránce „Kdo je kdo“. */
-/** Skupina v „Kdo je kdo“. Bez id = vestavěná role (kód je název role), lidé v ní plynou z rolí a služeb. */
+/** Skupina na stránce „Role a štítky“. */
+/** Skupina v „Role a štítky“. Bez id = vestavěná role (kód je název role), lidé v ní plynou z rolí a služeb. */
 export interface Team extends Omit<ServiceTag, 'id'> {
   id: string | null
   people: PersonRef[]

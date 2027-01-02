@@ -3,7 +3,7 @@ import { NavLink } from 'react-router'
 import { useAppAbility } from '../auth/authContext'
 import { cx } from './ui'
 
-/** Záložky stránky Lidé: seznam a „Kdo je kdo“. Kdo smí jen jedno, záložky nevidí. */
+/** Záložky stránky Lidé: seznam a „Role a štítky“. Kdo smí jen jedno, záložky nevidí. */
 export function PeopleTabs() {
   const { t } = useTranslation()
   const ability = useAppAbility()

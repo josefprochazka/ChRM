@@ -10,7 +10,7 @@ namespace ChRM.Application.ServiceTypes;
 
 public sealed record ServiceTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive, int PeopleCount, ServiceKind Kind, string Color);
 
-/// <summary>Skupina na stránce „Kdo je kdo“. Bez Id = vestavěná role, kód je název role (lidé v ní plynou z jejich rolí a služeb).</summary>
+/// <summary>Skupina na stránce „Role a štítky“. Bez Id = vestavěná role, kód je název role (lidé v ní plynou z jejich rolí a služeb).</summary>
 public sealed record TeamDto(Guid? Id, string Code, string Name, ServiceKind Kind, string Color, IReadOnlyList<PersonRefDto> People);
 
 public sealed record CreateServiceTypeRequest(
@@ -42,7 +42,7 @@ public interface IServiceTypeService
 {
     Task<IReadOnlyList<ServiceTypeDto>> ListAsync(bool includeInactive, CancellationToken cancellationToken);
 
-    /// <summary>„Kdo je kdo“: starší, vedoucí a služby i s lidmi.</summary>
+    /// <summary>„Role a štítky“: starší, vedoucí a služby i s lidmi.</summary>
     Task<IReadOnlyList<TeamDto>> ListTeamsAsync(CancellationToken cancellationToken);
 
     Task<ServiceTypeDto> CreateAsync(CreateServiceTypeRequest request, CancellationToken cancellationToken);

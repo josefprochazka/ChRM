@@ -7,7 +7,7 @@ using ChRM.Domain.Services;
 
 namespace ChRM.Application.ServiceTypes;
 
-/// <summary>Kdo začne vést kapelu nebo skupinku, dostane k tomu i označení, ať ho jde najít v „Kdo je kdo“.</summary>
+/// <summary>Kdo začne vést kapelu nebo skupinku, dostane k tomu i označení, ať ho jde najít v „Role a štítky“.</summary>
 internal sealed class LeaderLabels(
     IPersonRepository people, IServiceTypeRepository serviceTypes, IAuditLog auditLog, ICurrentUser currentUser, IAppClock clock)
 {

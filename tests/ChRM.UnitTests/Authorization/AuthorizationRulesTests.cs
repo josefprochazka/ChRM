@@ -72,9 +72,9 @@ public sealed class RolePermissionsTests
     }
 
     [Fact]
-    public void Someone_with_a_service_sees_only_the_rota()
+    public void Someone_with_a_service_sees_the_rota_and_roles_and_tags()
     {
-        Assert.Equal([Permissions.ScheduleRead], RolePermissions.ForRole(Roles.Serving));
+        Assert.Equal(new[] { Permissions.ScheduleRead, Permissions.TeamsRead }.Order(), RolePermissions.ForRole(Roles.Serving).Order());
     }
 
     [Fact]
@@ -84,9 +84,11 @@ public sealed class RolePermissionsTests
     }
 
     [Fact]
-    public void Only_admin_sees_who_is_who_by_default()
+    public void Roles_and_tags_are_visible_to_those_who_serve_elders_and_vicars()
     {
-        Assert.All(Roles.Configurable, role => Assert.DoesNotContain(Permissions.TeamsRead, RolePermissions.ForRole(role)));
+        Assert.Equal(
+            new[] { Roles.Serving, Roles.Elder, Roles.Vicar }.Order(),
+            Roles.Configurable.Where(role => RolePermissions.ForRole(role).Contains(Permissions.TeamsRead)).Order());
     }
 
     [Fact]

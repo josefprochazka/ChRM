@@ -72,7 +72,7 @@ public static class Permissions
     /// <summary>Zakládání kapel, členové a vedoucí.</summary>
     public const string BandsManage = "bands.manage";
 
-    /// <summary>„Kdo je kdo“ – kdo patří ke starším, hudebníkům, vedoucím a do služeb (jen jména).</summary>
+    /// <summary>„Role a štítky“ – kdo patří ke starším, hudebníkům, vedoucím a do služeb (jen jména).</summary>
     public const string TeamsRead = "teams.read";
 
     public static IReadOnlyList<string> All { get; } =
@@ -110,7 +110,7 @@ public static class Permissions
         SongsEdit => L.T("Upravuje písně a co se hrálo", "Edit songs and what was sung"),
         BandsRead => L.T("Vidí kapely", "See bands"),
         BandsManage => L.T("Spravuje kapely", "Manage bands"),
-        TeamsRead => L.T("Vidí, kdo je kdo (služby a vedení)", "See who is who (services and leadership)"),
+        TeamsRead => L.T("Vidí role a štítky (kdo má kterou roli a službu)", "See roles and tags (who has which role and service)"),
         _ => permission,
     };
 }

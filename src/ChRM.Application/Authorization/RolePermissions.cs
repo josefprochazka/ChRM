@@ -9,7 +9,7 @@ namespace ChRM.Application.Authorization;
 /// </summary>
 public static class RolePermissions
 {
-    // „Kdo je kdo“ (TeamsRead) má ve výchozím stavu jen správce.
+    // „Role a štítky“ (TeamsRead) vidí Služebník, Starší, Vikář a správce (Josef 2027-01-02).
     // Ukázka: výchozí stav „vše zakázáno“ – role dostane jen výslovně vyjmenovaná oprávnění.
     private static readonly FrozenDictionary<string, FrozenSet<string>> Map = new Dictionary<string, FrozenSet<string>>
     {
@@ -23,11 +23,11 @@ public static class RolePermissions
             Permissions.SongsRead, Permissions.SongsHidden, Permissions.SongsEdit, Permissions.BandsRead, Permissions.BandsManage, Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.ScheduleEdit),
 
         // Služebník vidí rozpis a své služby, i když jinou roli nemá.
-        [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead),
-        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead),
+        [Roles.Serving] = FrozenSet.Create(Permissions.ScheduleRead, Permissions.TeamsRead),
+        [Roles.Elder] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead, Permissions.TeamsRead),
 
         // Vikář má zatím totéž co starší; až se to změní, stačí upravit tady (nebo v „Co kdo smí“).
-        [Roles.Vicar] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead),
+        [Roles.Vicar] = FrozenSet.Create(Permissions.PeopleDirectory, Permissions.ScheduleRead, Permissions.SongsRead, Permissions.SongsHidden, Permissions.EldersNotes, Permissions.GroupsRead, Permissions.TeamsRead),
         [Roles.Admin] = FrozenSet.Create([.. Permissions.All]),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

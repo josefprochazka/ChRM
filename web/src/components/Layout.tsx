@@ -82,7 +82,7 @@ function useNavigation(): { home: NavItem; groups: NavGroup[]; bottom: NavItem[]
     if (ability.can('read', 'Song')) items.push({ to: '/songs', label: t('nav.songs'), icon: Music })
     if (ability.can('read', 'Band')) items.push({ to: '/bands', label: t('nav.bands'), icon: Guitar })
     if (ability.can('read', 'Group')) items.push({ to: '/groups', label: t('nav.groups'), icon: UsersRound })
-    // Kdo je kdo je záložka v Lidech; kdo smí jen ji, jde rovnou na ni.
+    // Role a štítky jsou záložka v Lidech; kdo smí jen ty, jde rovnou na ni.
     if (ability.can('read', 'Person')) items.push({ to: '/people', label: t('nav.people'), icon: Users })
     else if (ability.can('read', 'Team')) items.push({ to: '/people/who', label: t('nav.people'), icon: Users })
     if (!ability.can('manage', 'Access')) items.push({ to: '/ask', label: t('nav.ask'), icon: Hand })
